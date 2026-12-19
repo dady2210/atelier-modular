@@ -74,6 +74,8 @@ function applyAllFromState() {
     if (typeof syncSequencerUI === 'function') syncSequencerUI();
     if (typeof applyEditorTextureClasses === 'function') applyEditorTextureClasses();
     if (typeof syncTextureUI === 'function') syncTextureUI();
+    if (typeof syncFontSystemUI === 'function') syncFontSystemUI();
+    if (typeof populateBlockFontSelect === 'function') populateBlockFontSelect();
     if (typeof renderTemplatePicker === 'function') renderTemplatePicker();
     layoutStage();
 }
@@ -82,6 +84,7 @@ function applyAllFromState() {
 document.addEventListener('DOMContentLoaded', () => {
     const hasSaved = loadStateFromLocalStorage();
     loadFavorites();
+    if (typeof setupFontSystem === 'function') setupFontSystem();
     applyAllFromState();
     setupStageObservers();
     setupKeyboardShortcuts();

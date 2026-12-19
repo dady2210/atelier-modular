@@ -164,7 +164,7 @@ test('riso separa canales, compone sobreimpresión con descalce y genera placas 
 
 // ---- 5. Overprint Layer, Code-39, Imán y saneamiento en project.js ----------------------------------------------
 test('overprint codifica Code-39, aplica imán a esquinas y persiste en sanitizeProject', () => {
-    assert.equal(OVERPRINT_KIND_IDS.length, 9);
+    assert.equal(OVERPRINT_KIND_IDS.length, 10);
     const bars = encodeCode39Bars('TEST-01');
     assert.ok(bars.length > 30);
     assert.equal(bars[0].dark, true);
@@ -180,9 +180,18 @@ test('overprint codifica Code-39, aplica imán a esquinas y persiste en sanitize
     const miss = snapOverprintToCorners(100, 70, corners, 10);
     assert.equal(miss.snapped, false);
 
-    const ovSan = sanitizeOverprints([item, { kind: 'qr', url: 'javascript:alert(1)' }, { kind: 'invalido' }]);
-    assert.equal(ovSan.length, 2);
+    const ovSan = sanitizeOverprints([
+        item,
+        { kind: 'qr', url: 'javascript:alert(1)' },
+        { kind: 'invalido' },
+        { kind: 'svg', iconId: 'fauna-paw', customSvg: { viewBox: '0 0 24 24', name: 'XSS', inner: '<script>alert(1)</script><circle cx="12" cy="12" r="8"/>' } }
+    ]);
+    assert.equal(ovSan.length, 3);
     assert.equal(ovSan[1].url, OVERPRINT_KINDS.qr.url);
+    assert.equal(ovSan[2].kind, 'svg');
+    assert.equal(ovSan[2].iconId, 'fauna-paw');
+    assert.equal(ovSan[2].customSvg.inner.includes('script'), false);
+    assert.match(ovSan[2].customSvg.inner, /<circle /);
     assert.ok(MAX_OVERPRINTS === 24);
 
     const ctx = {

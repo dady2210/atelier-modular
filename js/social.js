@@ -315,6 +315,7 @@ function setSocialKind(kind) {
     const nextCount = nextKind === 'story_single' ? 1 : (spec.counts.includes(s.count) ? s.count : spec.defaultCount);
     s.kind = nextKind;
     s.continuous = defaultContinuousFor(nextKind);
+    s.bridgeOverrides = {};
     if (!socialSupportsContinuity(nextKind, nextCount)) socialCloseStripView();
     applySocialFormatMetrics(nextKind);
     setSocialSlideCount(nextCount, true);
@@ -423,20 +424,86 @@ function socialResetTemplates() {
     });
 }
 
+function socialLockedBridgeSlides() {
+    if (!socialActive()) return [];
+    const locked = [];
+    for (let i = 0; i < state.social.count; i++) {
+        const rec = socialPageData(i);
+        if (rec && rec.modules && rec.modules.heroImg && rec.modules.heroImg.locked) locked.push(i);
+    }
+    return locked;
+}
+
+function socialBridgeSummaryLabel(overrides) {
+    const specs = typeof resolveSocialBridgeSpecs === 'function'
+        ? resolveSocialBridgeSpecs(state.social.count, state.social.kind, overrides).filter(b => !b.hidden)
+        : [];
+    if (!specs.length) return 'sin puentes';
+    return specs.map(b => `P${b.fromSlide + 1}–P${b.toSlide + 1} (f${b.r}–${b.r + b.rs - 1})`).join(' · ');
+}
+
+function applySocialBridgeChoreography(presetId) {
+    if (!socialActive() || !socialIsContinuous() || state.social.kind !== 'carousel') return false;
+    const s = state.social;
+    const lockedSlides = socialLockedBridgeSlides();
+    const curSpecs = typeof resolveSocialBridgeSpecs === 'function'
+        ? resolveSocialBridgeSpecs(s.count, s.kind, s.bridgeOverrides)
+        : [];
+    const lockedBridges = curSpecs.filter(b => !b.hidden && lockedSlides.includes(b.photoSlide));
+    const next = buildBridgeChoreography(presetId, s.count, s.kind);
+    if (lockedBridges.length) {
+        const lockedSeams = lockedBridges.map(b => b.fromSlide);
+        Object.keys(next).forEach(k => {
+            const seam = parseInt(k.slice(7), 10);
+            if (lockedSeams.some(j => Math.abs(seam - j) <= 1)) delete next[k];
+        });
+        lockedBridges.forEach(b => {
+            next[b.id] = { r: b.r, rs: b.rs, leftCols: b.leftCols, rightCols: b.rightCols, hidden: false };
+        });
+    }
+    s.bridgeOverrides = next;
+    relayoutAllPages();
+    renderA4Page();
+    if (typeof renderInspectorList === 'function') renderInspectorList();
+    syncSocialUI();
+    saveStateToLocalStorage();
+    scheduleSocialStripRefresh();
+    const label = SOCIAL_BRIDGE_CHOREOGRAPHIES[presetId] ? SOCIAL_BRIDGE_CHOREOGRAPHIES[presetId].label : presetId;
+    showToast(`Puentes «${label}»: ${socialBridgeSummaryLabel(s.bridgeOverrides)}`);
+    return true;
+}
+
+function cycleSocialBridgeChoreography() {
+    if (!socialActive() || !socialIsContinuous() || state.social.kind !== 'carousel') return false;
+    const s = state.social;
+    const lockedSlides = socialLockedBridgeSlides();
+    s.bridgeOverrides = planRandomSocialBridges(s.count, s.kind, s.bridgeOverrides, { lockedSlides });
+    relayoutAllPages();
+    renderA4Page();
+    if (typeof renderInspectorList === 'function') renderInspectorList();
+    syncSocialUI();
+    saveStateToLocalStorage();
+    scheduleSocialStripRefresh();
+    showToast(`Puentes reubicados: ${socialBridgeSummaryLabel(s.bridgeOverrides)}`);
+    return true;
+}
+
 function socialRandomizeLayouts() {
     if (!socialActive()) return;
     const s = state.social;
     if (socialIsContinuous()) {
         const idx = SOCIAL_CONTINUITY_STYLE_IDS.indexOf(normalizeContinuityStyle(s.continuityStyle));
         s.continuityStyle = SOCIAL_CONTINUITY_STYLE_IDS[(idx + 1) % SOCIAL_CONTINUITY_STYLE_IDS.length];
-        if (s.kind === 'story_series') {
-            const total = socialTemplatesList().length;
-            socialPageKeys().forEach((key) => {
-                const rec = pageData(key);
-                rec.currentTemplateIndex = total > 1 ? (rec.currentTemplateIndex + 1 + Math.floor(Math.random() * (total - 1))) % total : 0;
-                rec.mirrorHorizontal = false;
-            });
+        if (s.kind === 'carousel' && typeof planRandomSocialBridges === 'function') {
+            const lockedSlides = socialLockedBridgeSlides();
+            s.bridgeOverrides = planRandomSocialBridges(s.count, s.kind, s.bridgeOverrides, { lockedSlides });
         }
+        const total = socialTemplatesList().length;
+        socialPageKeys().forEach((key) => {
+            const rec = pageData(key);
+            rec.currentTemplateIndex = total > 1 ? (rec.currentTemplateIndex + 1 + Math.floor(Math.random() * (total - 1))) % total : 0;
+            rec.mirrorHorizontal = false;
+        });
         return;
     }
     const total = socialTemplatesList().length;
@@ -755,9 +822,14 @@ function renderSocialContinuity() {
         const lockVis = (state.lockModeActive || isLocked) ? 'opacity-100' : '';
         const lockTone = isLocked ? 'bg-amber-500 text-black font-bold' : 'bg-black/75 text-white hover:bg-amber-500 hover:text-black';
         const bridgePage = `soc-${b.photoSlide}`;
+        const bridgeHandles = (isLeftHalf ? ['n', 's', 'w', 'nw', 'sw'] : ['n', 's', 'e', 'ne', 'se'])
+            .map(h => `<span class="module-handle social-bridge-handle" data-bridge-handle="${h}" aria-hidden="true"></span>`).join('');
+        const bridgeGrip = `<button type="button" class="module-grip social-bridge-grip" data-bridge-grip aria-label="Mover foto puente" title="Arrastra arriba/abajo para mover la foto puente · bordes para redimensionar"><i class="fa-solid fa-up-down-left-right"></i></button>`;
         return `<div class="social-bridge-frame img-frame group absolute overflow-hidden ${imageFilterClass()}${frameCls}${isSel ? ' is-selected' : ''}" data-bridge-id="${escapeHtml(b.id)}" data-bridge-page="${bridgePage}" data-bridge-key="${b.photoSlot}" ondblclick="event.stopPropagation(); triggerImageUpload('${b.photoSlot}', '${bridgePage}')" style="left:${f(b.x)}px;top:${f(b.y)}px;width:${f(b.w)}px;height:${f(b.h)}px;background-color:${bg};">` +
             `<img src="${attrUrl(photo.url)}" crossorigin="anonymous" alt="" class="w-full h-full object-cover block" data-focal-x="${fx / 100}" data-focal-y="${fy / 100}" data-zoom="${zoom}" style="${cropStyle}" />` +
             `<div class="social-bridge-ui" style="left:${f(localX)}px;width:${f(visW)}px;">` +
+                bridgeGrip +
+                bridgeHandles +
                 `<span class="social-bridge-tag" aria-hidden="true">Foto puente ${b.fromSlide + 1}–${b.toSlide + 1}${edited ? ' ✎' : ''}</span>` +
                 `<button type="button" onclick="event.stopPropagation(); toggleModuleLock('${b.photoSlot}', '${bridgePage}')" aria-label="${isLocked ? 'Desbloquear' : 'Bloquear'} foto puente" class="lock-btn-overlay social-bridge-lock ${lockVis} ${lockTone} font-mono flex items-center"><i class="fa-solid ${isLocked ? 'fa-lock' : 'fa-lock-open'}"></i></button>` +
                 `<div class="social-bridge-actions">` +
@@ -994,6 +1066,33 @@ function focusSocialAuditPanel() {
     if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
+function renderSocialBridgeChoreographyBox() {
+    const box = document.getElementById('social-bridge-choreography-box');
+    if (!box) return;
+    const show = socialActive() && socialIsContinuous() && state.social.kind === 'carousel' && typeof SOCIAL_BRIDGE_CHOREOGRAPHY_IDS !== 'undefined';
+    box.classList.toggle('hidden', !show);
+    if (!show) { box.innerHTML = ''; return; }
+    const s = state.social;
+    const summary = socialBridgeSummaryLabel(s.bridgeOverrides);
+    const curSig = JSON.stringify(s.bridgeOverrides || {});
+    const buttons = SOCIAL_BRIDGE_CHOREOGRAPHY_IDS.map(id => {
+        const meta = SOCIAL_BRIDGE_CHOREOGRAPHIES[id];
+        const presetOv = buildBridgeChoreography(id, s.count, s.kind);
+        const active = JSON.stringify(presetOv) === curSig;
+        const cls = active
+            ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200 font-semibold'
+            : 'border-bordercol bg-zinc-950 text-zinc-300 hover:border-cyan-500/60 hover:text-cyan-200';
+        return `<button type="button" onclick="applySocialBridgeChoreography('${id}')" data-bridge-preset="${id}" title="${escapeHtml(meta.desc)}" class="py-1 px-1.5 rounded border text-[9.5px] font-mono truncate ${cls}">${escapeHtml(meta.label)}</button>`;
+    }).join('');
+    box.innerHTML =
+        `<div class="flex items-center justify-between gap-2">` +
+            `<span class="text-[10px] uppercase tracking-wider font-mono text-cyan-400 font-bold">Distribución de fotos puente</span>` +
+            `<button type="button" id="btn-grid-shuffle-bridges" onclick="cycleSocialBridgeChoreography()" class="px-1.5 py-0.5 rounded border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 text-[9px] font-mono"><i class="fa-solid fa-shuffle mr-1"></i>Mover al azar</button>` +
+        `</div>` +
+        `<div class="grid grid-cols-3 gap-1">${buttons}</div>` +
+        `<p class="text-[9.5px] font-mono text-zinc-500 truncate" title="${escapeHtml(summary)}">Activos: ${escapeHtml(summary)}</p>`;
+}
+
 // ---- Barra superior #social-strip -------------------------------------------------------------------------
 function syncSocialUI() {
     const box = document.getElementById('social-strip');
@@ -1005,6 +1104,7 @@ function syncSocialUI() {
         btn.classList.toggle('text-emerald-400', on);
     }
     if (!box) {
+        renderSocialBridgeChoreographyBox();
         if (!on) updateSocialAudit();
         return;
     }
@@ -1012,6 +1112,7 @@ function syncSocialUI() {
     box.classList.toggle('flex', on);
     if (!on) {
         box.innerHTML = '';
+        renderSocialBridgeChoreographyBox();
         if (typeof renderSocialContinuity === 'function') renderSocialContinuity();
         if (typeof socialCloseStripView === 'function') socialCloseStripView();
         updateSocialAudit();
@@ -1078,6 +1179,7 @@ function syncSocialUI() {
         `<button type="button" onclick="openInstagramPublishModal()" id="btn-social-instagram" class="px-2 py-0.5 rounded border border-pink-500/50 bg-pink-500/15 text-pink-300 hover:bg-pink-500/25 text-[10px] font-mono font-bold" title="Publicar carrusel o historias directo en Instagram mediante el puente local / MCP"><i class="fa-brands fa-instagram mr-1"></i>Instagram</button>` +
         `<button type="button" onclick="exitSocial()" class="px-2 py-0.5 rounded border border-zinc-700 text-zinc-400 hover:text-white text-[10.5px]">Salir</button>`;
 
+    renderSocialBridgeChoreographyBox();
     renderSocialContinuity();
     renderSocialSafeOverlay();
     updateSocialAudit();
@@ -1143,6 +1245,7 @@ function socialRenderStripDom() {
                 `<div><span class="text-xs font-bold uppercase tracking-wider text-amber-400">${escapeHtml(title)}</span>` +
                 `<span class="block text-[10px] text-zinc-400 font-mono">Clic en una placa para enfocarte · Doble clic para pasar a edición directa · Esc para cerrar</span></div>` +
                 `<div class="flex items-center gap-2">` +
+                    (seamless ? `<button type="button" id="btn-strip-shuffle-bridges" onclick="cycleSocialBridgeChoreography()" class="px-2.5 py-1 rounded border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 text-[10.5px] font-mono"><i class="fa-solid fa-shuffle mr-1"></i>Mover puentes</button>` : '') +
                     (seamless ? `<button type="button" onclick="toggleSocialStripSeams()" class="px-2.5 py-1 rounded border text-[10.5px] font-mono ${socialStripView.showSeams ? 'border-cyan-500/60 bg-cyan-500/15 text-cyan-300' : 'border-zinc-700 bg-zinc-900 text-zinc-400'}">Costuras 1080px</button>` : '') +
                     `<button type="button" onclick="socialCloseStripView()" class="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs">Editar placa ${s.cur + 1}</button>` +
                 `</div>` +

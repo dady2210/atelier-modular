@@ -801,6 +801,10 @@ function renderInfographicDataEditor() {
                 <input id="infog-${key}-unit" type="text" value="${escapeHtml(c.unit || '')}" onchange="applyInfographicEditorChange()" placeholder="Unidad (%)" class="bg-zinc-950 border border-bordercol rounded px-2 py-1 text-[10.5px] font-mono text-zinc-200 outline-none focus:border-cyan-500"/>
                 <input id="infog-${key}-note" type="text" value="${escapeHtml(c.note || '')}" onchange="applyInfographicEditorChange()" placeholder="Nota / fuente breve" class="col-span-2 bg-zinc-950 border border-bordercol rounded px-2 py-1 text-[10.5px] text-zinc-300 outline-none focus:border-cyan-500"/>
             </div>
+            <div class="flex items-center gap-1.5">
+                <button type="button" onclick="openSvgLibrary({ kind: 'chart', key: '${key}' })" class="flex-1 py-1 px-2 rounded border border-cyan-500/35 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-200 text-[9.5px] font-mono truncate text-left" title="Elegir pictograma local (180), Iconify o subir .svg"><i class="fa-solid fa-icons mr-1"></i>Icono / SVG: ${escapeHtml(c.customSvg ? (c.customSvg.name || 'SVG propio') : (c.iconId || 'Auto'))}</button>
+                ${(c.customSvg || c.iconId) ? `<button type="button" onclick="clearInfographicChartIcon('${key}')" class="px-1.5 py-1 rounded border border-zinc-700 bg-zinc-900 hover:text-amber-300 text-zinc-400 text-[9.5px] font-mono" title="Volver al icono automático por palabras clave">Auto</button>` : ''}
+            </div>
             <textarea id="infog-${key}-series" rows="4" onchange="applyInfographicEditorChange()" placeholder="Etiqueta = 80" class="w-full bg-zinc-950 border border-bordercol rounded p-1.5 font-mono text-[10.5px] text-zinc-200 outline-none focus:border-cyan-500">${escapeHtml(formatSeriesLines(c.series, c.chartType))}</textarea>
         </div>`;
 
@@ -810,7 +814,7 @@ function renderInfographicDataEditor() {
             `<button type="button" onclick="renewInfographicDataset()" class="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[10px] text-zinc-200">Renovar tema</button>` +
         `</div>` +
         spreadSwitch +
-        `<p class="text-[10px] text-zinc-500 leading-snug">Editá valores en vivo (en <code>slope</code> usá <code>Etiqueta = antes &gt; ahora</code>; añadí <code>*</code> para destacar).</p>` +
+        `<p class="text-[10px] text-zinc-500 leading-snug">Editá valores en vivo (en <code>slope</code> y <code>scatter</code> usá <code>Etiqueta = x &gt; y</code>; añadí <code>*</code> para destacar).</p>` +
         `<div class="space-y-1.5 border-t border-zinc-800 pt-2">` +
             `<span class="text-[10px] font-mono uppercase text-amber-300 font-bold">KPIs (valor | etiqueta | delta)</span>` +
             `<input id="infog-kpi-title" type="text" value="${escapeHtml(kpi.title || '')}" onchange="applyInfographicEditorChange()" placeholder="Subtítulo de KPIs" class="w-full bg-zinc-950 border border-bordercol rounded px-2 py-1 text-[11px] text-zinc-100 outline-none focus:border-cyan-500"/>` +

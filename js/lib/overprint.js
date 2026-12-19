@@ -1,9 +1,11 @@
 // Capa libre de gráfica editorial ("Overprint Layer"): sellos, código de barras Code-39, QR, rasgados y pegatinas.
 (function (root, factory) {
-    const api = factory();
-    if (typeof module === 'object' && module.exports) module.exports = api;
+    const isNode = typeof module === 'object' && module.exports;
+    const api = factory(isNode ? require('./svg-library.js') : root);
+    if (isNode) module.exports = api;
     else Object.assign(root, api);
-})(typeof self !== 'undefined' ? self : globalThis, function () {
+})(typeof self !== 'undefined' ? self : globalThis, function (svgLib) {
+    const sanitizeSvgMarkup = svgLib && svgLib.sanitizeSvgMarkup;
 
     const OVERPRINT_KINDS = {
         serial:  { id: 'serial',  label: 'N.º Serie',       text: 'N.º 0042 / ARCHIVO VIVO', url: '', scale: 1, rot: -2 },
@@ -14,11 +16,23 @@
         tape:    { id: 'tape',    label: 'Cinta Montaje',   text: '',                      url: '', scale: 1, rot: -6 },
         scrap:   { id: 'scrap',   label: 'Recorte Rasgado', text: 'MANIFIESTO PUNKS',      url: '', scale: 1, rot: 3  },
         marker:  { id: 'marker',  label: 'Rotulador',       text: 'REVISIÓN 01!',          url: '', scale: 1, rot: -4 },
-        sticker: { id: 'sticker', label: 'Sticker Edición', text: 'RIOT / PRINT',          url: '', scale: 1, rot: 12 }
+        sticker: { id: 'sticker', label: 'Sticker Edición', text: 'RIOT / PRINT',          url: '', scale: 1, rot: 12 },
+        svg:     { id: 'svg',     label: 'Icono / SVG',     text: '',                      url: '', scale: 1.1, rot: 0 }
     };
 
     const OVERPRINT_KIND_IDS = Object.keys(OVERPRINT_KINDS);
     const MAX_OVERPRINTS = 24;
+
+    function sanitizeCustomSvg(raw) {
+        if (!raw || typeof raw !== 'object' || typeof raw.inner !== 'string') return null;
+        const vb = typeof raw.viewBox === 'string' ? raw.viewBox.trim() : '0 0 24 24';
+        if (sanitizeSvgMarkup) {
+            const safe = sanitizeSvgMarkup(`<svg viewBox="${vb.replace(/"/g, '')}">${raw.inner}</svg>`);
+            if (!safe.ok) return null;
+            return { viewBox: safe.viewBox, inner: safe.inner, name: typeof raw.name === 'string' ? raw.name.slice(0, 60) : 'SVG' };
+        }
+        return { viewBox: vb, inner: raw.inner.slice(0, 24000), name: typeof raw.name === 'string' ? raw.name.slice(0, 60) : 'SVG' };
+    }
 
     function createOverprintItem(kind, opts = {}) {
         const spec = OVERPRINT_KINDS[kind] || OVERPRINT_KINDS.serial;
@@ -26,7 +40,7 @@
             ? opts.id.trim().slice(0, 32)
             : 'ov_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         const clamp = (v, lo, hi, fb) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : fb);
-        return {
+        const out = {
             id,
             kind: spec.id,
             x: clamp(opts.x, 4, 96, 50),
@@ -38,6 +52,10 @@
             color: typeof opts.color === 'string' && /^#[0-9a-f]{6}$/i.test(opts.color) ? opts.color.toLowerCase() : null,
             opacity: clamp(opts.opacity, 0.15, 1, 0.96)
         };
+        if (typeof opts.iconId === 'string' && /^[a-z0-9_-]{1,40}$/i.test(opts.iconId)) out.iconId = opts.iconId;
+        const customSvg = sanitizeCustomSvg(opts.customSvg);
+        if (customSvg) out.customSvg = customSvg;
+        return out;
     }
 
     // Tabla Code-39 estándar (n = estrecha 1, w = ancha 3)
@@ -111,7 +129,9 @@
                 text: item.text,
                 url: urlOk ? item.url.trim() : OVERPRINT_KINDS[item.kind].url,
                 color: item.color,
-                opacity: item.opacity
+                opacity: item.opacity,
+                iconId: item.iconId,
+                customSvg: item.customSvg
             }));
         }
         return out;

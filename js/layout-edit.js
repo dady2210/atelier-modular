@@ -211,6 +211,100 @@ function onGripKeyDown(event, cell) {
     if (grip) grip.focus();
 }
 
+// ---- Arrastre de fotos puente (carrusel continuo) -----------------------------------------------------
+const clampBridgeInt = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+function bridgeVisibleSlot(bridge, isLeftHalf) {
+    return {
+        c: isLeftHalf ? 5 - bridge.leftCols : 1,
+        cs: isLeftHalf ? bridge.leftCols : bridge.rightCols,
+        r: bridge.r,
+        rs: bridge.rs
+    };
+}
+
+function paintBridgeGhost(drag, cur) {
+    const box = slotBox(drag.m, bridgeVisibleSlot(cur, drag.isLeftHalf));
+    drag.ghost.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;border-color:#22d3ee;background:rgba(34,211,238,0.16);`;
+    drag.ghost.classList.remove('is-overlap');
+    drag.ghost.setAttribute('data-label', `Puente ${drag.bridge.fromSlide + 1}–${drag.bridge.toSlide + 1} · filas ${cur.r}–${cur.r + cur.rs - 1} · ${cur.leftCols}+${cur.rightCols} col`);
+}
+
+function startBridgeDrag(event, mode, handle, frame) {
+    if (typeof socialBridgeById !== 'function' || typeof socialSetBridgeOverride !== 'function') return;
+    const bridgeId = frame.getAttribute('data-bridge-id');
+    const bridge = socialBridgeById(bridgeId, { includeHidden: true });
+    if (!bridge) return;
+    const ownerData = pageData(`soc-${bridge.photoSlide}`);
+    if (ownerData && ownerData.modules && ownerData.modules.heroImg && ownerData.modules.heroImg.locked) {
+        showToast('La foto puente está bloqueada: desbloquéala para moverla');
+        return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+
+    const m = readGridMetrics('right');
+    const isLeftHalf = state.social && state.social.cur === bridge.fromSlide;
+    const start = { r: bridge.r, rs: bridge.rs, leftCols: bridge.leftCols, rightCols: bridge.rightCols };
+    const at = cellAtPoint(m, event.clientX, event.clientY);
+    const drag = {
+        isBridge: true, mode, handle, bridge, isLeftHalf, m, start, cur: Object.assign({}, start),
+        grabRow: at.row - start.r, ghost: createGhost('right'), frame
+    };
+    edit.drag = drag;
+    paintBridgeGhost(drag, drag.cur);
+    frame.classList.add('is-editing');
+    document.body.classList.add('layout-dragging');
+    document.body.dataset.dragCursor = mode === 'move' ? 'grabbing' : handle;
+
+    const onMove = (ev) => {
+        if (!edit.drag || !edit.drag.isBridge) return;
+        const pos = cellAtPoint(drag.m, ev.clientX, ev.clientY);
+        const next = Object.assign({}, drag.start);
+        if (drag.mode === 'move') {
+            next.r = clampBridgeInt(pos.row - drag.grabRow, 1, 7 - drag.start.rs);
+        } else {
+            const h = drag.handle || '';
+            let top = drag.start.r;
+            let bottom = drag.start.r + drag.start.rs - 1;
+            if (h.includes('n')) top = clampBridgeInt(pos.row, 1, bottom);
+            if (h.includes('s')) bottom = clampBridgeInt(pos.row, top, 6);
+            next.r = top;
+            next.rs = bottom - top + 1;
+            if (h.includes('w') && drag.isLeftHalf) next.leftCols = clampBridgeInt(5 - pos.col, 1, 4);
+            if (h.includes('e') && !drag.isLeftHalf) next.rightCols = clampBridgeInt(pos.col, 1, 4);
+        }
+        drag.cur = next;
+        paintBridgeGhost(drag, next);
+    };
+    const finish = (commit) => {
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
+        document.removeEventListener('pointercancel', onCancel);
+        document.removeEventListener('keydown', onKey, true);
+        document.body.classList.remove('layout-dragging');
+        delete document.body.dataset.dragCursor;
+        edit.drag = null;
+        drag.ghost.remove();
+        drag.frame.classList.remove('is-editing');
+        if (!commit) return;
+        const c = drag.cur;
+        const s = drag.start;
+        if (c.r === s.r && c.rs === s.rs && c.leftCols === s.leftCols && c.rightCols === s.rightCols) return;
+        socialSetBridgeOverride(drag.bridge.id, { r: c.r, rs: c.rs, leftCols: c.leftCols, rightCols: c.rightCols });
+        showToast(`Puente ${drag.bridge.fromSlide + 1}–${drag.bridge.toSlide + 1}: filas ${c.r}–${c.r + c.rs - 1} · ${c.leftCols}+${c.rightCols} col`);
+    };
+    const onUp = () => finish(true);
+    const onCancel = () => finish(false);
+    const onKey = (ev) => {
+        if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(false); }
+    };
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onCancel);
+    document.addEventListener('keydown', onKey, true);
+}
+
 // ---- Conexión con las hojas ---------------------------------------------------------------------------
 function setupLayoutEditing() {
     PAGES.forEach(page => {
@@ -229,4 +323,15 @@ function setupLayoutEditing() {
             if (grip) onGripKeyDown(event, grip.closest('.module-cell'));
         });
     });
+    const bridgeHost = document.getElementById('social-continuity-layer');
+    if (bridgeHost) {
+        bridgeHost.addEventListener('pointerdown', (event) => {
+            if (event.button !== 0 || present.active) return;
+            const frame = event.target.closest('.social-bridge-frame');
+            if (!frame) return;
+            const bHandle = event.target.closest('.social-bridge-handle');
+            if (bHandle) { startBridgeDrag(event, 'resize', bHandle.getAttribute('data-bridge-handle'), frame); return; }
+            if (event.target.closest('.social-bridge-grip') || event.altKey) startBridgeDrag(event, 'move', null, frame);
+        });
+    }
 }

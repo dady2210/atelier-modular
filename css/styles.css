@@ -648,6 +648,10 @@ body.presenting #zoom-controls { display: none !important; }
 /* Ajustes propios de un bloque: solo afectan al texto de ese módulo */
 .module-cell[data-tracking] :is(h1, h2, p, blockquote, cite, [data-fit-role]) { letter-spacing: var(--mod-tracking) !important; }
 .module-cell[data-wordspacing] :is(h1, h2, p, blockquote, cite, [data-fit-role]) { word-spacing: var(--mod-wordspacing) !important; }
+/* Tipografías personalizadas por tendencia (menor prioridad que un bloque individual con data-font) */
+[data-trend-display] :is(h1, h2, [data-fit-role="headline"], .ed-masthead-pub, .street-vertical-pub) { font-family: var(--trend-font-display); }
+[data-trend-body] :is([data-fit-role="body-copy"], .ed-text-flow) { font-family: var(--trend-font-body); }
+[data-trend-deck] :is([data-fit-role="deck-copy"], [data-fit-role="quote-copy"]) { font-family: var(--trend-font-deck); }
 .module-cell[data-font] :is(h1, h2, p, blockquote, cite, [data-fit-role]):not([data-fit-role="deck-kicker"]) { font-family: var(--mod-font) !important; }
 /* Placa automática legible cuando un módulo de texto cae sobre una fotografía o foto puente */
 .module-cell.is-over-photo {
@@ -729,6 +733,8 @@ body.presenting #social-preview-modal,
 body.presenting #social-panoramic-view,
 body.presenting #studio3d-modal,
 body.presenting #sequencer-modal,
+body.presenting #font-browser-modal,
+body.presenting #svg-library-modal,
 body.presenting .overprint-controls,
 body.presenting .overprint-handle,
 body.presenting #magazine-strip { display: none !important; }
@@ -931,8 +937,8 @@ body.presenting #magazine-strip { display: none !important; }
 .social-bridge-tag {
     position: absolute;
     top: calc(4px * var(--ui-scale, 1));
-    left: calc(4px * var(--ui-scale, 1));
-    max-width: calc(100% - 34px * var(--ui-scale, 1));
+    left: calc(26px * var(--ui-scale, 1));
+    max-width: calc(100% - 54px * var(--ui-scale, 1));
     height: calc(20px * var(--ui-scale, 1));
     padding: 0 calc(6px * var(--ui-scale, 1));
     border-radius: calc(5px * var(--ui-scale, 1));
@@ -947,6 +953,41 @@ body.presenting #magazine-strip { display: none !important; }
     transition: opacity 0.15s ease;
     pointer-events: none;
 }
+.social-bridge-grip,
+.social-bridge-handle {
+    pointer-events: auto;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+.social-bridge-grip {
+    top: calc(4px * var(--ui-scale, 1));
+    left: calc(4px * var(--ui-scale, 1));
+    background: rgba(6, 182, 212, 0.92);
+    color: #09090b;
+}
+.social-bridge-grip:hover {
+    background: #67e8f9;
+    color: #09090b;
+}
+.social-bridge-handle {
+    background: #22d3ee;
+}
+.social-bridge-handle[data-bridge-handle="nw"],
+.social-bridge-handle[data-bridge-handle="ne"],
+.social-bridge-handle[data-bridge-handle="sw"],
+.social-bridge-handle[data-bridge-handle="se"] { width: calc(9px * var(--ui-scale, 1)); height: calc(9px * var(--ui-scale, 1)); }
+.social-bridge-handle[data-bridge-handle="nw"] { top: 0; left: 0; cursor: nwse-resize; }
+.social-bridge-handle[data-bridge-handle="ne"] { top: 0; right: 0; cursor: nesw-resize; }
+.social-bridge-handle[data-bridge-handle="sw"] { bottom: 0; left: 0; cursor: nesw-resize; }
+.social-bridge-handle[data-bridge-handle="se"] { bottom: 0; right: 0; cursor: nwse-resize; }
+.social-bridge-handle[data-bridge-handle="n"],
+.social-bridge-handle[data-bridge-handle="s"] { left: 30%; width: 40%; height: calc(5px * var(--ui-scale, 1)); cursor: ns-resize; }
+.social-bridge-handle[data-bridge-handle="n"] { top: 0; }
+.social-bridge-handle[data-bridge-handle="s"] { bottom: 0; }
+.social-bridge-handle[data-bridge-handle="e"],
+.social-bridge-handle[data-bridge-handle="w"] { top: 30%; height: 40%; width: calc(5px * var(--ui-scale, 1)); cursor: ew-resize; }
+.social-bridge-handle[data-bridge-handle="e"] { right: 0; }
+.social-bridge-handle[data-bridge-handle="w"] { left: 0; }
 .social-bridge-lock {
     pointer-events: auto;
     opacity: 0;
@@ -979,6 +1020,13 @@ body.presenting #magazine-strip { display: none !important; }
 }
 .social-bridge-frame:hover .social-bridge-tag,
 .social-bridge-frame.is-selected .social-bridge-tag,
+.social-bridge-frame.is-editing .social-bridge-tag,
+.social-bridge-frame:hover .social-bridge-grip,
+.social-bridge-frame.is-selected .social-bridge-grip,
+.social-bridge-frame.is-editing .social-bridge-grip,
+.social-bridge-frame:hover .social-bridge-handle,
+.social-bridge-frame.is-selected .social-bridge-handle,
+.social-bridge-frame.is-editing .social-bridge-handle,
 .social-bridge-frame:hover .social-bridge-lock,
 .social-bridge-frame.is-selected .social-bridge-lock,
 .social-bridge-frame:hover .social-bridge-actions,

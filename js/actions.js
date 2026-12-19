@@ -534,6 +534,7 @@ function randomizeEditorialLayout() {
     renderA4Page(firstRects);
     renderInspectorList();
     syncPresetBadge();
+    if (typeof socialActive === 'function' && socialActive() && typeof syncSocialUI === 'function') syncSocialUI();
     renderTemplatePicker();
     saveStateToLocalStorage();
     if (generated) { showToast('Composición generada: ' + generated.map(r => `${r.score}/100`).join(' + ')); return; }

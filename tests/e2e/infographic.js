@@ -591,10 +591,132 @@ function startMockExternal() {
         assert.equal(reg.leftHasChart, true, 'Regresión: página izquierda editorial obsoleta debe sembrarse con módulos de infografía');
         assert.notEqual(reg.leftHeadline, 'LADY GAGA EDITORIAL VIEJA');
         await checkAiPrompt('Regresión legacy spread captura', 2, false, /2 páginas · Infografía \(doble pliego\)/);
+
+        // 10. Expansión: 7 nuevos gráficos SVG, Biblioteca SVG (180 + upload sanitizado + Iconify offline) y Fuentes (Google/Sistema/Offline + PDF)
+        await ev("setInfographicFormat('poster_a4'); if (infographicIsSpread()) toggleInfographicSpread();");
+        await b.sleep(150);
+        const newCharts = ['treemap', 'sankey', 'pyramid', 'scatter', 'heatmap', 'area', 'geo'];
+        for (const chartType of newCharts) {
+            await ev(`(() => {
+                state.modules.chartPrimary.chartType = '${chartType}';
+                state.modules.chartPrimary.title = 'Test ${chartType}';
+                state.modules.chartPrimary.series = [
+                    { label: 'Norte', value: 82, value2: 64, highlight: true },
+                    { label: 'Centro', value: 58, value2: 45 },
+                    { label: 'Sur', value: 36, value2: 28 },
+                    { label: 'Costa', value: 24, value2: 72 }
+                ];
+                renderA4Page();
+            })()`);
+            await b.sleep(60);
+            const bbIssues = await J(`(() => {
+                const svg = document.querySelector('#editorial-grid [data-mod-key="chartPrimary"] svg.infographic-svg');
+                if (!svg) return ['missing svg'];
+                const vb = svg.viewBox.baseVal;
+                const bad = [];
+                svg.querySelectorAll('text').forEach(t => {
+                    const bb = t.getBBox();
+                    if (bb.width <= 0 && bb.height <= 0) return;
+                    if (bb.x < -2 || bb.y < -2 || bb.x + bb.width > vb.width + 2 || bb.y + bb.height > vb.height + 2) {
+                        bad.push({ text: t.textContent, x: +bb.x.toFixed(1), y: +bb.y.toFixed(1), w: +bb.width.toFixed(1), h: +bb.height.toFixed(1), vbW: vb.width, vbH: vb.height });
+                    }
+                });
+                return bad;
+            })()`);
+            assert.deepEqual(bbIssues, [], `chart ${chartType}: textos SVG fuera de viewBox: ${JSON.stringify(bbIssues)}`);
+        }
+
+        // 10b. Biblioteca SVG: catálogo offline -> chartPrimary + Overprint + subida sanitizada + Iconify incrustado
+        await ev("openSvgLibrary({ kind: 'chart', key: 'chartSecondary' })");
+        await b.sleep(80);
+        assert.equal(await ev("document.querySelectorAll('#svg-lib-grid button').length"), 180);
+        await ev("applyLocalSvgIcon('fauna-bird')");
+        assert.equal(await ev('state.modules.chartSecondary.iconId'), 'fauna-bird');
+
+        await ev("openSvgLibrary({ kind: 'overprint', tab: 'upload' })");
+        await ev(`inspectRawSvgUpload('<svg viewBox="0 0 24 24"><script>window.__xss=1</script><circle cx="12" cy="12" r="8" fill="#06b6d4"/></svg>', 'Sello Test')`);
+        await ev('applyUploadedSvg()');
+        await b.sleep(80);
+        assert.equal(await ev('!!window.__xss'), false);
+        assert.equal(await ev("state.overprints.some(o => o.kind === 'svg' && o.customSvg && o.customSvg.inner.includes('circle') && !o.customSvg.inner.includes('script'))"), true);
+
+        // Mock de Iconify (se incrusta en el proyecto y sigue vivo en modo offline)
+        await ev(`(() => {
+            window.__origFetch = window.fetch;
+            window.fetch = async (url) => {
+                const s = String(url);
+                if (s.includes('api.iconify.design/search')) {
+                    return { ok: true, json: async () => ({ icons: ['lucide:rocket'] }) };
+                }
+                if (s.includes('api.iconify.design/lucide/rocket.svg')) {
+                    return { ok: true, text: async () => '<svg viewBox="0 0 24 24"><path d="M5 19L19 5" stroke="currentColor" stroke-width="2" fill="none"/></svg>' };
+                }
+                return window.__origFetch(url);
+            };
+        })()`);
+        await ev("openSvgLibrary({ kind: 'chart', key: 'chartPrimary', tab: 'online' }); document.getElementById('svg-online-query').value = 'rocket';");
+        await JA('searchIconifyOnline().then(() => true)');
+        assert.equal(await ev('svgPickerState.onlineResults.length'), 1);
+        await JA("pickIconifyResult('lucide:rocket').then(() => true)");
+        await ev('window.fetch = window.__origFetch; delete window.__origFetch;');
+        assert.equal(await ev("state.modules.chartPrimary.customSvg && state.modules.chartPrimary.customSvg.name"), 'lucide:rocket');
+
+        // 10c. Explorador de tipografías: tendencia Google + fuente del sistema + modo Offline forzado + PDF %PDF-
+        await ev("openFontBrowser('trend', 'display')");
+        await b.sleep(80);
+        const trendCards = await ev("document.querySelectorAll('#font-browser-list > div').length");
+        assert.ok(trendCards >= 6, 'El explorador debe sugerir Google Fonts para la tendencia activa');
+        await ev("applyTrendFont('display', 'Bodoni Moda', 'google')");
+        await ev("selectModule('right', 'headline'); setBlockCustomFont('Georgia', 'system')");
+        await b.sleep(60);
+        await ev('closeFontBrowser()');
+
+        // Forzar offline y confirmar respaldo fiel al estilo (serif para Bodoni Moda, Georgia conservada para sistema)
+        await ev('toggleForceOfflineFonts(true)');
+        await b.sleep(100);
+        const offCheck = await J(`({
+            badge: document.getElementById('font-net-badge')?.textContent || '',
+            trendVar: document.getElementById('editorial-grid').style.getPropertyValue('--trend-font-display'),
+            blockVar: document.querySelector('#editorial-grid [data-mod-key="headline"]')?.style.getPropertyValue('--mod-font') || ''
+        })`);
+        assert.match(offCheck.badge, /Offline/);
+        assert.equal(offCheck.trendVar.includes('Bodoni Moda'), false, 'en offline forzado no debe pedir Bodoni Moda');
+        assert.match(offCheck.trendVar, /Bodoni MT|Didot|Georgia/, 'en offline debe usar serif de contraste equivalente');
+        assert.match(offCheck.blockVar, /Georgia/, 'fuente del sistema debe mantenerse en offline');
+
+        const offlinePdfHeader = await JA(`(async () => {
+            const out = await buildPdfBytes({ bleedMm: 0, marks: false, color: 'rgb' });
+            return String.fromCharCode(...out.bytes.slice(0, 5));
+        })()`);
+        assert.equal(offlinePdfHeader, '%PDF-');
+
+        // Captura visual final: doble página infográfica con nuevos gráficos + icono SVG incrustado
+        await ev("toggleForceOfflineFonts(false); resetTrendFonts(); clearSelection(); setInfographicFormat('poster_a4'); toggleInfographicSpread();");
+        await b.sleep(200);
+        await ev(`(() => {
+            state.left.modules.chartPrimary.chartType = 'treemap';
+            state.left.modules.chartPrimary.title = 'Ecosistemas (Treemap)';
+            state.left.modules.chartSecondary.chartType = 'geo';
+            state.left.modules.chartSecondary.title = 'Mapa Regiones';
+            state.modules.chartPrimary.chartType = 'sankey';
+            state.modules.chartPrimary.title = 'Flujo Energético (Sankey)';
+            state.modules.chartSecondary.chartType = 'scatter';
+            state.modules.chartSecondary.title = 'Correlación XY';
+            state.modules.chartSecondary.series = [
+                { label: 'Norte', value: 82, value2: 68, highlight: true },
+                { label: 'Centro', value: 55, value2: 49 },
+                { label: 'Sur', value: 38, value2: 32 },
+                { label: 'Costa', value: 24, value2: 74 }
+            ];
+            renderA4Page();
+        })()`);
+        await b.sleep(300);
+        await b.screenshot(path.join(os.tmpdir(), 'infog-expanded-suite.png'));
+
         await ev('exitInfographic()');
 
         assert.deepEqual(b.errors(), []);
-        console.log('PASS infographic e2e (editor texto en todos los modos, orientación horizontal, doble página, 11 gráficos incl. 4 creativos, preset Creativa, IA en los 9 modos + regresión legacy spread, PDF/PNG, IG infografía + fanzine, 0 errores)');
+        console.log('PASS infographic e2e (18 gráficos incl. 7 nuevos con getBBox OK, Biblioteca SVG 180 + upload sanitizado + Iconify offline, Explorador fuentes Google/Sistema/Offline + PDF, IA 9 modos + legacy spread, 0 errores)');
     } finally {
         await b.close();
         await new Promise(r => bridge.close(r));

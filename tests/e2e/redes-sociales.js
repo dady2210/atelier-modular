@@ -507,6 +507,95 @@ const { launch, APP_URL } = require('./cdp.js');
         await ev(`setPaperTone('white'); setImageFilter('normal'); clearSelection();`);
         await b.sleep(80);
 
+        // 6c. Movimiento real de fotos puente: Aleatorio, coreografías, arrastre/redimensionado directo y Tira Panorámica
+        const os = require('node:os');
+        const path = require('node:path');
+        await ev(`setSocialKind('carousel'); socialSelect(0); state.social.bridgeOverrides = {}; relayoutAllPages(); renderA4Page(); syncSocialUI();`);
+        await b.sleep(100);
+
+        const bridgeSig = () => ev(`JSON.stringify(resolveSocialBridgeSpecs(state.social.count, state.social.kind, state.social.bridgeOverrides).filter(s => !s.hidden).map(s => [s.id, s.r, s.rs, s.leftCols, s.rightCols]))`);
+        const sig0 = await bridgeSig();
+        await ev('randomizeEditorialLayout()');
+        await b.sleep(120);
+        const sig1 = await bridgeSig();
+        assert.notEqual(sig1, sig0, 'ALEATORIO debe cambiar la posición/costura de las fotos puente');
+        await ev('randomizeEditorialLayout()');
+        await b.sleep(120);
+        const sig2 = await bridgeSig();
+        assert.notEqual(sig2, sig1, 'Un segundo ALEATORIO debe volver a mover las fotos puente');
+
+        for (let i = 0; i < 5; i++) {
+            const ov = await J(`findTextImageOverlaps(socialPageData(${i}).currentSlots, socialCurrentBridgeZones(${i}))`);
+            assert.deepEqual(ov, [], `Sin solapamientos tras ALEATORIO en placa ${i + 1}: ${JSON.stringify(ov)}`);
+        }
+
+        // Coreografías "shifted" y "center_band": costuras no por defecto con alineación exacta -540
+        await ev(`applySocialBridgeChoreography('shifted'); socialSelect(1);`);
+        await b.sleep(100);
+        const sh1 = await J(`(() => { const el = document.querySelector('#social-continuity-layer .social-bridge-frame'); return el ? { id: el.dataset.bridgeId, left: parseFloat(el.style.left), w: parseFloat(el.style.width) } : null; })()`);
+        await ev(`socialSelect(2);`);
+        await b.sleep(100);
+        const sh2 = await J(`(() => { const el = document.querySelector('#social-continuity-layer .social-bridge-frame'); return el ? { id: el.dataset.bridgeId, left: parseFloat(el.style.left), w: parseFloat(el.style.width) } : null; })()`);
+        assert.equal(sh1 && sh1.id, 'bridge-1', 'shifted debe abrir puente en costura P2–P3 (bridge-1)');
+        assert.equal(sh2 && sh2.id, 'bridge-1');
+        assert.equal(Math.round(sh1.left - sh2.left), 540, 'costura exacta -540 en bridge-1');
+        assert.equal(sh1.w, sh2.w);
+
+        await ev(`applySocialBridgeChoreography('center_band'); socialSelect(0);`);
+        await b.sleep(100);
+        const cb0 = await J(`(() => { const b = socialBridgeById('bridge-0'); const ov = findTextImageOverlaps(state.currentSlots, socialCurrentBridgeZones(0)); return { r: b.r, rs: b.rs, ov }; })()`);
+        assert.equal(cb0.r, 2);
+        assert.equal(cb0.rs, 3);
+        assert.deepEqual(cb0.ov, [], 'center_band en Placa 1 sin solapes');
+
+        // Candado respeta puente bloqueado durante ALEATORIO
+        await ev(`applySocialBridgeChoreography('classic'); state.modules.heroImg.locked = true; randomizeEditorialLayout();`);
+        await b.sleep(100);
+        const lockedCheck = await J(`({ b0: socialBridgeById('bridge-0') })`);
+        assert.equal(lockedCheck.b0.hidden, false);
+        assert.deepEqual([lockedCheck.b0.r, lockedCheck.b0.rs, lockedCheck.b0.leftCols, lockedCheck.b0.rightCols], [4, 3, 2, 2], 'puente bloqueado no se mueve en ALEATORIO');
+        await ev(`state.modules.heroImg.locked = false; applySocialBridgeChoreography('classic'); socialSelect(0);`);
+        await b.sleep(100);
+
+        // Arrastre directo con mouse sobre .social-bridge-grip (arriba) y resize sobre [data-bridge-handle="w"]
+        const gripPt = await J(`(() => {
+            const g = document.querySelector('#social-continuity-layer .social-bridge-grip');
+            const sh = pageEl('right', 'sheet').getBoundingClientRect();
+            const gr = g.getBoundingClientRect();
+            return { x: gr.left + gr.width / 2, y: gr.top + gr.height / 2, targetY: sh.top + sh.height * 0.16 };
+        })()`);
+        await b.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: gripPt.x, y: gripPt.y, button: 'left', clickCount: 1 });
+        await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: gripPt.x, y: gripPt.targetY, button: 'left' });
+        await b.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: gripPt.x, y: gripPt.targetY, button: 'left' });
+        await b.sleep(150);
+        const movedB0 = await J(`socialBridgeById('bridge-0')`);
+        assert.ok(movedB0.r < 4, `arrastre de .social-bridge-grip debe subir bridge-0 (r=${movedB0.r})`);
+
+        const wPt = await J(`(() => {
+            const h = document.querySelector('#social-continuity-layer .social-bridge-handle[data-bridge-handle="w"]');
+            const sh = pageEl('right', 'sheet').getBoundingClientRect();
+            const hr = h.getBoundingClientRect();
+            return { x: hr.left + hr.width / 2, y: hr.top + hr.height / 2, targetX: sh.left + sh.width * 0.30 };
+        })()`);
+        await b.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: wPt.x, y: wPt.y, button: 'left', clickCount: 1 });
+        await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: wPt.targetX, y: wPt.y, button: 'left' });
+        await b.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: wPt.targetX, y: wPt.y, button: 'left' });
+        await b.sleep(150);
+        const resizedB0 = await J(`socialBridgeById('bridge-0')`);
+        assert.ok(resizedB0.leftCols >= 3, `resize por borde oeste debe ampliar leftCols (leftCols=${resizedB0.leftCols})`);
+
+        // Tira panorámica + botón "Mover puentes" y captura visual
+        await JA('socialOpenStripView().then(() => true)');
+        await b.sleep(150);
+        const stripSig0 = await bridgeSig();
+        await ev(`document.getElementById('btn-strip-shuffle-bridges').click()`);
+        await b.sleep(450);
+        const stripSig1 = await bridgeSig();
+        assert.notEqual(stripSig1, stripSig0, 'Mover puentes en la tira panorámica debe reubicar puentes');
+        await b.screenshot(path.join(os.tmpdir(), 'social-bridges-moved.png'));
+        await ev('socialCloseStripView()');
+        await b.sleep(120);
+
         // 7. Persistencia tras recargar (incluyendo continuous y continuityStyle) y salida limpia restaurando A4
         await ev(`setSocialKind('carousel'); setSocialContinuityStyle('editorial_ribbon'); flushSave();`);
         await b.sleep(100);

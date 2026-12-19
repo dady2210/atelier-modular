@@ -14,8 +14,8 @@ const CTX = {
     paperTones: ['white', 'cream', 'newsprint', 'slate', 'black', 'navy']
 };
 
-test('infographic: renderInfographicChartSvg genera SVG válido y seguro en los 11 tipos', () => {
-    assert.equal(infog.INFOGRAPHIC_CHART_TYPE_IDS.length, 11);
+test('infographic: renderInfographicChartSvg genera SVG válido y seguro en los 18 tipos', () => {
+    assert.equal(infog.INFOGRAPHIC_CHART_TYPE_IDS.length, 18);
     const palette = infog.resolveInfographicPalette('okabe_ito');
     assert.deepEqual(palette, ['#E69F00', '#56B4E9', '#009E73', '#0072B2', '#D55E00', '#CC79A7']);
 
@@ -46,6 +46,43 @@ test('infographic: renderInfographicChartSvg genera SVG válido y seguro en los 
             assert.match(svg, /base 0 \(ISOTYPE\)/);
         }
     }
+
+    // Iconos temáticos automáticos y customSvg sanitizado
+    const isoFauna = infog.renderInfographicChartSvg({
+        chartType: 'isotype',
+        title: 'Fauna de selva',
+        unit: 'especies',
+        series: [{ label: 'Yaguareté', value: 3 }, { label: 'Cóndor', value: 2 }]
+    }, { palette, ink: '#18181b', paper: '#fff', muted: '#52525b' });
+    assert.equal(isoFauna.includes('currentColor'), false, 'los pictogramas deben resolver currentColor a hex');
+    assert.match(isoFauna, /<svg /);
+
+    const anatCustom = infog.renderInfographicChartSvg({
+        chartType: 'anatomy',
+        title: 'Corte',
+        customSvg: { viewBox: '0 0 24 24', inner: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor"/>' },
+        series: [{ label: 'Parte A', value: 60 }, { label: 'Parte B', value: 40 }]
+    }, { palette, ink: '#18181b', paper: '#fff', muted: '#52525b' });
+    assert.match(anatCustom, /<circle /);
+    assert.equal(anatCustom.includes('currentColor'), false);
+
+    // Persistencia y sanitización de iconId y customSvg en sanitizeProject
+    const sanChart = sanitizeProject({
+        paperFormat: 'a4',
+        modules: {
+            chartPrimary: {
+                chartType: 'treemap',
+                title: 'Jerarquía',
+                iconId: 'fauna-paw',
+                customSvg: { viewBox: '0 0 24 24', name: 'Prueba', inner: '<script>alert(1)</script><rect x="2" y="2" width="10" height="10"/>' },
+                series: [{ label: 'A', value: 50 }]
+            }
+        }
+    }, CTX);
+    assert.equal(sanChart.state.modules.chartPrimary.chartType, 'treemap');
+    assert.equal(sanChart.state.modules.chartPrimary.iconId, 'fauna-paw');
+    assert.equal(sanChart.state.modules.chartPrimary.customSvg.inner.includes('script'), false);
+    assert.match(sanChart.state.modules.chartPrimary.customSvg.inner, /<rect /);
 });
 
 test('infographic: KPIs, Timeline y plantillas sin solapamientos', () => {

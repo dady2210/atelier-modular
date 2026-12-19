@@ -222,6 +222,7 @@ function applyTypographySettings() {
         state.balance = balance;
     }
 
+    if (typeof populateBlockFontSelect === 'function') populateBlockFontSelect();
     syncTypoControls();
     saveStateToLocalStorage();
     renderA4Page();
@@ -659,7 +660,7 @@ function effectiveMicro() {
         hyphens: st.hyphens !== undefined ? st.hyphens : state.hyphens,
         balance: st.balance !== undefined ? st.balance : state.balance,
         align: st.align !== undefined ? st.align : state.bodyAlign,
-        font: st.font || ''
+        font: st.font || (st.fontFamily ? `custom:${st.fontSource || 'system'}:${st.fontFamily}` : '')
     };
 }
 
@@ -672,6 +673,7 @@ function blockStyleSummary(mod) {
     const st = mod.style || {};
     const parts = [];
     if (st.font) { const f = BLOCK_FONT_CHOICES.find(x => x.id === st.font); parts.push('tipografía ' + (f ? f.name : st.font)); }
+    else if (st.fontFamily) { parts.push('tipografía ' + st.fontFamily + (st.fontSource === 'system' ? ' (sistema)' : ' (GF)')); }
     if (st.size !== undefined) parts.push('tamaño ' + st.size + ' pt');
     if (st.lineHeight !== undefined) parts.push('interl. ' + st.lineHeight.toFixed(2) + '×');
     if (st.weight !== undefined) parts.push('peso ' + st.weight);
@@ -706,8 +708,18 @@ function syncTypoControls() {
     set('rng-wordspace', 'value', eff.wordSpacing);
     set('chk-hyphens', 'checked', eff.hyphens);
     set('chk-balance', 'checked', eff.balance);
-    set('select-block-font', 'value', eff.font);
-    set('select-block-font', 'disabled', !block);
+    const fontSel = document.getElementById('select-block-font');
+    if (fontSel) {
+        if (eff.font && !Array.from(fontSel.options).some(o => o.value === eff.font)) {
+            const label = eff.font.startsWith('custom:') ? eff.font.split(':').slice(2).join(':') : eff.font;
+            const opt = document.createElement('option');
+            opt.value = eff.font;
+            opt.textContent = label + ' (activa)';
+            fontSel.appendChild(opt);
+        }
+        fontSel.value = eff.font;
+        fontSel.disabled = !block;
+    }
     syncTypographyLabels();
     syncAlignmentButtons();
     syncModulePickerOptions(target);
@@ -879,12 +891,27 @@ function setTypoScope(scope) {
 }
 
 function setBlockFont(fontId) {
+    if (fontId && fontId.startsWith('custom:') && typeof setBlockCustomFont === 'function') {
+        const rest = fontId.slice('custom:'.length);
+        const sep = rest.indexOf(':');
+        const source = sep >= 0 ? rest.slice(0, sep) : 'system';
+        const name = sep >= 0 ? rest.slice(sep + 1) : rest;
+        setBlockCustomFont(name, source);
+        return;
+    }
     const target = blockScopeActive() ? selectedTarget() : null;
     if (!target) return;
     if (fontId && BLOCK_FONT_CHOICES.some(f => f.id === fontId)) {
-        (target.mod.style || (target.mod.style = {})).font = fontId;
+        const st = target.mod.style || (target.mod.style = {});
+        st.font = fontId;
+        delete st.fontFamily;
+        delete st.fontSource;
+        delete st.fontFallback;
     } else if (target.mod.style) {
         delete target.mod.style.font;
+        delete target.mod.style.fontFamily;
+        delete target.mod.style.fontSource;
+        delete target.mod.style.fontFallback;
         pruneBlockStyle(target.mod);
     }
     syncTypoControls();
@@ -919,6 +946,7 @@ function setBlockCrop(axis, value) {
     else if (axis === 'zoom') next.zoom = Math.max(1, Math.min(3, Math.round(v * 20) / 20));
     if (next.x === 50 && next.y === 50 && next.zoom === 1) delete target.mod.crop;
     else target.mod.crop = next;
+    if (typeof populateBlockFontSelect === 'function') populateBlockFontSelect();
     syncTypoControls();
     saveStateToLocalStorage();
     renderA4Page();
@@ -931,6 +959,7 @@ function setCropPreset(x, y) {
     const zoom = (target.mod.crop && target.mod.crop.zoom) || 1;
     if (x === 50 && y === 50 && zoom === 1) delete target.mod.crop;
     else target.mod.crop = { x, y, zoom };
+    if (typeof populateBlockFontSelect === 'function') populateBlockFontSelect();
     syncTypoControls();
     saveStateToLocalStorage();
     renderA4Page();
@@ -966,6 +995,7 @@ function setBlockColorStyle(patch) {
         else st.pad = pad;
     }
     pruneBlockStyle(target.mod);
+    if (typeof populateBlockFontSelect === 'function') populateBlockFontSelect();
     syncTypoControls();
     saveStateToLocalStorage();
     renderA4Page();
@@ -1152,6 +1182,7 @@ function setBlockTextStyle(patch) {
         assign('radius', r, r === 0);
     }
     pruneBlockStyle(target.mod);
+    if (typeof populateBlockFontSelect === 'function') populateBlockFontSelect();
     syncTypoControls();
     saveStateToLocalStorage();
     renderA4Page();
@@ -1193,7 +1224,8 @@ function toggleBlockTransform(mode) {
 function setupBlockSelection() {
     const fontSelect = document.getElementById('select-block-font');
     if (fontSelect && !fontSelect.options.length) {
-        fontSelect.innerHTML = '<option value="">Del estilo general</option>' + BLOCK_FONT_CHOICES.map(f => `<option value="${f.id}">${f.name} · ${f.kind}</option>`).join('');
+        if (typeof populateBlockFontSelect === 'function') populateBlockFontSelect();
+        else fontSelect.innerHTML = '<option value="">Del estilo general</option>' + BLOCK_FONT_CHOICES.map(f => `<option value="${f.id}">${f.name} · ${f.kind}</option>`).join('');
     }
     // Clic en un bloque: se selecciona. Clic en el fondo de la hoja o del escenario: se quita la selección.
     document.addEventListener('pointerdown', (e) => {

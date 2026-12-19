@@ -17,6 +17,10 @@ function downloadBlob(blob, filename) {
 
 let embeddedFontCss = null;
 
+function invalidateEmbeddedFontCss() {
+    embeddedFontCss = null;
+}
+
 async function fetchAsDataUrl(url) {
     const blob = await (await fetch(url)).blob();
     return new Promise((resolve, reject) => {
@@ -32,6 +36,9 @@ async function fetchAsDataUrl(url) {
  * El navegador no deja leer las reglas de la hoja de Google Fonts, así que se descarga y se convierte una vez.
  */
 async function getEmbeddedFontCss() {
+    if ((typeof isFontOfflineMode === 'function' && isFontOfflineMode()) || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        return '';
+    }
     if (embeddedFontCss !== null) return embeddedFontCss;
     const parts = [];
     const links = Array.from(document.querySelectorAll('link[rel="stylesheet"][href*="fonts.googleapis.com"]'));
@@ -55,7 +62,7 @@ async function getEmbeddedFontCss() {
     return embeddedFontCss;
 }
 
-const EXPORT_HIDDEN_IDS = new Set(['sheet-guides', 'sheet-baseline-grid', 'spread-left-baseline-grid', 'left-guides', 'bleed-marks-overlay', 'social-safe-overlay', 'studio3d-modal', 'sequencer-modal', 'instagram-modal']);
+const EXPORT_HIDDEN_IDS = new Set(['sheet-guides', 'sheet-baseline-grid', 'spread-left-baseline-grid', 'left-guides', 'bleed-marks-overlay', 'social-safe-overlay', 'studio3d-modal', 'sequencer-modal', 'instagram-modal', 'font-browser-modal', 'svg-library-modal']);
 
 /** Excluye del PNG los elementos de edición (candados, guías, rejilla de línea base, botones de foto, marcas de sangrado y controles overprint). */
 function exportNodeFilter(node) {

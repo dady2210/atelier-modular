@@ -11,6 +11,8 @@ const {
     MAX_SOCIAL_SLIDES,
     SOCIAL_CONTINUITY_STYLES,
     SOCIAL_CONTINUITY_STYLE_IDS,
+    SOCIAL_BRIDGE_CHOREOGRAPHIES,
+    SOCIAL_BRIDGE_CHOREOGRAPHY_IDS,
     normalizeSocialKind,
     normalizeSocialCount,
     normalizeContinuityStyle,
@@ -18,6 +20,9 @@ const {
     socialSupportsContinuity,
     socialSlideRole,
     socialContinuousRole,
+    resolveSocialBridgeSpecs,
+    buildBridgeChoreography,
+    planRandomSocialBridges,
     socialBridgeGridSlots,
     adaptSlotsToAvoidZones,
     socialSafeZoneRects,
@@ -482,4 +487,78 @@ test('fotos puente editables: bridgeOverrides, clamping, ocultamiento, costura -
     assert.deepEqual(res.state.social.bridgeOverrides['bridge-2'], { rs: 1 });
     assert.equal(res.state.social.bridgeOverrides['invalid-key'], undefined);
     assert.ok(res.warnings.length >= 3);
+});
+
+test('coreografías de puentes, costuras no por defecto, planRandomSocialBridges y adaptación centro/vertical', () => {
+    // Costuras no por defecto (bridge-1, bridge-3) + ocultamiento de defaults
+    const nonDef = resolveSocialBridgeSpecs(5, 'carousel', {
+        'bridge-0': { hidden: true },
+        'bridge-1': { r: 2, rs: 3, leftCols: 2, rightCols: 3, hidden: false },
+        'bridge-2': { hidden: true },
+        'bridge-3': { r: 4, rs: 3, leftCols: 3, rightCols: 2, hidden: false }
+    });
+    const visibleNonDef = nonDef.filter(b => !b.hidden);
+    assert.deepEqual(visibleNonDef.map(b => b.id), ['bridge-1', 'bridge-3']);
+    assert.deepEqual(visibleNonDef[0].fromSlot, { c: 3, cs: 2, r: 2, rs: 3 });
+    assert.deepEqual(visibleNonDef[0].toSlot, { c: 1, cs: 3, r: 2, rs: 3 });
+
+    // Todas las 6 coreografías en count=3, 5, 7 alinean al píxel y quedan sin solapes
+    assert.equal(SOCIAL_BRIDGE_CHOREOGRAPHY_IDS.length, 6);
+    for (const count of [3, 5, 7]) {
+        for (const preset of SOCIAL_BRIDGE_CHOREOGRAPHY_IDS) {
+            const ov = buildBridgeChoreography(preset, count, 'carousel');
+            const plan = socialContinuityPlan({ kind: 'carousel', count, designW: 540, designH: 675, bridgeOverrides: ov });
+            assert.ok(plan.bridges.length >= 1, `${preset} count=${count} debe incluir puentes visibles`);
+            for (const b of plan.bridges) {
+                const sA = socialContinuityForSlide(plan, b.fromSlide).bridges.find(x => x.id === b.id);
+                const sB = socialContinuityForSlide(plan, b.toSlide).bridges.find(x => x.id === b.id);
+                assert.equal(Math.round(sA.x - sB.x), 540, `${preset}/${count}/${b.id}: costura exacta -540`);
+                assert.equal(sA.w, sB.w);
+            }
+            for (let i = 0; i < count; i++) {
+                const zones = socialBridgeGridSlots(i, count, 'carousel', true, ov);
+                const tpl = SOCIAL_CONTINUOUS_TEMPLATES[i % SOCIAL_CONTINUOUS_TEMPLATES.length];
+                const adapted = adaptSlotsToAvoidZones(tpl.slots, zones, 4, 6);
+                assert.deepEqual(findTextImageOverlaps(adapted.slots, zones), [], `${preset}/count=${count}/P${i + 1}: sin solapes`);
+            }
+        }
+    }
+
+    // planRandomSocialBridges siempre cambia respecto al estado actual y respeta lockedSlides
+    const sigOf = (ov) => resolveSocialBridgeSpecs(5, 'carousel', ov)
+        .filter(b => !b.hidden)
+        .map(b => `${b.id}:${b.r}:${b.rs}:${b.leftCols}:${b.rightCols}`)
+        .sort()
+        .join('|');
+    let curOv = {};
+    let seed = 1;
+    const rng = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let step = 0; step < 5; step++) {
+        const nextOv = planRandomSocialBridges(5, 'carousel', curOv, { rng });
+        assert.notEqual(sigOf(nextOv), sigOf(curOv), `step ${step}: aleatorio debe producir puentes distintos`);
+        curOv = nextOv;
+    }
+
+    const withLock = planRandomSocialBridges(5, 'carousel', {}, { rng, lockedSlides: [0] });
+    const lockedSpec = resolveSocialBridgeSpecs(5, 'carousel', withLock).find(b => b.id === 'bridge-0');
+    assert.ok(lockedSpec && !lockedSpec.hidden);
+    assert.deepEqual([lockedSpec.r, lockedSpec.rs, lockedSpec.leftCols, lockedSpec.rightCols], [4, 3, 2, 2]);
+    assert.equal(resolveSocialBridgeSpecs(5, 'carousel', withLock).some(b => b.id === 'bridge-1' && !b.hidden), false, 'no debe abrir costura adyacente a puente bloqueado');
+
+    // adaptSlotsToAvoidZones con banda central (freeRows no contiguo: [1, 5, 6]) y puente vertical alto (freeCols: [3, 4])
+    const centerRes = adaptSlotsToAvoidZones(
+        { masthead: { c: 1, cs: 4, r: 1, rs: 1 }, headline: { c: 1, cs: 4, r: 2, rs: 2 }, deck: { c: 1, cs: 2, r: 4, rs: 3 } },
+        [{ c: 1, cs: 4, r: 2, rs: 3 }],
+        4, 6
+    );
+    assert.deepEqual(Object.keys(centerRes.slots).sort(), ['deck', 'headline', 'masthead']);
+    assert.deepEqual(findTextImageOverlaps(centerRes.slots, [{ c: 1, cs: 4, r: 2, rs: 3 }]), []);
+
+    const vertRes = adaptSlotsToAvoidZones(
+        { masthead: { c: 1, cs: 4, r: 1, rs: 1 }, headline: { c: 1, cs: 4, r: 2, rs: 2 }, deck: { c: 1, cs: 2, r: 4, rs: 3 } },
+        [{ c: 1, cs: 2, r: 1, rs: 6 }],
+        4, 6
+    );
+    assert.deepEqual(Object.keys(vertRes.slots).sort(), ['deck', 'headline', 'masthead']);
+    assert.deepEqual(findTextImageOverlaps(vertRes.slots, [{ c: 1, cs: 2, r: 1, rs: 6 }]), []);
 });

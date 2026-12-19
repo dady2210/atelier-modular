@@ -537,18 +537,18 @@ const ZINE_POSTER_TEMPLATES = [
         quote: { c: 3, cs: 2, r: 6, rs: 1 } } }
 ];
 
-// Tipografías que se pueden asignar a un bloque (las mismas que carga la página y que el PDF incrusta).
+// Tipografías que se pueden asignar a un bloque (con pilas de respaldo del sistema fieles al estilo para modo offline).
 const BLOCK_FONT_CHOICES = [
-    { id: 'inter', name: 'Inter', css: "'Inter', sans-serif", kind: 'Sans neogrotesca' },
-    { id: 'space grotesk', name: 'Space Grotesk', css: "'Space Grotesk', sans-serif", kind: 'Sans geométrica' },
-    { id: 'oswald', name: 'Oswald', css: "'Oswald', sans-serif", kind: 'Sans condensada' },
-    { id: 'anton', name: 'Anton', css: "'Anton', sans-serif", kind: 'Display pesada' },
-    { id: 'syne', name: 'Syne', css: "'Syne', sans-serif", kind: 'Display extendida' },
-    { id: 'playfair display', name: 'Playfair Display', css: "'Playfair Display', serif", kind: 'Serif de contraste' },
-    { id: 'merriweather', name: 'Merriweather', css: "'Merriweather', serif", kind: 'Serif de lectura' },
-    { id: 'cormorant garamond', name: 'Cormorant Garamond', css: "'Cormorant Garamond', serif", kind: 'Serif de alta costura' },
-    { id: 'cinzel', name: 'Cinzel', css: "'Cinzel', serif", kind: 'Capitales romanas' },
-    { id: 'jetbrains mono', name: 'JetBrains Mono', css: "'JetBrains Mono', monospace", kind: 'Monoespaciada' }
+    { id: 'inter', name: 'Inter', css: "'Inter', 'Helvetica Neue', Helvetica, 'Segoe UI', Arial, sans-serif", kind: 'Sans neogrotesca' },
+    { id: 'space grotesk', name: 'Space Grotesk', css: "'Space Grotesk', 'Century Gothic', 'Trebuchet MS', 'Segoe UI', Arial, sans-serif", kind: 'Sans geométrica' },
+    { id: 'oswald', name: 'Oswald', css: "'Oswald', 'Arial Narrow', 'Franklin Gothic Medium', 'Segoe UI', Arial, sans-serif", kind: 'Sans condensada' },
+    { id: 'anton', name: 'Anton', css: "'Anton', Impact, 'Arial Black', 'Franklin Gothic Heavy', Arial, sans-serif", kind: 'Display pesada' },
+    { id: 'syne', name: 'Syne', css: "'Syne', 'Arial Black', Verdana, 'Trebuchet MS', sans-serif", kind: 'Display extendida' },
+    { id: 'playfair display', name: 'Playfair Display', css: "'Playfair Display', 'Bodoni MT', Didot, Georgia, 'Times New Roman', serif", kind: 'Serif de contraste' },
+    { id: 'merriweather', name: 'Merriweather', css: "'Merriweather', Georgia, Cambria, 'Palatino Linotype', 'Times New Roman', serif", kind: 'Serif de lectura' },
+    { id: 'cormorant garamond', name: 'Cormorant Garamond', css: "'Cormorant Garamond', Garamond, 'Palatino Linotype', Baskerville, Georgia, serif", kind: 'Serif de alta costura' },
+    { id: 'cinzel', name: 'Cinzel', css: "'Cinzel', 'Palatino Linotype', 'Book Antiqua', Garamond, 'Times New Roman', serif", kind: 'Capitales romanas' },
+    { id: 'jetbrains mono', name: 'JetBrains Mono', css: "'JetBrains Mono', Consolas, 'Cascadia Mono', 'Courier New', 'Lucida Console', monospace", kind: 'Monoespaciada' }
 ];
 
 // ---- Müller-Brockmann: retícula derivada de la tipografía ---------------------------------------------------------------

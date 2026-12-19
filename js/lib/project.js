@@ -1,19 +1,28 @@
 // Lógica pura del proyecto: validación de JSON importado/guardado, historial (deshacer/rehacer)
 // y selección de textos por temática. Sin DOM; se prueba con Node.
 (function (root, factory) {
-    const api = factory(typeof module === 'object' && module.exports ? require('./text.js') : root);
-    if (typeof module === 'object' && module.exports) {
+    const isNode = typeof module === 'object' && module.exports;
+    const api = factory(
+        isNode ? require('./text.js') : root,
+        isNode ? require('./svg-library.js') : root,
+        isNode ? require('./fonts.js') : root
+    );
+    if (isNode) {
         module.exports = api;
     } else {
         Object.assign(root, api);
     }
-})(typeof self !== 'undefined' ? self : globalThis, function (textLib) {
+})(typeof self !== 'undefined' ? self : globalThis, function (textLib, svgLib, fontsLib) {
     const { safeUrl } = textLib;
+    const sanitizeSvgMarkup = svgLib && svgLib.sanitizeSvgMarkup;
+    const isValidFontFamilyName = fontsLib && fontsLib.isValidFontFamilyName;
+    const normalizeFontFamilyName = fontsLib && fontsLib.normalizeFontFamilyName;
+    const OFFLINE_FALLBACK_KEYS = (fontsLib && Array.isArray(fontsLib.OFFLINE_FALLBACK_KEYS)) ? fontsLib.OFFLINE_FALLBACK_KEYS : [];
 
     const MODULE_KEYS = ['masthead', 'headline', 'deck', 'heroImg', 'secondaryImg', 'body1', 'quote', 'colophon'];
     const INFOGRAPHIC_MODULE_KEYS = ['kpiStrip', 'chartPrimary', 'chartSecondary', 'dataTimeline'];
     const ALL_MODULE_KEYS = [...MODULE_KEYS, ...INFOGRAPHIC_MODULE_KEYS];
-    const INFOGRAPHIC_CHART_IDS = ['bars', 'lollipop', 'donut', 'waffle', 'isotype', 'slope', 'radial', 'isometric', 'storyboard', 'proportional', 'anatomy'];
+    const INFOGRAPHIC_CHART_IDS = ['bars', 'lollipop', 'donut', 'waffle', 'isotype', 'slope', 'radial', 'isometric', 'storyboard', 'proportional', 'anatomy', 'treemap', 'sankey', 'pyramid', 'scatter', 'heatmap', 'area', 'geo'];
     const INFOGRAPHIC_FORMAT_LIST = ['poster_a4', 'poster_a3', 'long_vertical', 'ig_feed', 'ig_carousel', 'ig_story'];
     const INFOGRAPHIC_STYLE_LIST = ['editorial_swiss', 'isotype_poster', 'data_zine', 'monograph_dark', 'tech_press', 'magazine_atlas'];
     const INFOGRAPHIC_PALETTE_LIST = ['editorial_ink', 'okabe_ito', 'diverging_editorial', 'tech_cyan_coral', 'atlas_terracotta'];
@@ -108,6 +117,19 @@
         if (hasOwn(input, 'font')) {
             if (BLOCK_FONTS.includes(input.font)) out.font = input.font;
             else warn('style.font ignorado: tipografía no admitida');
+        }
+        if (hasOwn(input, 'fontFamily')) {
+            const cleanFam = normalizeFontFamilyName ? normalizeFontFamilyName(input.fontFamily) : null;
+            if (cleanFam) out.fontFamily = cleanFam;
+            else warn('style.fontFamily ignorado: nombre de fuente no válido');
+        }
+        if (hasOwn(input, 'fontSource')) {
+            if (['builtin', 'google', 'system'].includes(input.fontSource)) out.fontSource = input.fontSource;
+            else warn('style.fontSource ignorado: origen no admitido');
+        }
+        if (hasOwn(input, 'fontFallback')) {
+            if (OFFLINE_FALLBACK_KEYS.includes(input.fontFallback)) out.fontFallback = input.fontFallback;
+            else warn('style.fontFallback ignorado: respaldo no admitido');
         }
         if (hasOwn(input, 'align')) {
             if (TEXT_ALIGNS.includes(input.align)) out.align = input.align;
@@ -206,6 +228,23 @@
                 warn(`${key}.chartType ignorado: tipo no admitido`);
                 delete out.chartType;
             }
+            if (hasOwn(input, 'iconId')) {
+                if (typeof input.iconId === 'string' && /^[a-z0-9_-]{1,40}$/i.test(input.iconId)) out.iconId = input.iconId;
+                else if (input.iconId !== null && input.iconId !== '') warn(`${key}.iconId ignorado: identificador no válido`);
+            }
+            if (hasOwn(input, 'customSvg') && isPlainObject(input.customSvg) && typeof input.customSvg.inner === 'string') {
+                const vb = typeof input.customSvg.viewBox === 'string' ? input.customSvg.viewBox.trim().replace(/"/g, '') : '0 0 24 24';
+                const safe = sanitizeSvgMarkup ? sanitizeSvgMarkup(`<svg viewBox="${vb}">${input.customSvg.inner}</svg>`) : null;
+                if (safe && safe.ok) {
+                    out.customSvg = {
+                        viewBox: safe.viewBox,
+                        inner: safe.inner,
+                        name: typeof input.customSvg.name === 'string' ? input.customSvg.name.slice(0, 60) : 'SVG'
+                    };
+                } else {
+                    warn(`${key}.customSvg ignorado: SVG no válido o vacío tras sanitizar`);
+                }
+            }
             if (hasOwn(input, 'series')) {
                 if (Array.isArray(input.series)) {
                     out.series = input.series.slice(0, 12).filter(isPlainObject).map(s => {
@@ -251,7 +290,7 @@
         return Object.keys(out).length ? out : null;
     }
 
-    const OVERPRINT_KINDS = ['serial', 'barcode', 'qr', 'target', 'arrow', 'tape', 'scrap', 'marker', 'sticker'];
+    const OVERPRINT_KINDS = ['serial', 'barcode', 'qr', 'target', 'arrow', 'tape', 'scrap', 'marker', 'sticker', 'svg'];
     const RISO_INK_LIST = ['fluo_pink', 'federal_blue', 'sunflower', 'teal', 'bright_red', 'kelly_green', 'violet', 'fluo_orange', 'mint', 'black'];
 
     function sanitizePageOverprints(raw, warn, label) {
@@ -262,7 +301,7 @@
             if (!isPlainObject(item) || !OVERPRINT_KINDS.includes(item.kind)) continue;
             const urlOk = typeof item.url === 'string' && /^https?:\/\//i.test(item.url.trim());
             const color = typeof item.color === 'string' ? normalizeHex(item.color) : null;
-            out.push({
+            const entry = {
                 id: typeof item.id === 'string' && item.id.trim() ? item.id.trim().slice(0, 32) : 'ov_' + out.length,
                 kind: item.kind,
                 x: clamp(item.x, 4, 96, 50),
@@ -273,9 +312,51 @@
                 url: urlOk ? item.url.trim().slice(0, 160) : '',
                 color,
                 opacity: clamp(item.opacity, 0.15, 1, 0.96)
-            });
+            };
+            if (typeof item.iconId === 'string' && /^[a-z0-9_-]{1,40}$/i.test(item.iconId)) {
+                entry.iconId = item.iconId;
+            }
+            if (isPlainObject(item.customSvg) && typeof item.customSvg.inner === 'string') {
+                const vb = typeof item.customSvg.viewBox === 'string' ? item.customSvg.viewBox.trim().replace(/"/g, '') : '0 0 24 24';
+                const safe = sanitizeSvgMarkup ? sanitizeSvgMarkup(`<svg viewBox="${vb}">${item.customSvg.inner}</svg>`) : null;
+                if (safe && safe.ok) {
+                    entry.customSvg = {
+                        viewBox: safe.viewBox,
+                        inner: safe.inner,
+                        name: typeof item.customSvg.name === 'string' ? item.customSvg.name.slice(0, 60) : 'SVG'
+                    };
+                }
+            }
+            out.push(entry);
         }
         return out;
+    }
+
+    function sanitizeTrendFonts(raw, warn) {
+        if (raw === null || raw === undefined) return null;
+        if (!isPlainObject(raw)) { warn('trendFonts ignorado: no es un objeto'); return null; }
+        const out = {};
+        ['display', 'body', 'deck'].forEach(role => {
+            if (!hasOwn(raw, role) || raw[role] === null || raw[role] === undefined) return;
+            const entry = raw[role];
+            if (typeof entry === 'string') {
+                const clean = normalizeFontFamilyName ? normalizeFontFamilyName(entry) : null;
+                if (clean) out[role] = { name: clean, source: 'google' };
+                else warn(`trendFonts.${role} ignorado: nombre no válido`);
+                return;
+            }
+            if (isPlainObject(entry)) {
+                const clean = normalizeFontFamilyName ? normalizeFontFamilyName(entry.name) : null;
+                if (!clean) { warn(`trendFonts.${role}.name ignorado: nombre no válido`); return; }
+                const item = { name: clean };
+                if (['builtin', 'google', 'system'].includes(entry.source)) item.source = entry.source;
+                if (OFFLINE_FALLBACK_KEYS.includes(entry.fallbackKey)) item.fallbackKey = entry.fallbackKey;
+                out[role] = item;
+            } else {
+                warn(`trendFonts.${role} ignorado: formato no válido`);
+            }
+        });
+        return Object.keys(out).length ? out : null;
     }
 
     function sanitizeRisoBlock(raw, warn) {
@@ -650,6 +731,9 @@
             const riso = sanitizeRisoBlock(src.riso, warn);
             if (riso) out.riso = riso;
         }
+        if (hasOwn(src, 'trendFonts')) {
+            out.trendFonts = sanitizeTrendFonts(src.trendFonts, warn);
+        }
 
         // Modo fanzine y modo revista: null = desactivado (necesario para que deshacer pueda salir del modo).
         if (hasOwn(src, 'zine')) {
@@ -891,6 +975,7 @@
         const design = {};
         DESIGN_KEYS.forEach(k => { if (doc[k] !== undefined) design[k] = doc[k]; });
         if (doc.customPaperBg !== undefined) design.customPaperBg = doc.customPaperBg;
+        if (doc.trendFonts !== undefined) design.trendFonts = doc.trendFonts ? clonePlain(doc.trendFonts) : null;
         if (doc.currentSlots) design.currentSlots = clonePlain(doc.currentSlots);
         if (doc.zine && Array.isArray(doc.zine.panels)) {
             const cur = Number.isInteger(doc.zine.cur) ? doc.zine.cur : 0;
@@ -923,6 +1008,7 @@
         const design = {};
         DESIGN_KEYS.forEach(k => { if (r.state[k] !== undefined) design[k] = r.state[k]; });
         if (hasOwn(r.state, 'customPaperBg')) design.customPaperBg = r.state.customPaperBg;
+        if (hasOwn(r.state, 'trendFonts')) design.trendFonts = r.state.trendFonts ? clonePlain(r.state.trendFonts) : null;
         if (r.state.currentSlots) design.currentSlots = r.state.currentSlots;
         if (r.state.zine) {
             const panels = r.state.zine.panels.map(p => {
@@ -1030,6 +1116,7 @@
         ZINE_PANEL_COUNT,
         BLOCK_FONTS,
         sanitizeBlockStyle,
+        sanitizeTrendFonts,
         createHistory,
         buildThemeTexts
     };

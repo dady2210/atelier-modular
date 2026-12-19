@@ -24,8 +24,8 @@ const check = (n, c, x = '') => { (c ? pass++ : fail++); console.log((c ? 'PASS 
         await ev("switchPanelTab('typo')");
 
         // ---- Sin selección: el panel invita a seleccionar y los ajustes son del documento ----
-        const idle = await J("({ hint: document.getElementById('scope-hint').textContent, blockBtn: document.getElementById('scope-block-btn').disabled, font: document.getElementById('select-block-font').disabled, options: document.getElementById('select-block-font').options.length })");
-        check('sin selección: el panel pide seleccionar un bloque y la tipografía de bloque está desactivada', /Haz clic en un bloque/.test(idle.hint) && idle.blockBtn && idle.font && idle.options === 11, JSON.stringify(idle));
+        const idle = await J("({ hint: document.getElementById('scope-hint').textContent, blockBtn: document.getElementById('scope-block-btn').disabled, font: document.getElementById('select-block-font').disabled, options: document.getElementById('select-block-font').options.length, hasBuiltIns: ['inter','syne','playfair display'].every(id => Array.from(document.getElementById('select-block-font').options).some(o => o.value === id)) })");
+        check('sin selección: el panel pide seleccionar un bloque y la tipografía de bloque está desactivada', /Haz clic en un bloque/.test(idle.hint) && idle.blockBtn && idle.font && idle.options >= 11 && idle.hasBuiltIns, JSON.stringify(idle));
 
         // ---- Seleccionar con un clic real ----
         const base = await J(`({ head: '${'x'}', hl: getComputedStyle(document.querySelector('#editorial-grid [data-fit-role="headline"]')).letterSpacing, deck: getComputedStyle(document.querySelector('#editorial-grid [data-fit-role="deck-copy"]')).letterSpacing, body: getComputedStyle(document.querySelector('#editorial-grid [data-fit-role="body-copy"]')).letterSpacing })`);

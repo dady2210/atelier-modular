@@ -57,6 +57,7 @@ let state = {
     snapToBaseline: true,
     gridFamily: 'modular',
     customPaperBg: null,
+    trendFonts: null,
     riso: typeof defaultRisoState === 'function' ? defaultRisoState() : { enabled: false, inks: ['fluo_pink', 'federal_blue'], offsetXMm: 0.8, offsetYMm: 0.5, opacity: 0.88, grain: true },
     overprints: [],
 
@@ -137,6 +138,7 @@ function copyModuleForPayload(mod) {
     if (mod.crop) copy.crop = Object.assign({}, mod.crop);
     if (mod.style) copy.style = Object.assign({}, mod.style);
     if (mod.credit) copy.credit = Object.assign({}, mod.credit);
+    if (mod.customSvg) copy.customSvg = Object.assign({}, mod.customSvg);
     if (mod.bankId && copy.url && typeof bankImageOf === 'function' && bankImageOf(mod)) delete copy.url;
     return copy;
 }
@@ -148,6 +150,9 @@ function mergeModule(current, saved) {
     if (saved.crop === undefined) delete merged.crop;
     if (saved.credit === undefined) delete merged.credit;
     else merged.credit = Object.assign({}, saved.credit);
+    if (saved.iconId === undefined) delete merged.iconId;
+    if (saved.customSvg === undefined) delete merged.customSvg;
+    else merged.customSvg = Object.assign({}, saved.customSvg);
     if ((saved.url !== undefined || saved.bankId !== undefined) && saved.bankId === undefined) delete merged.bankId;
     if (saved.bankId && !saved.url) {
         merged.url = (typeof IMAGE_DATA !== 'undefined' && IMAGE_DATA[saved.bankId]) || '';
@@ -159,6 +164,7 @@ function mergeModule(current, saved) {
 function buildPayload() {
     const payload = {};
     PERSIST_KEYS.forEach(k => { payload[k] = state[k]; });
+    payload.trendFonts = state.trendFonts ? JSON.parse(JSON.stringify(state.trendFonts)) : null;
     payload.modules = {};
     Object.keys(state.modules).forEach(k => { payload.modules[k] = copyModuleForPayload(state.modules[k]); });
     payload.currentSlots = {};
@@ -168,13 +174,13 @@ function buildPayload() {
     payload.social = typeof socialPayload === 'function' ? socialPayload() : null;
     payload.infographic = typeof infographicPayload === 'function' ? infographicPayload() : null;
     payload.riso = state.riso ? Object.assign({}, state.riso, { inks: Array.isArray(state.riso.inks) ? state.riso.inks.slice() : ['fluo_pink', 'federal_blue'] }) : undefined;
-    payload.overprints = Array.isArray(state.overprints) ? state.overprints.map(o => Object.assign({}, o)) : [];
+    payload.overprints = Array.isArray(state.overprints) ? state.overprints.map(o => Object.assign({}, o, o.customSvg ? { customSvg: Object.assign({}, o.customSvg) } : {})) : [];
     payload.left = {
         currentTemplateIndex: state.left.currentTemplateIndex,
         mirrorHorizontal: state.left.mirrorHorizontal,
         modules: {},
         currentSlots: {},
-        overprints: Array.isArray(state.left.overprints) ? state.left.overprints.map(o => Object.assign({}, o)) : []
+        overprints: Array.isArray(state.left.overprints) ? state.left.overprints.map(o => Object.assign({}, o, o.customSvg ? { customSvg: Object.assign({}, o.customSvg) } : {})) : []
     };
     Object.keys(state.left.modules).forEach(k => { payload.left.modules[k] = copyModuleForPayload(state.left.modules[k]); });
     Object.keys(state.left.currentSlots).forEach(k => { payload.left.currentSlots[k] = Object.assign({}, state.left.currentSlots[k]); });
@@ -183,13 +189,14 @@ function buildPayload() {
 
 /** Aplica un documento ya validado (sanitizeProject) sobre el estado actual. */
 function mergeIntoState(clean) {
-    const { modules, currentSlots, left, zine, magazine, social, infographic, overprints, riso, ...scalars } = clean;
+    const { modules, currentSlots, left, zine, magazine, social, infographic, overprints, riso, trendFonts, ...scalars } = clean;
     if (modules) {
         Object.keys(modules).forEach(k => {
             if (state.modules[k]) state.modules[k] = mergeModule(state.modules[k], modules[k]);
         });
     }
     Object.assign(state, scalars);
+    if (Object.prototype.hasOwnProperty.call(clean, 'trendFonts')) state.trendFonts = trendFonts ? JSON.parse(JSON.stringify(trendFonts)) : null;
     if (riso) state.riso = riso;
     else if (!Object.prototype.hasOwnProperty.call(clean, 'riso') && typeof defaultRisoState === 'function') state.riso = state.riso || defaultRisoState();
     state.overprints = Array.isArray(overprints) ? overprints : [];

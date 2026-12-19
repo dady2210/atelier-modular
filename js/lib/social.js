@@ -172,26 +172,58 @@
         return { r, rs, leftCols, rightCols, hidden };
     }
 
+    const SOCIAL_BRIDGE_CHOREOGRAPHIES = {
+        classic:         { id: 'classic',         label: 'Clásica',        desc: 'Alternancia original: puente abajo en P1–P2 y panorámica arriba en P3–P4.' },
+        inverted:        { id: 'inverted',        label: 'Invertida',      desc: 'Invierte verticalmente los puentes: arriba en P1–P2 y abajo en P3–P4.' },
+        shifted:         { id: 'shifted',         label: 'Desplazada',     desc: 'Mueve los puentes a las otras costuras (P2–P3 y P4–P5).' },
+        center_band:     { id: 'center_band',     label: 'Cinta central',  desc: 'Cruza las fotos como franja editorial horizontal en el centro.' },
+        asymmetric_tall: { id: 'asymmetric_tall', label: 'Vertical alta',  desc: 'Marcos verticales altos que cruzan 4 filas entre placas.' },
+        open_seams:      { id: 'open_seams',      label: 'Extremos',       desc: 'Abre foto puente al inicio y al cierre del carrusel.' }
+    };
+    const SOCIAL_BRIDGE_CHOREOGRAPHY_IDS = Object.keys(SOCIAL_BRIDGE_CHOREOGRAPHIES);
+
+    const SOCIAL_RANDOM_BRIDGE_GEOMS = [
+        { r: 1, rs: 3, leftCols: 3, rightCols: 2 },
+        { r: 1, rs: 3, leftCols: 4, rightCols: 2 },
+        { r: 2, rs: 3, leftCols: 3, rightCols: 3 },
+        { r: 3, rs: 2, leftCols: 4, rightCols: 2 },
+        { r: 4, rs: 3, leftCols: 2, rightCols: 2 },
+        { r: 4, rs: 3, leftCols: 2, rightCols: 3 },
+        { r: 1, rs: 4, leftCols: 2, rightCols: 2 },
+        { r: 3, rs: 4, leftCols: 2, rightCols: 2 }
+    ];
+
+    function bridgeRowBand(r) {
+        if (r <= 1) return 'top';
+        if (r >= 4) return 'bottom';
+        return 'center';
+    }
+
+    function defaultBridgeSpecForSeam(seamIndex, count, kind = 'carousel') {
+        const role = socialContinuousRole(seamIndex, count, kind);
+        if (role === 'hook') return { type: 'bottom', spec: { r: 4, rs: 3, leftCols: 2, rightCols: 2 } };
+        if (role === 'panorama_left') return { type: 'top', spec: { r: 1, rs: 3, leftCols: 4, rightCols: 2 } };
+        return null;
+    }
+
     function resolveSocialBridgeSpecs(count, kind = 'carousel', bridgeOverrides = null) {
         const k = normalizeSocialKind(kind);
         const n = normalizeSocialCount(k, count);
         if (k !== 'carousel' || n <= 1) return [];
         const ovMap = bridgeOverrides && typeof bridgeOverrides === 'object' ? bridgeOverrides : {};
+        const fallbackNonDefault = { r: 2, rs: 3, leftCols: 2, rightCols: 2 };
         const specs = [];
         for (let i = 0; i < n - 1; i++) {
-            const role = socialContinuousRole(i, n, k);
-            let defaultSpec = null;
-            let type = null;
-            if (role === 'hook') {
-                defaultSpec = { r: 4, rs: 3, leftCols: 2, rightCols: 2 };
-                type = 'bottom';
-            } else if (role === 'panorama_left') {
-                defaultSpec = { r: 1, rs: 3, leftCols: 4, rightCols: 2 };
-                type = 'top';
-            }
-            if (!defaultSpec) continue;
+            const defInfo = defaultBridgeSpecForSeam(i, n, k);
             const id = `bridge-${i}`;
-            const norm = normalizeBridgeOverride(ovMap[id], Object.assign({}, defaultSpec, { hidden: false }));
+            const rawOv = ovMap[id];
+            const hasOv = rawOv && typeof rawOv === 'object';
+            if (!defInfo && !hasOv) continue;
+            const baseSpec = defInfo ? defInfo.spec : fallbackNonDefault;
+            const norm = normalizeBridgeOverride(hasOv ? rawOv : null, Object.assign({}, baseSpec, { hidden: false }));
+            const type = (defInfo && !hasOv)
+                ? defInfo.type
+                : (norm.r <= 1 ? 'top' : (norm.r >= 4 ? 'bottom' : 'center'));
             specs.push({
                 id,
                 type,
@@ -204,12 +236,185 @@
                 leftCols: norm.leftCols,
                 rightCols: norm.rightCols,
                 hidden: norm.hidden,
-                defaultSpec,
+                defaultSpec: Object.assign({}, baseSpec),
                 fromSlot: { c: 5 - norm.leftCols, cs: norm.leftCols, r: norm.r, rs: norm.rs },
                 toSlot: { c: 1, cs: norm.rightCols, r: norm.r, rs: norm.rs }
             });
         }
         return specs;
+    }
+
+    function buildBridgeChoreography(presetId, count, kind = 'carousel') {
+        const k = normalizeSocialKind(kind);
+        const n = normalizeSocialCount(k, count);
+        if (k !== 'carousel' || n <= 1) return {};
+        const id = SOCIAL_BRIDGE_CHOREOGRAPHIES[presetId] ? presetId : 'classic';
+        if (id === 'classic') return {};
+        if (id === 'open_seams' && n < 5) return buildBridgeChoreography('inverted', n, k);
+
+        const defaultSeams = [];
+        for (let i = 0; i < n - 1; i++) {
+            if (defaultBridgeSpecForSeam(i, n, k)) defaultSeams.push(i);
+        }
+        const out = {};
+        const hideUnusedDefaults = () => {
+            defaultSeams.forEach(s => { if (!out[`bridge-${s}`]) out[`bridge-${s}`] = { hidden: true }; });
+        };
+
+        if (id === 'inverted') {
+            defaultSeams.forEach((s, idx) => {
+                out[`bridge-${s}`] = idx % 2 === 0
+                    ? { r: 1, rs: 3, leftCols: 3, rightCols: 2, hidden: false }
+                    : { r: 4, rs: 3, leftCols: 2, rightCols: 3, hidden: false };
+            });
+            return out;
+        }
+        if (id === 'shifted') {
+            if (n === 2) {
+                out['bridge-0'] = { r: 2, rs: 3, leftCols: 3, rightCols: 2, hidden: false };
+                return out;
+            }
+            let idx = 0;
+            for (let s = 1; s < n - 1; s += 2) {
+                out[`bridge-${s}`] = idx % 2 === 0
+                    ? { r: 2, rs: 3, leftCols: 2, rightCols: 3, hidden: false }
+                    : { r: 4, rs: 3, leftCols: 3, rightCols: 2, hidden: false };
+                idx++;
+            }
+            hideUnusedDefaults();
+            return out;
+        }
+        if (id === 'center_band') {
+            defaultSeams.forEach((s, idx) => {
+                out[`bridge-${s}`] = idx % 2 === 0
+                    ? { r: 2, rs: 3, leftCols: 3, rightCols: 3, hidden: false }
+                    : { r: 3, rs: 2, leftCols: 4, rightCols: 2, hidden: false };
+            });
+            return out;
+        }
+        if (id === 'asymmetric_tall') {
+            defaultSeams.forEach((s, idx) => {
+                out[`bridge-${s}`] = idx % 2 === 0
+                    ? { r: 1, rs: 4, leftCols: 2, rightCols: 2, hidden: false }
+                    : { r: 3, rs: 4, leftCols: 2, rightCols: 2, hidden: false };
+            });
+            return out;
+        }
+        // open_seams (n >= 5)
+        out['bridge-0'] = { r: 1, rs: 3, leftCols: 2, rightCols: 3, hidden: false };
+        out[`bridge-${n - 2}`] = { r: 4, rs: 3, leftCols: 2, rightCols: 2, hidden: false };
+        hideUnusedDefaults();
+        return out;
+    }
+
+    function bridgeSpecsSignature(specs) {
+        return (specs || [])
+            .filter(s => !s.hidden)
+            .map(s => `${s.id}:${s.r}:${s.rs}:${s.leftCols}:${s.rightCols}`)
+            .sort()
+            .join('|');
+    }
+
+    function planRandomSocialBridges(count, kind = 'carousel', currentOverrides = null, opts = {}) {
+        const k = normalizeSocialKind(kind);
+        const n = normalizeSocialCount(k, count);
+        if (k !== 'carousel' || n <= 1) return {};
+        const rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
+        const lockedSet = new Set(Array.isArray(opts.lockedSlides) ? opts.lockedSlides : []);
+
+        const currentSpecs = resolveSocialBridgeSpecs(n, k, currentOverrides);
+        const curSig = bridgeSpecsSignature(currentSpecs);
+        const lockedBridges = currentSpecs.filter(s => !s.hidden && lockedSet.has(s.photoSlide));
+        const lockedSeams = lockedBridges.map(s => s.fromSlide);
+
+        const defaultSeams = [];
+        for (let i = 0; i < n - 1; i++) {
+            if (defaultBridgeSpecForSeam(i, n, k)) defaultSeams.push(i);
+        }
+
+        const isAllowedSeam = (i) => !lockedSeams.some(j => Math.abs(i - j) <= 1);
+        const allowedSeams = [];
+        for (let i = 0; i < n - 1; i++) {
+            if (isAllowedSeam(i)) allowedSeams.push(i);
+        }
+
+        const buildLockedBase = () => {
+            const out = {};
+            lockedBridges.forEach(b => {
+                out[b.id] = { r: b.r, rs: b.rs, leftCols: b.leftCols, rightCols: b.rightCols, hidden: false };
+            });
+            return out;
+        };
+
+        if (!allowedSeams.length) {
+            const onlyLocked = buildLockedBase();
+            defaultSeams.forEach(s => { if (!onlyLocked[`bridge-${s}`]) onlyLocked[`bridge-${s}`] = { hidden: true }; });
+            return onlyLocked;
+        }
+
+        // Construir combinaciones válidas de costuras no adyacentes
+        const seamSets = [];
+        if (n === 5 && !lockedBridges.length) {
+            seamSets.push([0, 2], [1, 3], [0, 3], [1]);
+        } else if (n === 3 && !lockedBridges.length) {
+            seamSets.push([0], [1]);
+        } else if (n === 2) {
+            seamSets.push([0]);
+        } else {
+            for (const stride of [2, 3]) {
+                for (let startIdx = 0; startIdx < Math.min(2, allowedSeams.length); startIdx++) {
+                    const pick = [];
+                    for (let idx = startIdx; idx < allowedSeams.length; idx++) {
+                        const s = allowedSeams[idx];
+                        if (!pick.length || s - pick[pick.length - 1] >= stride) pick.push(s);
+                    }
+                    if (pick.length) seamSets.push(pick);
+                }
+            }
+            if (!seamSets.length) seamSets.push([allowedSeams[0]]);
+        }
+
+        const rollOnce = () => {
+            const out = buildLockedBase();
+            const chosenSeams = seamSets[Math.floor(rng() * seamSets.length) % seamSets.length];
+            let prevBand = null;
+            chosenSeams.forEach(seamIdx => {
+                const pool = prevBand
+                    ? SOCIAL_RANDOM_BRIDGE_GEOMS.filter(g => bridgeRowBand(g.r) !== prevBand)
+                    : SOCIAL_RANDOM_BRIDGE_GEOMS;
+                const geom = pool[Math.floor(rng() * pool.length) % pool.length];
+                out[`bridge-${seamIdx}`] = {
+                    r: geom.r,
+                    rs: geom.rs,
+                    leftCols: geom.leftCols,
+                    rightCols: geom.rightCols,
+                    hidden: false
+                };
+                prevBand = bridgeRowBand(geom.r);
+            });
+            defaultSeams.forEach(s => { if (!out[`bridge-${s}`]) out[`bridge-${s}`] = { hidden: true }; });
+            return out;
+        };
+
+        for (let attempt = 0; attempt < 6; attempt++) {
+            const cand = rollOnce();
+            if (bridgeSpecsSignature(resolveSocialBridgeSpecs(n, k, cand)) !== curSig) return cand;
+        }
+
+        // Respaldo determinista: probar las coreografías predefinidas conservando bloqueados
+        for (const presetId of SOCIAL_BRIDGE_CHOREOGRAPHY_IDS) {
+            const base = buildBridgeChoreography(presetId, n, k);
+            const merged = {};
+            Object.keys(base).forEach(key => {
+                const sIdx = parseInt(key.slice(7), 10);
+                if (isAllowedSeam(sIdx)) merged[key] = base[key];
+            });
+            Object.assign(merged, buildLockedBase());
+            defaultSeams.forEach(s => { if (!merged[`bridge-${s}`]) merged[`bridge-${s}`] = { hidden: true }; });
+            if (bridgeSpecsSignature(resolveSocialBridgeSpecs(n, k, merged)) !== curSig) return merged;
+        }
+
+        return rollOnce();
     }
 
     /**
@@ -457,33 +662,65 @@
             return !Object.values(placed).some(p => overlap(probe, p));
         };
 
-        // Determinar filas completamente libres de zonas prohibidas para repartir limpiamente los bloques desplazados
+        // Determinar filas y columnas libres de zonas prohibidas
         const freeRows = [];
         for (let r = 1; r <= rows; r++) {
             const blocked = forbiddenZones.some(z => r >= z.r && r < z.r + z.rs && z.cs >= cols);
             if (!blocked) freeRows.push(r);
         }
+        const buildRuns = (nums) => {
+            const runs = [];
+            for (const n of nums) {
+                const last = runs[runs.length - 1];
+                if (last && n === last[last.length - 1] + 1) last.push(n);
+                else runs.push([n]);
+            }
+            return runs;
+        };
+        const rowRuns = buildRuns(freeRows);
+        const unlockedTexts = keys.filter(k => !lockedOf(k) && !photoKeys.has(k));
+        const bandPlaced = {};
+        Object.keys(placed).forEach(k => { if (lockedOf(k)) bandPlaced[k] = placed[k]; });
 
-        if (displaced.length > 0 && freeRows.length > 0) {
-            // Intentar primero en toda la banda libre dividiendo por filas según cantidad de bloques
-            const bandPlaced = {};
-            Object.keys(placed).forEach(k => { if (lockedOf(k)) bandPlaced[k] = placed[k]; });
-            const unlockedTexts = keys.filter(k => !lockedOf(k) && !photoKeys.has(k));
-            const bandMinR = freeRows[0];
-            const bandMaxR = freeRows[freeRows.length - 1];
-            const bandH = bandMaxR - bandMinR + 1;
-
-            if (unlockedTexts.length > 0 && bandH >= 1) {
-                const count = unlockedTexts.length;
+        // Estrategia A: repartir bloques de texto a lo largo de los tramos contiguos reales de freeRows
+        if (displaced.length > 0 && unlockedTexts.length > 0 && freeRows.length > 0) {
+            const count = unlockedTexts.length;
+            if (count <= freeRows.length) {
                 const cand = Object.assign({}, bandPlaced);
                 let okBand = true;
-                if (count <= bandH) {
-                    const baseRs = Math.floor(bandH / count);
-                    let extra = bandH % count;
-                    let curR = bandMinR;
-                    for (const k of unlockedTexts) {
+                // Asignar cada bloque a una fila/tramo proporcional sin saltar sobre filas bloqueadas
+                const runAlloc = rowRuns.map(() => 0);
+                if (count >= rowRuns.length) {
+                    rowRuns.forEach((run, i) => { runAlloc[i] = 1; });
+                    let left = count - rowRuns.length;
+                    while (left > 0) {
+                        let bestIdx = -1;
+                        let bestRoom = 0;
+                        rowRuns.forEach((run, i) => {
+                            const room = run.length - runAlloc[i];
+                            if (room > bestRoom) { bestRoom = room; bestIdx = i; }
+                        });
+                        if (bestIdx < 0) break;
+                        runAlloc[bestIdx]++;
+                        left--;
+                    }
+                } else {
+                    const sortedIdxs = rowRuns.map((run, i) => ({ i, len: run.length })).sort((a, b) => b.len - a.len);
+                    for (let j = 0; j < count; j++) runAlloc[sortedIdxs[j].i] = 1;
+                }
+
+                let tIdx = 0;
+                for (let ri = 0; ri < rowRuns.length && okBand; ri++) {
+                    const run = rowRuns[ri];
+                    const nHere = runAlloc[ri];
+                    if (nHere <= 0) continue;
+                    const baseRs = Math.floor(run.length / nHere);
+                    let extra = run.length % nHere;
+                    let curR = run[0];
+                    for (let j = 0; j < nHere; j++) {
                         const rs = baseRs + (extra > 0 ? 1 : 0);
                         if (extra > 0) extra--;
+                        const k = unlockedTexts[tIdx++];
                         const probe = { c: 1, cs: cols, r: curR, rs };
                         if (hitsZone(probe) || Object.values(bandPlaced).some(p => overlap(probe, p))) {
                             okBand = false;
@@ -492,22 +729,57 @@
                         cand[k] = probe;
                         curR += rs;
                     }
-                } else {
-                    // Demasiados bloques para 1 por fila: empaquetar en 2 columnas dentro de la banda
-                    const halfW = Math.floor(cols / 2);
-                    let idx = 0;
-                    for (let r = bandMinR; r <= bandMaxR && idx < count; r++) {
-                        for (let colStart = 1; colStart <= cols && idx < count; colStart += halfW) {
-                            const probe = { c: colStart, cs: halfW, r, rs: 1 };
-                            if (!hitsZone(probe) && !Object.values(cand).some(p => overlap(probe, p))) {
-                                cand[unlockedTexts[idx++]] = probe;
-                            }
-                        }
-                    }
-                    if (idx < count) okBand = false;
                 }
-                if (okBand) return { slots: cand, adapted: true };
+                if (okBand && tIdx === count) return { slots: cand, adapted: true };
             }
+        }
+
+        // Estrategia B: si existe una banda vertical de columnas libres (ej. puente alto de 6 filas × 2 cols), apilar allí
+        if (displaced.length > 0 && unlockedTexts.length > 0) {
+            const freeCols = [];
+            for (let c = 1; c <= cols; c++) {
+                const blockedCol = forbiddenZones.some(z => c >= z.c && c < z.c + z.cs);
+                if (!blockedCol) freeCols.push(c);
+            }
+            const colRuns = buildRuns(freeCols).sort((a, b) => b.length - a.length);
+            const bestCol = colRuns[0];
+            if (bestCol && bestCol.length >= 2 && unlockedTexts.length <= rows) {
+                const cand = Object.assign({}, bandPlaced);
+                const count = unlockedTexts.length;
+                const baseRs = Math.floor(rows / count);
+                let extra = rows % count;
+                let curR = 1;
+                let okCol = true;
+                for (const k of unlockedTexts) {
+                    const rs = baseRs + (extra > 0 ? 1 : 0);
+                    if (extra > 0) extra--;
+                    const probe = { c: bestCol[0], cs: bestCol.length, r: curR, rs };
+                    if (hitsZone(probe) || Object.values(bandPlaced).some(p => overlap(probe, p))) {
+                        okCol = false;
+                        break;
+                    }
+                    cand[k] = probe;
+                    curR += rs;
+                }
+                if (okCol) return { slots: cand, adapted: true };
+            }
+        }
+
+        // Estrategia C: empaquetar en 2 columnas recorriendo solo freeRows reales (sin tocar filas bloqueadas)
+        if (displaced.length > 0 && unlockedTexts.length > 0 && freeRows.length > 0) {
+            const cand = Object.assign({}, bandPlaced);
+            const halfW = Math.floor(cols / 2);
+            let idx = 0;
+            for (const r of freeRows) {
+                for (let colStart = 1; colStart <= cols && idx < unlockedTexts.length; colStart += halfW) {
+                    const probe = { c: colStart, cs: halfW, r, rs: 1 };
+                    if (!hitsZone(probe) && !Object.values(cand).some(p => overlap(probe, p))) {
+                        cand[unlockedTexts[idx++]] = probe;
+                    }
+                }
+                if (idx >= unlockedTexts.length) break;
+            }
+            if (idx === unlockedTexts.length) return { slots: cand, adapted: true };
         }
 
         // Último recurso: buscar primer rectángulo libre para cada texto desplazado
@@ -833,6 +1105,8 @@
         MAX_SOCIAL_SLIDES,
         SOCIAL_CONTINUITY_STYLES,
         SOCIAL_CONTINUITY_STYLE_IDS,
+        SOCIAL_BRIDGE_CHOREOGRAPHIES,
+        SOCIAL_BRIDGE_CHOREOGRAPHY_IDS,
         normalizeSocialKind,
         normalizeSocialCount,
         normalizeContinuityStyle,
@@ -841,6 +1115,9 @@
         socialSlideRole,
         socialContinuousRole,
         normalizeBridgeOverride,
+        resolveSocialBridgeSpecs,
+        buildBridgeChoreography,
+        planRandomSocialBridges,
         socialBridgeGridSlots,
         adaptSlotsToAvoidZones,
         socialSafeZoneRects,

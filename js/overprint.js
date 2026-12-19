@@ -99,7 +99,9 @@ function duplicateSelectedOverprint() {
         text: item.text,
         url: item.url,
         color: item.color,
-        opacity: item.opacity
+        opacity: item.opacity,
+        iconId: item.iconId,
+        customSvg: item.customSvg ? Object.assign({}, item.customSvg) : undefined
     }, overprintUi.selectedPage);
 }
 
@@ -227,6 +229,17 @@ function overprintVisualHtml(item) {
         return `<div class="font-sans font-extrabold italic uppercase leading-none" style="color:${accent};border-bottom:3px solid ${accent};padding:${f(2)} ${f(5)};font-size:${f(11.5)};">${txt || 'REVISIÓN 01!'}</div>`;
     }
 
+    if (item.kind === 'svg') {
+        const sz = Math.round(44 * sc);
+        const src = item.customSvg || item.iconId || 'ed-star';
+        const snippet = typeof renderSvgIconSnippet === 'function'
+            ? renderSvgIconSnippet(src, { x: 0, y: 0, size: sz, color: ink })
+            : '';
+        return `<div class="flex flex-col items-center justify-center" style="width:${sz}px;height:${sz}px;">${snippet}` +
+            (txt ? `<span class="font-mono font-bold uppercase leading-none text-center" style="color:${ink};font-size:${f(6)};margin-top:${f(2)};">${txt}</span>` : '') +
+        `</div>`;
+    }
+
     // sticker
     const dia = Math.round(52 * sc);
     return `<div class="rounded-full flex items-center justify-center text-center font-mono font-black uppercase leading-tight" style="width:${dia}px;height:${dia}px;background-color:${accent};color:#111111;border:1.5px solid #111111;font-size:${f(7.2)};padding:${f(4)};">${txt || 'RIOT / PRINT'}</div>`;
@@ -312,7 +325,9 @@ function syncOverprintInspector() {
     box.classList.remove('hidden');
     const urlRow = item.kind === 'qr'
         ? `<label class="block space-y-0.5"><span class="text-zinc-400">Enlace real del QR</span><input type="url" value="${escapeHtml(item.url || '')}" oninput="updateSelectedOverprint({ url: this.value })" class="w-full bg-zinc-950 border border-bordercol rounded px-2 py-1 text-zinc-100 text-[10.5px] outline-none"></label>`
-        : '';
+        : (item.kind === 'svg'
+            ? `<button type="button" onclick="openSvgLibrary({ kind: 'overprint', itemId: '${escapeHtml(item.id)}' })" class="w-full py-1 px-2 rounded border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-200 text-[10px] font-mono"><i class="fa-solid fa-icons mr-1"></i>Cambiar pictograma / SVG</button>`
+            : '');
     box.innerHTML =
         `<div class="flex items-center justify-between"><span class="font-bold text-cyan-300 uppercase">${escapeHtml(OVERPRINT_KINDS[item.kind].label)}</span>` +
         `<div class="flex items-center gap-1"><button type="button" onclick="duplicateSelectedOverprint()" class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[9.5px]">Duplicar</button><button type="button" onclick="deleteSelectedOverprint()" class="px-1.5 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[9.5px]">Eliminar</button></div></div>` +

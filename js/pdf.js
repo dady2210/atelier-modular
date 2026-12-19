@@ -30,30 +30,59 @@ async function fetchFontBytes(url, attempts = 3) {
 }
 
 /** Descarga (con reintentos) y recuerda los bytes de una tipografía. Un fallo no se guarda: la próxima exportación reintenta. */
-function loadFontBytes(url) {
+function loadFontBytes(url, attempts = 3) {
     if (!fontBytesCache.has(url)) {
-        const promise = fetchFontBytes(url).catch(err => { fontBytesCache.delete(url); throw err; });
+        const promise = fetchFontBytes(url, attempts).catch(err => { fontBytesCache.delete(url); throw err; });
         fontBytesCache.set(url, promise);
     }
     return fontBytesCache.get(url);
 }
 
-/** Tipografía PDF para un estilo calculado: cara incrustada, o Helvetica si no se puede descargar. */
+/** Tipografía PDF para un estilo calculado: cara incrustada, @fontsource si es Google Font online, o equivalente estándar fiel al estilo. */
 async function pdfFontFor(ctx, cs) {
     const face = pickFontFace(cs.fontFamily, cs.fontWeight, cs.fontStyle);
-    const key = face ? `${face.id}|${face.weight}|${face.style}` : 'fallback';
+    const offline = (typeof isFontOfflineMode === 'function')
+        ? isFontOfflineMode()
+        : (typeof navigator !== 'undefined' && navigator.onLine === false);
+    const firstFam = String(cs.fontFamily || '').split(',')[0].replace(/["']/g, '').trim();
+    const catalogFont = (!face && !offline && typeof findCatalogFont === 'function') ? findCatalogFont(firstFam) : null;
+    const isDynamicGoogle = Boolean(catalogFont && catalogFont.source === 'google' && typeof normalizeFontFamilyName === 'function' && normalizeFontFamilyName(catalogFont.name));
+    const reqWeight = parseInt(cs.fontWeight, 10) || (cs.fontWeight === 'bold' ? 700 : 400);
+    const reqStyle = (cs.fontStyle === 'italic' || cs.fontStyle === 'oblique') ? 'italic' : 'normal';
+    const stdName = (typeof pdfStandardFallbackFor === 'function')
+        ? pdfStandardFallbackFor(cs.fontFamily, reqWeight, reqStyle)
+        : 'Helvetica';
+
+    let key = 'fallback|' + stdName;
+    if (face && !offline) key = `${face.id}|${face.weight}|${face.style}`;
+    else if (isDynamicGoogle && !offline) key = `gf|${catalogFont.name.toLowerCase()}|${reqWeight}|${reqStyle}`;
+
     if (!ctx.fonts.has(key)) {
         ctx.fonts.set(key, (async () => {
-            if (face) {
+            if (face && !offline) {
                 try {
                     const bytes = await loadFontBytes(fontFileUrl(face));
                     return { font: await ctx.doc.embedFont(bytes, { subset: true }), faux: face.faux, fallback: false };
                 } catch (err) {
-                    console.warn('Tipografía no incrustada, se usa Helvetica:', key, err);
+                    console.warn('Tipografía no incrustada, se usa equivalente estándar:', key, err);
+                }
+            } else if (isDynamicGoogle && !offline) {
+                const slug = catalogFont.name.toLowerCase().replace(/\s+/g, '-');
+                const ws = Array.isArray(catalogFont.weights) && catalogFont.weights.length ? catalogFont.weights : [400];
+                const bestW = (typeof matchWeight === 'function') ? (matchWeight(ws, reqWeight) || ws[0]) : ws[0];
+                const style = (reqStyle === 'italic' && catalogFont.italic) ? 'italic' : 'normal';
+                const faux = reqStyle === 'italic' && !catalogFont.italic;
+                const url = `https://cdn.jsdelivr.net/npm/@fontsource/${slug}@5/files/${slug}-latin-${bestW}-${style}.woff`;
+                try {
+                    const bytes = await loadFontBytes(url, 1);
+                    return { font: await ctx.doc.embedFont(bytes, { subset: true }), faux, fallback: false };
+                } catch (err) {
+                    console.warn('Google Font no incrustada desde @fontsource, se usa equivalente estándar:', slug, err);
                 }
             }
-            ctx.warnings.add(face ? face.id : cs.fontFamily);
-            return { font: await ctx.doc.embedFont(PDFLib.StandardFonts.Helvetica), faux: false, fallback: true };
+            ctx.warnings.add(face ? face.id : (firstFam || cs.fontFamily));
+            const stdEnum = (PDFLib.StandardFonts && PDFLib.StandardFonts[stdName]) || PDFLib.StandardFonts.Helvetica;
+            return { font: await ctx.doc.embedFont(stdEnum), faux: false, fallback: true };
         })());
     }
     return ctx.fonts.get(key);

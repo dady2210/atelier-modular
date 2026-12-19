@@ -1,16 +1,19 @@
 // Lógica pura del modo Infografía: formatos, estilos creativos, paletas accesibles (Okabe-Ito),
-// 7 gráficos vectoriales SVG (Tufte, Cairo, Meirelles, Neurath/ISOTYPE), KPIs, cronologías,
-// datasets temáticos, parsers de editor/IA y auditoría de rigor infográfico. Sin DOM; probado en Node.
+// 18 gráficos vectoriales SVG (Tufte, Cairo, Meirelles, Neurath/ISOTYPE + prensa técnica + mapas),
+// KPIs, cronologías, datasets temáticos, parsers de editor/IA y auditoría de rigor infográfico. Sin DOM; probado en Node.
 (function (root, factory) {
-    const api = factory(typeof module === 'object' && module.exports ? require('./text.js') : root);
-    if (typeof module === 'object' && module.exports) {
+    const isNode = typeof module === 'object' && module.exports;
+    const api = factory(isNode ? require('./text.js') : root, isNode ? require('./svg-library.js') : root);
+    if (isNode) {
         module.exports = api;
     } else {
         Object.assign(root, api);
     }
-})(typeof self !== 'undefined' ? self : globalThis, function (textLib) {
+})(typeof self !== 'undefined' ? self : globalThis, function (textLib, svgLib) {
     const escapeHtml = (textLib && textLib.escapeHtml) || (v => String(v == null ? '' : v)
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
+    const matchSvgIcon = svgLib && svgLib.matchSvgIcon;
+    const renderSvgIconSnippet = svgLib && svgLib.renderSvgIconSnippet;
 
     // ---- Formatos, estilos creativos y paletas de datos --------------------------------------------
     const INFOGRAPHIC_FORMATS = {
@@ -197,7 +200,14 @@
         isometric: { id: 'isometric', label: 'Isométrico 3D', desc: 'Bloques en perspectiva axonométrica con pines y leyenda.' },
         storyboard: { id: 'storyboard', label: 'Viñetas (1–6)', desc: 'Secuencia en paneles numerados con indicador de nivel.' },
         proportional: { id: 'proportional', label: 'Proporcional', desc: 'Círculos comparativos escalados por área (√valor).' },
-        anatomy: { id: 'anatomy', label: 'Anatomía', desc: 'Corte esquemático central con pines A–F y líneas guía.' }
+        anatomy: { id: 'anatomy', label: 'Anatomía', desc: 'Corte esquemático central con pines A–F y líneas guía.' },
+        treemap: { id: 'treemap', label: 'Treemap', desc: 'Bloques jerárquicos proporcionales al área total.' },
+        sankey: { id: 'sankey', label: 'Flujo (Sankey)', desc: 'Cintas Bézier desde el origen hacia cada categoría.' },
+        pyramid: { id: 'pyramid', label: 'Pirámide / Capas', desc: 'Estratos o embudo apilado ordenado de base a cima.' },
+        scatter: { id: 'scatter', label: 'Dispersión XY', desc: 'Relación entre dos variables (usar A=x>y).' },
+        heatmap: { id: 'heatmap', label: 'Mapa de calor', desc: 'Matriz de intensidad secuencial con escala de color.' },
+        area: { id: 'area', label: 'Área / Línea', desc: 'Evolución temporal continua desde base 0.' },
+        geo: { id: 'geo', label: 'Mapa / Silueta', desc: 'Silueta geográfica offline con pines proporcionales.' }
     };
     const INFOGRAPHIC_CHART_TYPE_IDS = Object.keys(INFOGRAPHIC_CHART_TYPES);
 
@@ -480,7 +490,7 @@
         return { W, H, body: rects + head + legend };
     }
 
-    function renderIsotypeSvg(series, { unit, palette, ink, muted }) {
+    function renderIsotypeSvg(series, { unit, palette, ink, muted, chartTitle = '', iconId = null, customSvg = null }) {
         const W = 360, H = 200;
         const iconsMax = 10;
         const maxVal = Math.max(1, ...series.map(s => s.value));
@@ -493,11 +503,23 @@
         const plotH = H - padT - padB;
         const rowH = plotH / Math.max(1, series.length);
         const stepX = plotW / iconsMax;
+        const iconSize = Math.min(15.5, Math.max(9.5, stepX - 2.2));
         const iconScale = Math.min(1, (stepX - 2.5) / 11);
 
-        // Pictograma geométrico estilo Otto Neurath escalado al espacio real de la fila
-        const drawPerson = (x, y, fill, clipFrac = 1, sc = iconScale) => {
-            const op = clipFrac < 1 ? ' opacity="0.42"' : '';
+        const defaultIcon = customSvg || iconId || null;
+        const resolveRowIcon = (label) => {
+            if (customSvg) return customSvg;
+            if (iconId) return iconId;
+            if (matchSvgIcon) return matchSvgIcon(`${label} ${chartTitle}`, { fallbackId: 'body-person' });
+            return null;
+        };
+
+        const drawGlyph = (iconObj, x, y, fill, opacity = 1, sz = iconSize) => {
+            if (renderSvgIconSnippet && iconObj) {
+                return renderSvgIconSnippet(iconObj, { x, y, size: sz, color: fill, opacity });
+            }
+            const op = opacity < 1 ? ` opacity="${opacity.toFixed(2)}"` : '';
+            const sc = Math.min(1, sz / 12);
             return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${sc.toFixed(2)})"${op}>` +
                 `<circle cx="6.5" cy="3.6" r="2.9" fill="${fill}"/>` +
                 `<path d="M2.2 15.5 L2.2 9.4 Q2.2 7.2 4.4 7.2 L8.6 7.2 Q10.8 7.2 10.8 9.4 L10.8 15.5 Z" fill="${fill}"/>` +
@@ -506,17 +528,18 @@
 
         const rows = series.slice(0, 6).map((s, i) => {
             const cy = padT + rowH * i + rowH / 2;
-            const yTop = cy - 8 * iconScale;
+            const yTop = cy - iconSize / 2;
             const exact = (s.value / maxVal) * iconsMax;
             const full = Math.floor(exact + 0.001);
             const hasHalf = (exact - full) >= 0.3;
             const col = palette[i % palette.length];
+            const rowIcon = resolveRowIcon(s.label);
             let glyphs = '';
             for (let k = 0; k < iconsMax; k++) {
                 const gx = padL + k * stepX;
-                if (k < full) glyphs += drawPerson(gx, yTop, col, 1);
-                else if (k === full && hasHalf) glyphs += drawPerson(gx, yTop, col, 0.5);
-                else glyphs += drawPerson(gx, yTop, rgbaStr(ink, 0.12), 1);
+                if (k < full) glyphs += drawGlyph(rowIcon, gx, yTop, col, 1);
+                else if (k === full && hasHalf) glyphs += drawGlyph(rowIcon, gx, yTop, col, 0.45);
+                else glyphs += drawGlyph(rowIcon, gx, yTop, rgbaStr(ink, 0.16), 1);
             }
             const valStr = valLabels[i];
             return `<text x="${padL - 8}" y="${(cy + 3.5).toFixed(1)}" text-anchor="end" font-family="Inter, sans-serif" font-size="9.2" font-weight="${i === 0 ? '700' : '500'}" fill="${ink}">${escapeHtml(shortLabel(s.label, 14))}</text>` +
@@ -527,9 +550,10 @@
         const scalePerIcon = maxVal / iconsMax;
         const unitShort = isCompactUnit(unit) && unit ? (unit === '%' || unit.length === 1 ? unit : ' ' + unit) : ' u.';
         const legendTxt = shortLabel(`1 icono ≈ ${fmtNum(scalePerIcon)}${unitShort} · base 0 (ISOTYPE)`, 44);
+        const keyIcon = defaultIcon || resolveRowIcon(series[0] ? series[0].label : chartTitle);
         const keyLine = `<line x1="${padL}" y1="${H - 19}" x2="${W - 8}" y2="${H - 19}" stroke="${rgbaStr(ink, 0.18)}" stroke-width="0.8"/>` +
-            drawPerson(padL, H - 16, palette[0], 1, 0.85) +
-            `<text x="${padL + 15}" y="${H - 6}" font-family="JetBrains Mono, monospace" font-size="7.8" fill="${muted}">${escapeHtml(legendTxt)}</text>`;
+            drawGlyph(keyIcon, padL, H - 16, palette[0], 1, 12.5 * Math.max(0.85, iconScale)) +
+            `<text x="${padL + 16}" y="${H - 6}" font-family="JetBrains Mono, monospace" font-size="7.8" fill="${muted}">${escapeHtml(legendTxt)}</text>`;
 
         return { W, H, body: rows + keyLine };
     }
@@ -688,7 +712,7 @@
         return { W, H, body: plate + bars.join('') + `<line x1="210" y1="14" x2="210" y2="190" stroke="${rgbaStr(ink, 0.14)}" stroke-width="0.8"/>` + legend.join('') + foot };
     }
 
-    function renderStoryboardSvg(series, { unit, palette, ink, paper, muted }) {
+    function renderStoryboardSvg(series, { unit, palette, ink, paper, muted, chartTitle = '', iconId = null, customSvg = null }) {
         const W = 360, H = 210;
         const items = series.slice(0, 6);
         const maxVal = Math.max(1e-6, ...items.map(s => s.value));
@@ -706,7 +730,7 @@
             const col = palette[i % palette.length];
             const frac = Math.max(0.06, Math.min(1, s.value / maxVal));
 
-            // Mini diagrama técnico de nivel dentro de cada viñeta
+            // Mini diagrama técnico de nivel + icono temático dentro de cada viñeta
             const diaX = x + 10;
             const diaY = y + 20;
             const diaW = cellW - 20;
@@ -714,6 +738,12 @@
             const cylW = Math.min(34, diaW * 0.42);
             const cylX = diaX + (diaW - cylW) / 2;
             const fillH = Math.max(3, frac * (diaH - 6));
+
+            const panelIcon = customSvg || iconId || (matchSvgIcon ? matchSvgIcon(`${s.label} ${chartTitle}`, { fallbackId: 'sci-chart-bar' }) : null);
+            const iconSz = Math.min(20, diaH * 0.62);
+            const iconHtml = (renderSvgIconSnippet && panelIcon)
+                ? renderSvgIconSnippet(panelIcon, { x: diaX + 2, y: diaY + (diaH - iconSz) / 2, size: iconSz, color: col, opacity: 0.9 })
+                : '';
 
             const arrow = (c < cols - 1 && i < items.length - 1)
                 ? `<polygon points="${(x + cellW + 2).toFixed(1)},${(y + cellH / 2 - 4).toFixed(1)} ${(x + cellW + 8).toFixed(1)},${(y + cellH / 2).toFixed(1)} ${(x + cellW + 2).toFixed(1)},${(y + cellH / 2 + 4).toFixed(1)}" fill="${rgbaStr(ink, 0.45)}"/>`
@@ -723,10 +753,10 @@
                 `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="15" height="14" fill="${ink}"/>` +
                 `<text x="${(x + 7.5).toFixed(1)}" y="${(y + 10).toFixed(1)}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" font-weight="700" fill="${paper}">${i + 1}</text>` +
                 `<text x="${(x + cellW - 5).toFixed(1)}" y="${(y + 10).toFixed(1)}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="7.6" font-weight="700" fill="${col}">${escapeHtml(formatInlineValue(s.value, unit))}</text>` +
+                iconHtml +
                 // Esquema de tanque/nivel técnico con retícula
                 `<rect x="${cylX.toFixed(1)}" y="${diaY.toFixed(1)}" width="${cylW.toFixed(1)}" height="${diaH.toFixed(1)}" rx="3" fill="${paper}" stroke="${rgbaStr(ink, 0.4)}" stroke-width="0.9"/>` +
                 `<rect x="${(cylX + 3).toFixed(1)}" y="${(diaY + diaH - 3 - fillH).toFixed(1)}" width="${(cylW - 6).toFixed(1)}" height="${fillH.toFixed(1)}" rx="1" fill="${col}"/>` +
-                `<line x1="${(diaX + 2).toFixed(1)}" y1="${(diaY + diaH / 2).toFixed(1)}" x2="${(cylX - 3).toFixed(1)}" y2="${(diaY + diaH / 2).toFixed(1)}" stroke="${rgbaStr(ink, 0.25)}" stroke-width="0.7" stroke-dasharray="2,1"/>` +
                 `<line x1="${(cylX + cylW + 3).toFixed(1)}" y1="${(diaY + diaH / 2).toFixed(1)}" x2="${(diaX + diaW - 2).toFixed(1)}" y2="${(diaY + diaH / 2).toFixed(1)}" stroke="${rgbaStr(ink, 0.25)}" stroke-width="0.7" stroke-dasharray="2,1"/>` +
                 `<text x="${(x + cellW / 2).toFixed(1)}" y="${(y + cellH - 6).toFixed(1)}" text-anchor="middle" font-family="Inter, sans-serif" font-size="7.4" font-weight="600" fill="${ink}">${escapeHtml(shortLabel(s.label, cols === 3 ? 11 : 18))}</text>` +
                 arrow;
@@ -779,19 +809,25 @@
         return { W, H, body: els.join('') + foot };
     }
 
-    function renderAnatomySvg(series, { unit, palette, ink, paper, muted }) {
+    function renderAnatomySvg(series, { unit, palette, ink, paper, muted, chartTitle = '', iconId = null, customSvg = null }) {
         const W = 360, H = 210;
         const items = series.slice(0, 6);
         const maxVal = Math.max(1e-6, ...items.map(s => s.value));
         const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
 
-        // Esquema central tipo corte técnico / reactor (x: 130..230, y: 20..184)
+        // Esquema central tipo corte técnico / reactor (x: 132..228, y: 22..182) con silueta SVG temática
         const bx = 132, by = 22, bw = 96, bh = 160;
         const cx = 180;
+        const centerIcon = customSvg || iconId || (matchSvgIcon ? matchSvgIcon(`${chartTitle} ${items.map(i => i.label).join(' ')}`, { fallbackId: 'sci-atom' }) : null);
+        const bgIconHtml = (renderSvgIconSnippet && centerIcon)
+            ? renderSvgIconSnippet(centerIcon, { x: cx - 34, y: by + bh / 2 - 34, size: 68, color: palette[0], opacity: 0.22 })
+            : '';
+
         const shell =
             `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6" fill="${rgbaStr(ink, 0.04)}" stroke="${ink}" stroke-width="1.2"/>` +
             `<rect x="${bx + 10}" y="${by + 10}" width="${bw - 20}" height="${bh - 20}" rx="4" fill="${paper}" stroke="${rgbaStr(ink, 0.35)}" stroke-width="0.9" stroke-dasharray="3,2"/>` +
-            `<line x1="${cx}" y1="${by - 6}" x2="${cx}" y2="${by + bh + 6}" stroke="${rgbaStr(ink, 0.25)}" stroke-width="0.7" stroke-dasharray="4,2"/>`;
+            `<line x1="${cx}" y1="${by - 6}" x2="${cx}" y2="${by + bh + 6}" stroke="${rgbaStr(ink, 0.25)}" stroke-width="0.7" stroke-dasharray="4,2"/>` +
+            bgIconHtml;
 
         // Bandas internas de corte proporcionales
         const bandGap = 4;
@@ -806,7 +842,7 @@
             const frac = Math.max(0.18, s.value / maxVal);
             const lw = (bw - 32) * frac;
             const lx = cx - lw / 2;
-            layers.push(`<rect x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" width="${lw.toFixed(1)}" height="${bandH.toFixed(1)}" rx="2" fill="${rgbaStr(col, 0.32)}" stroke="${col}" stroke-width="1.1"/>`);
+            layers.push(`<rect x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" width="${lw.toFixed(1)}" height="${bandH.toFixed(1)}" rx="2" fill="${rgbaStr(col, 0.28)}" stroke="${col}" stroke-width="1.1"/>`);
 
             const isLeft = i % 2 === 0;
             const pinX = isLeft ? bx + 16 : bx + bw - 16;
@@ -826,6 +862,304 @@
         return { W, H, body: shell + layers.join('') + callouts.join('') + foot };
     }
 
+    // ---- 7 nuevas visualizaciones paramétricas SVG (Treemap, Sankey, Pirámide, Dispersión, Calor, Área, Geo) ----
+    function renderTreemapSvg(series, { unit, palette, ink, paper, muted }) {
+        const W = 360, H = 210;
+        const items = series.slice(0, 8).map((s, i) => ({ label: s.label, value: Math.max(0.01, s.value), raw: s.value, idx: i })).sort((a, b) => b.value - a.value);
+        const rects = [];
+        const split = (list, x, y, w, h) => {
+            if (!list.length) return;
+            if (list.length === 1) { rects.push({ ...list[0], x, y, w, h }); return; }
+            const total = list.reduce((a, b) => a + b.value, 0);
+            let acc = 0, cut = 1;
+            for (let i = 0; i < list.length - 1; i++) {
+                acc += list[i].value;
+                cut = i + 1;
+                if (acc >= total * 0.45) break;
+            }
+            const frac = acc / Math.max(1e-6, total);
+            const g1 = list.slice(0, cut), g2 = list.slice(cut);
+            if (w >= h) {
+                const w1 = w * frac;
+                split(g1, x, y, w1, h);
+                split(g2, x + w1, y, w - w1, h);
+            } else {
+                const h1 = h * frac;
+                split(g1, x, y, w, h1);
+                split(g2, x, y + h1, w, h - h1);
+            }
+        };
+        split(items, 10, 10, 340, 174);
+        const tiles = rects.map(r => {
+            const col = palette[r.idx % palette.length];
+            const fg = wcagRatio(col, '#ffffff') >= 3.2 ? '#ffffff' : '#111115';
+            const pad = 1.5;
+            const rw = Math.max(1, r.w - pad * 2), rh = Math.max(1, r.h - pad * 2);
+            let labelHtml = '';
+            if (rw >= 46 && rh >= 28) {
+                const maxCh = Math.max(5, Math.floor((rw - 8) / 5.0));
+                labelHtml = `<text x="${(r.x + pad + 5).toFixed(1)}" y="${(r.y + pad + 12).toFixed(1)}" font-family="Inter, sans-serif" font-size="8" font-weight="700" fill="${fg}">${escapeHtml(shortLabel(r.label, maxCh))}</text>` +
+                    `<text x="${(r.x + pad + 5).toFixed(1)}" y="${(r.y + pad + 23).toFixed(1)}" font-family="JetBrains Mono, monospace" font-size="8.2" font-weight="700" fill="${fg}" opacity="0.92">${escapeHtml(formatInlineValue(r.raw, unit))}</text>`;
+            }
+            return `<rect x="${(r.x + pad).toFixed(1)}" y="${(r.y + pad).toFixed(1)}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}" rx="2" fill="${col}" stroke="${paper}" stroke-width="1"/>` + labelHtml;
+        }).join('');
+        const foot = `<text x="10" y="201" font-family="JetBrains Mono, monospace" font-size="6.1" fill="${muted}">Treemap proporcional · área = valor / total (base 0)</text>`;
+        return { W, H, body: tiles + foot };
+    }
+
+    function renderSankeySvg(series, { unit, palette, ink, paper, muted }) {
+        const W = 360, H = 210;
+        const items = series.slice(0, 6);
+        const total = Math.max(1e-6, items.reduce((a, s) => a + Math.max(0.01, s.value), 0));
+        const srcX = 20, srcW = 20, dstX = 212, dstW = 18;
+        const topY = 26, availH = 152, gap = 6;
+        const usableH = availH - gap * Math.max(0, items.length - 1);
+
+        let srcCurY = topY;
+        let dstCurY = topY;
+        const flows = [];
+        const nodes = [];
+        const totalH = items.reduce((a, s) => a + (Math.max(0.01, s.value) / total) * usableH, 0);
+        nodes.push(`<rect x="${srcX}" y="${topY}" width="${srcW}" height="${totalH.toFixed(1)}" rx="2" fill="${ink}"/>`);
+        nodes.push(`<text x="${srcX + srcW / 2}" y="18" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="6.8" font-weight="700" fill="${ink}">TOTAL</text>`);
+
+        items.forEach((s, i) => {
+            const val = Math.max(0.01, s.value);
+            const h = Math.max(6, (val / total) * usableH);
+            const col = palette[i % palette.length];
+            const sy0 = srcCurY, sy1 = srcCurY + h;
+            const dy0 = dstCurY, dy1 = dstCurY + h;
+            const mx = (srcX + srcW + dstX) / 2;
+            flows.push(`<path d="M${srcX + srcW},${sy0.toFixed(1)} C${mx},${sy0.toFixed(1)} ${mx},${dy0.toFixed(1)} ${dstX},${dy0.toFixed(1)} L${dstX},${dy1.toFixed(1)} C${mx},${dy1.toFixed(1)} ${mx},${sy1.toFixed(1)} ${srcX + srcW},${sy1.toFixed(1)} Z" fill="${rgbaStr(col, 0.34)}" stroke="${rgbaStr(col, 0.55)}" stroke-width="0.6"/>`);
+            nodes.push(`<rect x="${dstX}" y="${dy0.toFixed(1)}" width="${dstW}" height="${h.toFixed(1)}" rx="1.5" fill="${col}" stroke="${paper}" stroke-width="0.5"/>`);
+            const midY = (dy0 + dy1) / 2 + 2.8;
+            nodes.push(`<text x="${dstX + dstW + 6}" y="${midY.toFixed(1)}" font-family="Inter, sans-serif" font-size="7.6" font-weight="600" fill="${ink}">${escapeHtml(shortLabel(s.label, 12))}</text>`);
+            nodes.push(`<text x="350" y="${midY.toFixed(1)}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="7.6" font-weight="700" fill="${col}">${escapeHtml(formatInlineValue(s.value, unit))}</text>`);
+            srcCurY += h;
+            dstCurY += h + gap;
+        });
+
+        const foot = `<text x="20" y="201" font-family="JetBrains Mono, monospace" font-size="6.1" fill="${muted}">Flujo Sankey · espesor proporcional a cada categoría</text>`;
+        return { W, H, body: flows.join('') + nodes.join('') + foot };
+    }
+
+    function renderPyramidSvg(series, { unit, palette, ink, paper, muted }) {
+        const W = 360, H = 210;
+        const items = series.slice(0, 6).slice().sort((a, b) => a.value - b.value);
+        const n = Math.max(1, items.length);
+        const cx = 122, topY = 18, botY = 180;
+        const layerH = (botY - topY) / n;
+        const minHW = 18, maxHW = 96;
+
+        const layers = items.map((s, i) => {
+            const y0 = topY + i * layerH;
+            const y1 = y0 + layerH - 2.5;
+            const hw0 = minHW + ((maxHW - minHW) * i) / n;
+            const hw1 = minHW + ((maxHW - minHW) * (i + 1)) / n;
+            const col = palette[i % palette.length];
+            const midY = (y0 + y1) / 2;
+            const edgeX = cx + (hw0 + hw1) / 2;
+            return `<polygon points="${(cx - hw0).toFixed(1)},${y0.toFixed(1)} ${(cx + hw0).toFixed(1)},${y0.toFixed(1)} ${(cx + hw1).toFixed(1)},${y1.toFixed(1)} ${(cx - hw1).toFixed(1)},${y1.toFixed(1)}" fill="${col}" stroke="${paper}" stroke-width="1"/>` +
+                `<text x="${cx}" y="${(midY + 2.8).toFixed(1)}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.6" font-weight="700" fill="${wcagRatio(col, '#ffffff') >= 3.2 ? '#ffffff' : '#111115'}">${i + 1}</text>` +
+                `<line x1="${(edgeX + 2).toFixed(1)}" y1="${midY.toFixed(1)}" x2="228" y2="${midY.toFixed(1)}" stroke="${rgbaStr(ink, 0.35)}" stroke-width="0.8" stroke-dasharray="2,1"/>` +
+                `<text x="232" y="${(midY - 0.5).toFixed(1)}" font-family="Inter, sans-serif" font-size="7.8" font-weight="600" fill="${ink}">${escapeHtml(shortLabel(s.label, 14))}</text>` +
+                `<text x="232" y="${(midY + 8.5).toFixed(1)}" font-family="JetBrains Mono, monospace" font-size="7.5" font-weight="700" fill="${col}">${escapeHtml(formatInlineValue(s.value, unit))}</text>`;
+        }).join('');
+
+        const foot = `<text x="16" y="201" font-family="JetBrains Mono, monospace" font-size="6.1" fill="${muted}">Pirámide jerárquica · capas ordenadas de cima a base</text>`;
+        return { W, H, body: layers + foot };
+    }
+
+    function renderScatterSvg(series, { unit, palette, ink, paper, muted }) {
+        const W = 360, H = 210;
+        const items = series.slice(0, 8);
+        const pts = items.map((s, i) => ({
+            label: s.label,
+            x: s.value,
+            y: s.value2 !== undefined ? s.value2 : Math.round((i + 1) * (100 / Math.max(1, items.length)) * 0.8 + (s.value % 25)),
+            i
+        }));
+        const maxX = Math.max(10, ...pts.map(p => p.x)) * 1.1;
+        const maxY = Math.max(10, ...pts.map(p => p.y)) * 1.1;
+        const px0 = 42, px1 = 338, py0 = 16, py1 = 166;
+        const mapX = (v) => px0 + (Math.max(0, v) / maxX) * (px1 - px0);
+        const mapY = (v) => py1 - (Math.max(0, v) / maxY) * (py1 - py0);
+
+        let grid = '';
+        for (let k = 0; k <= 4; k++) {
+            const frac = k / 4;
+            const gy = py1 - frac * (py1 - py0);
+            const gx = px0 + frac * (px1 - px0);
+            grid += `<line x1="${px0}" y1="${gy.toFixed(1)}" x2="${px1}" y2="${gy.toFixed(1)}" stroke="${rgbaStr(ink, k === 0 ? 0.45 : 0.1)}" stroke-width="${k === 0 ? 1 : 0.7}"/>`;
+            grid += `<line x1="${gx.toFixed(1)}" y1="${py0}" x2="${gx.toFixed(1)}" y2="${py1}" stroke="${rgbaStr(ink, k === 0 ? 0.45 : 0.1)}" stroke-width="${k === 0 ? 1 : 0.7}"/>`;
+            grid += `<text x="${px0 - 6}" y="${(gy + 2.5).toFixed(1)}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="6.8" fill="${muted}">${fmtNum(maxY * frac)}</text>`;
+            grid += `<text x="${gx.toFixed(1)}" y="${py1 + 12}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="6.8" fill="${muted}">${fmtNum(maxX * frac)}</text>`;
+        }
+        const trend = `<line x1="${px0}" y1="${py1}" x2="${px1}" y2="${py0 + 8}" stroke="${rgbaStr(palette[0], 0.35)}" stroke-width="1" stroke-dasharray="3,3"/>`;
+        const dots = pts.map(p => {
+            const cx = mapX(p.x), cy = mapY(p.y);
+            const col = palette[p.i % palette.length];
+            const alignEnd = cx > 270;
+            const lx = alignEnd ? cx - 7 : cx + 7;
+            const ly = Math.max(py0 + 8, Math.min(py1 - 4, cy + 2.5));
+            return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.8" fill="${col}" stroke="${paper}" stroke-width="1.2"/>` +
+                `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${alignEnd ? 'end' : 'start'}" font-family="Inter, sans-serif" font-size="7.1" font-weight="600" fill="${ink}">${escapeHtml(shortLabel(p.label, 10))}</text>`;
+        }).join('');
+
+        const foot = `<text x="${px0}" y="201" font-family="JetBrains Mono, monospace" font-size="6.1" fill="${muted}">Dispersión XY (base 0,0) · unidad ref.: ${escapeHtml(shortLabel(unit || 'u.', 10))}</text>`;
+        return { W, H, body: grid + trend + dots + foot };
+    }
+
+    function renderHeatmapSvg(series, { unit, palette, ink, paper, muted }) {
+        const W = 360, H = 210;
+        const rows = series.slice(0, 6);
+        const colNames = ['Q1', 'Q2', 'Q3', 'Q4'];
+        const x0 = 96, y0 = 26, gridW = 248, gridH = 140;
+        const cw = gridW / colNames.length;
+        const rh = gridH / Math.max(1, rows.length);
+        const cellsData = rows.map((s, r) => [0.55, 0.78, 0.92, 1.0].map((m, c) => Math.max(0, s.value * (m - (r % 2) * 0.08 + (c === 2 && r % 3 === 0 ? 0.12 : 0)))));
+        const maxV = Math.max(1e-6, ...cellsData.flat());
+
+        let body = colNames.map((cn, c) =>
+            `<text x="${(x0 + c * cw + cw / 2).toFixed(1)}" y="18" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.8" font-weight="700" fill="${ink}">${cn}</text>`
+        ).join('');
+
+        rows.forEach((s, r) => {
+            const ry = y0 + r * rh;
+            body += `<text x="${x0 - 8}" y="${(ry + rh / 2 + 2.8).toFixed(1)}" text-anchor="end" font-family="Inter, sans-serif" font-size="7.8" font-weight="600" fill="${ink}">${escapeHtml(shortLabel(s.label, 14))}</text>`;
+            colNames.forEach((_, c) => {
+                const v = cellsData[r][c];
+                const t = Math.max(0.08, Math.min(1, v / maxV));
+                const fill = mixHex(paper, palette[0], t);
+                const fg = wcagRatio(fill, '#ffffff') >= 3.2 ? '#ffffff' : '#111115';
+                const cx = x0 + c * cw;
+                body += `<rect x="${(cx + 1.5).toFixed(1)}" y="${(ry + 1.5).toFixed(1)}" width="${(cw - 3).toFixed(1)}" height="${(rh - 3).toFixed(1)}" rx="2" fill="${fill}"/>` +
+                    `<text x="${(cx + cw / 2).toFixed(1)}" y="${(ry + rh / 2 + 2.8).toFixed(1)}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.5" font-weight="700" fill="${fg}">${escapeHtml(formatInlineValue(v, unit))}</text>`;
+            });
+        });
+
+        // Barra de escala secuencial
+        const legY = 178;
+        for (let i = 0; i < 6; i++) {
+            const t = (i + 0.5) / 6;
+            body += `<rect x="${x0 + i * 16}" y="${legY}" width="15" height="7" fill="${mixHex(paper, palette[0], t)}"/>`;
+        }
+        body += `<text x="${x0}" y="199" font-family="JetBrains Mono, monospace" font-size="6.1" fill="${muted}">Escala secuencial: menor → mayor intensidad</text>`;
+        return { W, H, body };
+    }
+
+    function renderAreaSvg(series, { unit, palette, ink, paper, muted }) {
+        const W = 360, H = 210;
+        const items = series.slice(0, 8);
+        const maxVal = Math.max(1e-6, ...items.map(s => s.value)) * 1.12;
+        const px0 = 38, px1 = 342, py0 = 20, py1 = 166;
+        const stepX = items.length > 1 ? (px1 - px0) / (items.length - 1) : 0;
+
+        let grid = '';
+        for (let k = 0; k <= 4; k++) {
+            const frac = k / 4;
+            const gy = py1 - frac * (py1 - py0);
+            grid += `<line x1="${px0}" y1="${gy.toFixed(1)}" x2="${px1}" y2="${gy.toFixed(1)}" stroke="${rgbaStr(ink, k === 0 ? 0.5 : 0.12)}" stroke-width="${k === 0 ? 1 : 0.7}"/>`;
+            grid += `<text x="${px0 - 6}" y="${(gy + 2.5).toFixed(1)}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="6.8" fill="${muted}">${fmtNum(maxVal * frac)}</text>`;
+        }
+        const pts = items.map((s, i) => ({
+            x: items.length > 1 ? px0 + i * stepX : (px0 + px1) / 2,
+            y: py1 - (Math.max(0, s.value) / maxVal) * (py1 - py0),
+            s, i
+        }));
+        const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+        const areaPath = pts.length > 1
+            ? `${linePath} L${pts[pts.length - 1].x.toFixed(1)},${py1} L${pts[0].x.toFixed(1)},${py1} Z`
+            : '';
+        const peak = pts.reduce((a, b) => (b.s.value > a.s.value ? b : a), pts[0]);
+        const dots = pts.map(p => {
+            const anchor = p.i === 0 ? 'start' : (p.i === pts.length - 1 ? 'end' : 'middle');
+            return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p === peak ? 4.4 : 3.1}" fill="${palette[0]}" stroke="${paper}" stroke-width="1.2"/>` +
+                `<text x="${p.x.toFixed(1)}" y="${py1 + 13}" text-anchor="${anchor}" font-family="Inter, sans-serif" font-size="6.9" font-weight="600" fill="${ink}">${escapeHtml(shortLabel(p.s.label, 9))}</text>`;
+        }).join('');
+        const peakLbl = `<text x="${Math.max(px0 + 18, Math.min(px1 - 18, peak.x)).toFixed(1)}" y="${Math.max(12, peak.y - 8).toFixed(1)}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.8" font-weight="700" fill="${palette[0]}">${escapeHtml(formatInlineValue(peak.s.value, unit))}</text>`;
+        const foot = `<text x="${px0}" y="201" font-family="JetBrains Mono, monospace" font-size="6.1" fill="${muted}">Serie temporal de área · base 0 obligatoria</text>`;
+        return {
+            W, H,
+            body: grid + (areaPath ? `<path d="${areaPath}" fill="${rgbaStr(palette[0], 0.22)}"/>` : '') +
+                `<path d="${linePath}" fill="none" stroke="${palette[0]}" stroke-width="2.2" stroke-linejoin="round"/>` + dots + peakLbl + foot
+        };
+    }
+
+    // Siluetas geométricas vectoriales offline para mapas temáticos (x: 10..216, y: 16..182)
+    const GEO_SILHOUETTES = {
+        world: {
+            label: 'Mapa mundial esquemático',
+            path: 'M18,52 L54,36 L82,42 L74,72 L56,88 L36,80 Z M60,96 L88,104 L94,142 L74,174 L60,164 L54,126 Z M104,40 L146,34 L152,64 L124,72 L104,64 Z M104,76 L142,76 L154,116 L132,158 L112,154 L100,112 Z M148,38 L204,42 L212,78 L186,104 L152,86 Z M174,122 L206,126 L210,154 L182,158 Z',
+            pins: [[50, 58], [76, 134], [126, 54], [126, 114], [178, 68], [192, 140]]
+        },
+        south_america: {
+            label: 'Sudamérica esquemática',
+            path: 'M82,22 L124,28 L162,62 L148,106 L124,144 L98,178 L80,174 L76,124 L62,76 Z',
+            pins: [[96, 44], [134, 72], [96, 94], [116, 120], [92, 152], [106, 62]]
+        },
+        europe: {
+            label: 'Europa esquemática',
+            path: 'M46,144 L70,118 L66,86 L92,50 L132,32 L176,42 L194,88 L178,128 L152,152 L116,142 L86,158 Z',
+            pins: [[78, 122], [112, 92], [150, 74], [134, 126], [112, 54], [166, 108]]
+        },
+        north_america: {
+            label: 'Norteamérica esquemática',
+            path: 'M32,46 L112,24 L178,34 L164,86 L138,118 L128,158 L108,166 L96,122 L54,104 Z',
+            pins: [[76, 62], [142, 68], [102, 96], [122, 138], [60, 86], [134, 48]]
+        },
+        asia: {
+            label: 'Asia esquemática',
+            path: 'M32,58 L98,28 L194,34 L208,82 L172,118 L142,154 L106,136 L74,142 L44,104 Z',
+            pins: [[76, 78], [134, 62], [174, 76], [128, 118], [96, 116], [158, 102]]
+        },
+        africa: {
+            label: 'África esquemática',
+            path: 'M62,36 L140,30 L170,74 L152,116 L124,174 L94,168 L84,116 L48,92 Z',
+            pins: [[96, 56], [136, 74], [92, 98], [126, 118], [108, 148], [120, 48]]
+        }
+    };
+
+    function pickGeoRegion(chartTitle, series) {
+        const hay = `${chartTitle} ${(series || []).map(s => s.label).join(' ')}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        if (/argentina|brasil|chile|andes|patagonia|sudamerica|uruguay|peru|colombia|huemul|yaguarete/.test(hay)) return GEO_SILHOUETTES.south_america;
+        if (/europa|espana|francia|alemania|italia|nordic|berlin|madrid|paris/.test(hay)) return GEO_SILHOUETTES.europe;
+        if (/eeuu|usa|mexico|canada|norteamerica|nueva york|california/.test(hay)) return GEO_SILHOUETTES.north_america;
+        if (/asia|japon|tokio|china|india|corea|fukushima/.test(hay)) return GEO_SILHOUETTES.asia;
+        if (/africa|nilo|sahara|kenia|egipto/.test(hay)) return GEO_SILHOUETTES.africa;
+        return GEO_SILHOUETTES.world;
+    }
+
+    function renderGeoSvg(series, { unit, palette, ink, paper, muted, chartTitle = '' }) {
+        const W = 360, H = 210;
+        const items = series.slice(0, 6);
+        const maxVal = Math.max(1e-6, ...items.map(s => s.value));
+        const region = pickGeoRegion(chartTitle, items);
+
+        const bgMap = `<path d="${region.path}" fill="${rgbaStr(ink, 0.08)}" stroke="${rgbaStr(ink, 0.42)}" stroke-width="1" stroke-linejoin="round"/>`;
+        const pins = items.map((s, i) => {
+            const [px, py] = region.pins[i % region.pins.length];
+            const col = palette[i % palette.length];
+            const r = Math.max(6, Math.sqrt(Math.max(0, s.value) / maxVal) * 14);
+            return `<circle cx="${px}" cy="${py}" r="${r.toFixed(1)}" fill="${rgbaStr(col, 0.35)}" stroke="${col}" stroke-width="1.3"/>` +
+                `<circle cx="${px}" cy="${py}" r="5" fill="${col}" stroke="${paper}" stroke-width="0.9"/>` +
+                `<text x="${px}" y="${py + 2.3}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="6.2" font-weight="700" fill="${paper}">${i + 1}</text>`;
+        }).join('');
+
+        const legY0 = Math.max(24, (H - items.length * 25) / 2 + 8);
+        const legend = items.map((s, i) => {
+            const ly = legY0 + i * 25;
+            const col = palette[i % palette.length];
+            return `<circle cx="228" cy="${ly}" r="5.5" fill="${col}"/>` +
+                `<text x="228" y="${ly + 2.3}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="6.5" font-weight="700" fill="${paper}">${i + 1}</text>` +
+                `<text x="238" y="${ly - 0.8}" font-family="Inter, sans-serif" font-size="7.8" font-weight="600" fill="${ink}">${escapeHtml(shortLabel(s.label, 14))}</text>` +
+                `<text x="238" y="${ly + 8.5}" font-family="JetBrains Mono, monospace" font-size="7.4" font-weight="700" fill="${col}">${escapeHtml(formatInlineValue(s.value, unit))}</text>`;
+        }).join('');
+
+        const foot = `<text x="12" y="201" font-family="JetBrains Mono, monospace" font-size="6.1" fill="${muted}">${escapeHtml(region.label)} · pines proporcionales (√valor)</text>`;
+        return { W, H, body: bgMap + pins + `<line x1="216" y1="16" x2="216" y2="188" stroke="${rgbaStr(ink, 0.14)}" stroke-width="0.8"/>` + legend + foot };
+    }
+
     function renderInfographicChartSvg(chart, opts = {}) {
         const type = INFOGRAPHIC_CHART_TYPES[chart && chart.chartType] ? chart.chartType : 'bars';
         const palette = Array.isArray(opts.palette) && opts.palette.length ? opts.palette : resolveInfographicPalette('editorial_ink', opts);
@@ -837,7 +1171,13 @@
         const series = normalizeSeries(chart && chart.series, type);
         const safeSeries = series.length ? series : [{ label: 'Sin datos', value: 0 }];
 
-        const ctx = { unit, palette, ink, paper, muted, style, subtitle: chart && chart.subtitle };
+        const ctx = {
+            unit, palette, ink, paper, muted, style,
+            subtitle: chart && chart.subtitle,
+            chartTitle: (chart && chart.title) || '',
+            iconId: (chart && chart.iconId) || null,
+            customSvg: (chart && chart.customSvg) || null
+        };
         let res;
         if (type === 'lollipop') res = renderLollipopSvg(safeSeries, ctx);
         else if (type === 'donut') res = renderDonutSvg(safeSeries, ctx);
@@ -849,6 +1189,13 @@
         else if (type === 'storyboard') res = renderStoryboardSvg(safeSeries, ctx);
         else if (type === 'proportional') res = renderProportionalSvg(safeSeries, ctx);
         else if (type === 'anatomy') res = renderAnatomySvg(safeSeries, ctx);
+        else if (type === 'treemap') res = renderTreemapSvg(safeSeries, ctx);
+        else if (type === 'sankey') res = renderSankeySvg(safeSeries, ctx);
+        else if (type === 'pyramid') res = renderPyramidSvg(safeSeries, ctx);
+        else if (type === 'scatter') res = renderScatterSvg(safeSeries, ctx);
+        else if (type === 'heatmap') res = renderHeatmapSvg(safeSeries, ctx);
+        else if (type === 'area') res = renderAreaSvg(safeSeries, ctx);
+        else if (type === 'geo') res = renderGeoSvg(safeSeries, ctx);
         else res = renderBarsSvg(safeSeries, ctx);
 
         const titleTxt = escapeHtml((chart && chart.title) || 'Gráfico de datos');
@@ -1627,7 +1974,14 @@
         isometric: 'isometric', isometrico: 'isometric', axonometrico: 'isometric', '3d': 'isometric',
         storyboard: 'storyboard', vinetas: 'storyboard', vineta: 'storyboard', secuencia: 'storyboard', paneles: 'storyboard',
         proportional: 'proportional', proporcional: 'proportional', burbujas: 'proportional', circulos: 'proportional',
-        anatomy: 'anatomy', anatomia: 'anatomy', corte: 'anatomy', despiece: 'anatomy', esquema: 'anatomy'
+        anatomy: 'anatomy', anatomia: 'anatomy', corte: 'anatomy', despiece: 'anatomy', esquema: 'anatomy',
+        treemap: 'treemap', mapaarbol: 'treemap', jerarquia: 'treemap', mosaico: 'treemap',
+        sankey: 'sankey', flujo: 'sankey', flujos: 'sankey',
+        pyramid: 'pyramid', piramide: 'pyramid', embudo: 'pyramid', funnel: 'pyramid', capas: 'pyramid',
+        scatter: 'scatter', dispersion: 'scatter', xy: 'scatter', correlacion: 'scatter',
+        heatmap: 'heatmap', calor: 'heatmap', mapadecalor: 'heatmap',
+        area: 'area', linea: 'area', lineas: 'area', temporal: 'area', serie: 'area',
+        geo: 'geo', mapa: 'geo', silueta: 'geo', regiones: 'geo', pais: 'geo'
     };
 
     function parseAiChartField(raw, fallbackType = 'bars') {

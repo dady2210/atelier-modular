@@ -22,7 +22,7 @@
         COLOFON: { key: 'colophon', field: 'text', hint: 'nota de colofón o ficha técnica' },
         FOTO: { key: null, field: null, hint: '3 a 5 palabras clave de la foto ideal (por ejemplo: fachada hormigón brutalismo)' },
         KPI: { key: 'kpiStrip', field: 'items', hint: '3 métricas separadas por ";" con formato: valor | etiqueta | delta (ej: 68 % | Lectura móvil | +12 %; 4,5:1 | Contraste AA | OK)' },
-        GRAFICO1: { key: 'chartPrimary', field: 'series', hint: 'tipo | título | unidad | Etiqueta=valor; Etiqueta=valor | nota (tipos: bars, lollipop, donut, waffle, isotype, slope, radial, isometric, storyboard, proportional, anatomy; en slope usar A=20>65)' },
+        GRAFICO1: { key: 'chartPrimary', field: 'series', hint: 'tipo | título | unidad | Etiqueta=valor; Etiqueta=valor | nota (tipos: bars, lollipop, donut, waffle, isotype, slope, radial, isometric, storyboard, proportional, anatomy, treemap, sankey, pyramid, scatter, heatmap, area, geo; en slope y scatter usar A=20>65)' },
         GRAFICO2: { key: 'chartSecondary', field: 'series', hint: 'segundo gráfico con el mismo formato: tipo | título | unidad | Etiqueta=valor; Etiqueta=valor | nota' },
         PASOS: { key: 'dataTimeline', field: 'steps', hint: '3 a 4 hitos separados por ";" con formato: año o paso | título | detalle breve' },
         FUENTE: { key: 'colophon', field: 'text', hint: 'fuentes, año y metodología de los datos' }
@@ -236,7 +236,7 @@
             lines.push('- CONCISIÓN PARA QUE QUEPA EN LA LÁMINA: usa una unidad corta (símbolo como %, km, pts o 1–2 palabras); en KPIs etiqueta <= 18 caracteres y delta <= 14 caracteres; en gráficos nota <= 90 caracteres; en pasos detalle <= 65 caracteres.');
             lines.push('- SINTAXIS DE DATOS EXACTA:');
             lines.push('  · [KPI] valor | etiqueta | delta; valor | etiqueta | delta; valor | etiqueta | delta');
-            lines.push('  · [GRAFICO1] / [GRAFICO2] tipo | título | unidad | Etiqueta=número; Etiqueta=número | nota breve  (tipos válidos: bars, lollipop, donut, waffle, isotype, slope, radial, isometric, storyboard, proportional, anatomy; en slope usa Etiqueta=valorAntes>valorDespues; añade * tras el valor destacado)');
+            lines.push('  · [GRAFICO1] / [GRAFICO2] tipo | título | unidad | Etiqueta=número; Etiqueta=número | nota breve  (tipos válidos: bars, lollipop, donut, waffle, isotype, slope, radial, isometric, storyboard, proportional, anatomy, treemap, sankey, pyramid, scatter, heatmap, area, geo; en slope/scatter usa Etiqueta=valorAntes>valorDespues; añade * tras el valor destacado)');
             lines.push('  · [PASOS] año o paso | título | detalle breve; año o paso | título | detalle breve');
         }
         if (themes.length) {

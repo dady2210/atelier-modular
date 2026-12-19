@@ -105,7 +105,17 @@ function applyBlockStyleToCell(cell, mod, page, key) {
     if (st.strike) cell.setAttribute('data-strike', '1'); else cell.removeAttribute('data-strike');
     if (st.border) cell.setAttribute('data-border', '1'); else cell.removeAttribute('data-border');
     const font = st.font ? BLOCK_FONT_CHOICES.find(f => f.id === st.font) : null;
-    set('data-font', '--mod-font', font ? font.css : undefined);
+    if (st.fontFamily && typeof cssFontStackFor === 'function') {
+        const offline = typeof isFontOfflineMode === 'function' ? isFontOfflineMode() : false;
+        const loaded = typeof isGoogleFontLoaded === 'function' ? isGoogleFontLoaded(st.fontFamily) : false;
+        const stack = cssFontStackFor(st.fontFamily, { fallbackKey: st.fontFallback || null, offline, isLoaded: loaded });
+        if (st.fontSource === 'google' && typeof ensureGoogleFontLoaded === 'function' && !offline && !loaded) {
+            ensureGoogleFontLoaded(st.fontFamily);
+        }
+        set('data-font', '--mod-font', stack);
+    } else {
+        set('data-font', '--mod-font', font ? font.css : undefined);
+    }
     set('data-bg', '--mod-bg', st.bg);
     set('data-fg', '--mod-fg', st.fg);
     set('data-pad', '--mod-pad', st.pad !== undefined ? st.pad + 'px' : undefined);
@@ -251,6 +261,24 @@ function renderPage(page, firstRects = null) {
 
     const family = state.gridFamily || 'modular';
     grid.setAttribute('data-grid-family', family);
+    const tf = state.trendFonts || null;
+    const isOff = typeof isFontOfflineMode === 'function' ? isFontOfflineMode() : false;
+    const setTrendRole = (attr, cssVar, spec) => {
+        if (!spec || !spec.name || typeof cssFontStackFor !== 'function') {
+            grid.removeAttribute(attr);
+            grid.style.removeProperty(cssVar);
+            return;
+        }
+        const loaded = typeof isGoogleFontLoaded === 'function' ? isGoogleFontLoaded(spec.name) : false;
+        if (spec.source === 'google' && typeof ensureGoogleFontLoaded === 'function' && !isOff && !loaded) {
+            ensureGoogleFontLoaded(spec.name);
+        }
+        grid.setAttribute(attr, '1');
+        grid.style.setProperty(cssVar, cssFontStackFor(spec.name, { fallbackKey: spec.fallbackKey || null, offline: isOff, isLoaded: loaded }));
+    };
+    setTrendRole('data-trend-display', '--trend-font-display', tf && tf.display);
+    setTrendRole('data-trend-body', '--trend-font-body', tf && tf.body);
+    setTrendRole('data-trend-deck', '--trend-font-deck', tf && tf.deck);
     if (typeof infographicActive === 'function' && infographicActive()) {
         grid.setAttribute('data-infographic-style', state.infographic.style || 'editorial_swiss');
     } else {

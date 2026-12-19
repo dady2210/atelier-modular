@@ -23,16 +23,16 @@
                         accent: '#f59e0b'
                     },
                     fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        serif: ['Playfair Display', 'serif'],
-                        bodyserif: ['Merriweather', 'serif'],
-                        display: ['Oswald', 'sans-serif'],
-                        grotesk: ['Space Grotesk', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'monospace'],
-                        brutalist: ['Syne', 'sans-serif'],
-                        editorial: ['Cinzel', 'serif'],
-                        luxuryitalic: ['Cormorant Garamond', 'serif'],
-                        heavyblock: ['Anton', 'sans-serif']
+                        sans: ['Inter', 'Helvetica Neue', 'Helvetica', 'Segoe UI', 'Arial', 'sans-serif'],
+                        serif: ['Playfair Display', 'Bodoni MT', 'Didot', 'Georgia', 'Times New Roman', 'serif'],
+                        bodyserif: ['Merriweather', 'Georgia', 'Cambria', 'Palatino Linotype', 'Times New Roman', 'serif'],
+                        display: ['Oswald', 'Arial Narrow', 'Franklin Gothic Medium', 'Segoe UI', 'Arial', 'sans-serif'],
+                        grotesk: ['Space Grotesk', 'Century Gothic', 'Trebuchet MS', 'Segoe UI', 'Arial', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Consolas', 'Cascadia Mono', 'Courier New', 'Lucida Console', 'monospace'],
+                        brutalist: ['Syne', 'Arial Black', 'Verdana', 'Trebuchet MS', 'sans-serif'],
+                        editorial: ['Cinzel', 'Palatino Linotype', 'Book Antiqua', 'Garamond', 'Times New Roman', 'serif'],
+                        luxuryitalic: ['Cormorant Garamond', 'Garamond', 'Palatino Linotype', 'Baskerville', 'Georgia', 'serif'],
+                        heavyblock: ['Anton', 'Impact', 'Arial Black', 'Franklin Gothic Heavy', 'Arial', 'sans-serif']
                     }
                 }
             }
@@ -763,6 +763,13 @@
                     <p id="font-style-desc" class="text-[10.5px] text-amber-400/90 mt-1.5 leading-snug font-mono bg-amber-500/10 border border-amber-500/20 p-2 rounded-lg">
                         Choque visual deliberado: combina bloques Sans geométricos con palabras clave en Script/ Serif cursiva de alto contraste.
                     </p>
+                    <div class="flex items-center justify-between gap-1.5 mt-1.5">
+                        <button type="button" id="font-net-badge" onclick="toggleForceOfflineFonts()" class="px-1.5 py-0.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 font-mono text-[9px] cursor-pointer">Online · GF</button>
+                        <div class="flex items-center gap-1 min-w-0">
+                            <button type="button" id="btn-open-trend-fonts" onclick="openFontBrowser('trend')" class="px-2 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-[9.5px] font-medium truncate" title="Buscar Google Fonts curadas para esta tendencia o fuentes del PC"><i class="fa-solid fa-font mr-1"></i>Google Fonts para esta tendencia</button>
+                            <button type="button" id="btn-reset-trend-fonts" onclick="resetTrendFonts()" class="hidden px-1.5 py-0.5 rounded border border-zinc-700 bg-zinc-900 hover:text-amber-300 text-zinc-400 text-[9px] font-mono" title="Volver a las fuentes por defecto de la tendencia">↺</button>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- SELECTOR DE TINTAS DIRECTAS / PANTONE -->
@@ -857,7 +864,10 @@
                         <div id="block-text-editor" class="space-y-1.5"></div>
 
                         <div>
-                            <label for="select-block-font" class="block text-[10px] text-zinc-400 mb-0.5">Tipografía del bloque</label>
+                            <div class="flex items-center justify-between gap-2 mb-0.5">
+                                <label for="select-block-font" class="text-[10px] text-zinc-400">Tipografía del bloque</label>
+                                <button type="button" id="btn-open-font-browser" onclick="openFontBrowser('block')" class="text-[9.5px] font-mono text-amber-400 hover:underline"><i class="fa-solid fa-magnifying-glass mr-0.5"></i>Explorar Google / PC</button>
+                            </div>
                             <select id="select-block-font" onchange="setBlockFont(this.value)" disabled class="w-full bg-zinc-900 border border-bordercol rounded-lg px-2 py-1.5 text-[11px] text-zinc-100 outline-none focus:border-amber-500 disabled:opacity-40"></select>
                         </div>
 
@@ -1215,6 +1225,7 @@
                             </div>
                         </div>
                         <div id="template-picker" class="grid grid-cols-3 gap-1.5"></div>
+                        <div id="social-bridge-choreography-box" class="hidden pt-2 border-t border-zinc-800/80 space-y-1.5"></div>
                     </div>
                 </div>
 
@@ -1427,6 +1438,10 @@
                         <span id="overprint-count" class="font-mono text-[9px] text-zinc-400">0</span>
                     </div>
                     <div id="overprint-palette" class="grid grid-cols-3 gap-1"></div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" id="btn-open-svg-lib" onclick="openSvgLibrary({ kind: 'overprint', tab: 'local' })" class="py-1.5 px-2 rounded-lg border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-200 text-[10px] font-medium flex items-center justify-center gap-1"><i class="fa-solid fa-icons"></i>Catálogo SVG / Online</button>
+                        <button type="button" id="btn-upload-svg-overprint" onclick="openSvgLibrary({ kind: 'overprint', tab: 'upload' })" class="py-1.5 px-2 rounded-lg border border-zinc-700 bg-zinc-950 hover:border-cyan-400 text-zinc-200 text-[10px] font-medium flex items-center justify-center gap-1"><i class="fa-solid fa-upload"></i>Subir .SVG</button>
+                    </div>
                     <div class="flex items-center justify-between gap-2 pt-1 border-t border-zinc-800">
                         <label class="flex items-center gap-1.5 text-[10.5px] text-zinc-300 cursor-pointer">
                             <input type="checkbox" id="chk-overprint-magnet" checked onchange="toggleOverprintMagnet(this.checked)" class="w-3.5 h-3.5 accent-amber-500 rounded cursor-pointer"> Imán a esquinas
@@ -1470,8 +1485,99 @@
         </aside>
     </div>
 
+    <!-- Modal Explorador de Tipografías (Google Fonts por tendencia + Sistema + Offline) -->
+    <div id="font-browser-modal" class="hidden fixed inset-0 z-[90] bg-black/75 backdrop-blur-sm items-center justify-center p-4" onclick="if (event.target === this) closeFontBrowser()">
+        <div class="w-full max-w-3xl max-h-[85vh] bg-[#121215] border border-zinc-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <div class="px-4 py-3 border-b border-zinc-800 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <h3 class="text-sm font-bold text-zinc-100 flex items-center gap-2"><i class="fa-solid fa-font text-amber-400"></i> Explorador de Tipografías (Google Fonts &amp; Sistema)</h3>
+                    <p id="font-browser-mode-note" class="text-[10.5px] text-zinc-400 truncate mt-0.5"></p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" onclick="toggleForceOfflineFonts()" class="px-2 py-1 rounded-md border border-zinc-700 bg-zinc-900 hover:border-amber-400 text-[10px] font-mono text-zinc-300" title="Simular modo Offline para previsualizar los respaldos del sistema">Probar Offline</button>
+                    <button type="button" onclick="closeFontBrowser()" aria-label="Cerrar explorador" class="w-7 h-7 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 flex items-center justify-center">✕</button>
+                </div>
+            </div>
+            <div class="px-4 py-2.5 border-b border-zinc-800 space-y-2 bg-zinc-950/60">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-1">
+                        <button type="button" id="font-tab-trend" onclick="switchFontBrowserTab('trend')" class="px-2.5 py-1 rounded-md text-[11px]">Para esta tendencia</button>
+                        <button type="button" id="font-tab-google" onclick="switchFontBrowserTab('google')" class="px-2.5 py-1 rounded-md text-[11px]">Google Fonts (124)</button>
+                        <button type="button" id="font-tab-system" onclick="switchFontBrowserTab('system')" class="px-2.5 py-1 rounded-md text-[11px]">Sistema / PC</button>
+                    </div>
+                    <div id="font-browser-role-bar" class="flex items-center gap-1">
+                        <button type="button" id="font-role-all" onclick="setFontBrowserRole('all')" class="px-2 py-0.5 rounded text-[10px] font-mono">Todas</button>
+                        <button type="button" id="font-role-display" onclick="setFontBrowserRole('display')" class="px-2 py-0.5 rounded text-[10px] font-mono">Titular</button>
+                        <button type="button" id="font-role-body" onclick="setFontBrowserRole('body')" class="px-2 py-0.5 rounded text-[10px] font-mono">Cuerpo</button>
+                        <button type="button" id="font-role-deck" onclick="setFontBrowserRole('deck')" class="px-2 py-0.5 rounded text-[10px] font-mono">Bajada</button>
+                    </div>
+                </div>
+                <input id="font-browser-search" type="search" oninput="onFontBrowserSearch(this.value)" placeholder="Buscar por nombre o estilo (ej. Didona, Grotesca, Mono, Script, Bodoni)…" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-[11.5px] text-zinc-100 outline-none focus:border-amber-500">
+                <div id="font-browser-local-bar" class="hidden space-y-1.5 pt-1 border-t border-zinc-800/80">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="btn-detect-local-fonts" onclick="detectSystemFonts()" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-[10.5px] font-semibold"><i class="fa-solid fa-desktop mr-1"></i>Detectar fuentes del PC</button>
+                        <div class="flex items-center gap-1.5 flex-1 min-w-[200px]">
+                            <input id="font-browser-custom-input" type="text" placeholder="O escribir fuente instalada (ej. Futura, Gill Sans)" class="flex-1 bg-zinc-900 border border-zinc-700 rounded-md px-2 py-1 text-[10.5px] text-zinc-100 outline-none focus:border-emerald-400">
+                            <button type="button" onclick="applyCustomSystemFontName()" class="px-2 py-1 rounded-md bg-zinc-800 hover:bg-amber-500 hover:text-black text-zinc-200 text-[10px] font-semibold whitespace-nowrap">Aplicar nombre</button>
+                        </div>
+                    </div>
+                    <p id="font-browser-local-status" class="text-[10px] text-zinc-400"></p>
+                </div>
+            </div>
+            <div id="font-browser-list" class="p-4 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+        </div>
+    </div>
+
+    <!-- Modal Biblioteca SVG (180 Offline + Iconify Online + Subir .SVG sanitizado) -->
+    <div id="svg-library-modal" class="hidden fixed inset-0 z-[90] bg-black/75 backdrop-blur-sm items-center justify-center p-4" onclick="if (event.target === this) closeSvgLibrary()">
+        <div class="w-full max-w-3xl max-h-[85vh] bg-[#121215] border border-zinc-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <div class="px-4 py-3 border-b border-zinc-800 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <h3 class="text-sm font-bold text-zinc-100 flex items-center gap-2"><i class="fa-solid fa-icons text-cyan-400"></i> Biblioteca de Pictogramas &amp; SVG</h3>
+                    <p id="svg-lib-target-label" class="text-[10.5px] text-zinc-400 truncate mt-0.5"></p>
+                </div>
+                <button type="button" onclick="closeSvgLibrary()" aria-label="Cerrar biblioteca SVG" class="w-7 h-7 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 flex items-center justify-center">✕</button>
+            </div>
+            <div class="px-4 py-2.5 border-b border-zinc-800 flex items-center gap-1 bg-zinc-950/60">
+                <button type="button" id="svg-tab-local" onclick="switchSvgLibraryTab('local')" class="px-2.5 py-1 rounded-md text-[11px]">Catálogo Offline (180)</button>
+                <button type="button" id="svg-tab-online" onclick="switchSvgLibraryTab('online')" class="px-2.5 py-1 rounded-md text-[11px]">Buscar Online (Iconify)</button>
+                <button type="button" id="svg-tab-upload" onclick="switchSvgLibraryTab('upload')" class="px-2.5 py-1 rounded-md text-[11px]">Subir .SVG propio</button>
+            </div>
+            <div id="svg-pane-local" class="flex-1 flex flex-col min-h-0">
+                <div class="px-4 py-2.5 space-y-2 border-b border-zinc-800/80">
+                    <input id="svg-lib-search" type="search" oninput="onSvgCatalogSearch(this.value)" placeholder="Buscar por palabra clave (yaguareté, reactor, tren, música, sol, libro…)" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-[11.5px] text-zinc-100 outline-none focus:border-cyan-500">
+                    <div id="svg-lib-cats" class="flex items-center gap-1.5 overflow-x-auto pb-0.5"></div>
+                </div>
+                <div id="svg-lib-grid" class="p-4 overflow-y-auto grid grid-cols-4 sm:grid-cols-6 gap-2"></div>
+            </div>
+            <div id="svg-pane-online" class="hidden flex-1 flex flex-col min-h-0">
+                <form onsubmit="event.preventDefault(); searchIconifyOnline();" class="px-4 py-2.5 flex items-center gap-2 border-b border-zinc-800/80">
+                    <input id="svg-online-query" type="search" placeholder="Buscar en Iconify (ej. bird, rocket, coffee, solar, vinyl)…" class="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-[11.5px] text-zinc-100 outline-none focus:border-cyan-500">
+                    <button type="submit" class="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-black font-bold text-[11px]">Buscar</button>
+                </form>
+                <div id="svg-online-results" class="p-4 overflow-y-auto grid grid-cols-4 sm:grid-cols-6 gap-2"></div>
+            </div>
+            <div id="svg-pane-upload" class="hidden flex-1 p-4 overflow-y-auto space-y-3">
+                <label class="block p-4 rounded-xl border-2 border-dashed border-zinc-700 hover:border-cyan-400 bg-zinc-950/60 text-center cursor-pointer">
+                    <i class="fa-solid fa-file-code text-cyan-400 text-lg mb-1"></i>
+                    <div class="text-[11.5px] text-zinc-200 font-medium">Seleccionar archivo .svg (máx. 200 KB)</div>
+                    <div class="text-[10px] text-zinc-500 mt-0.5">Se sanitiza automáticamente al cargarlo</div>
+                    <input id="svg-file-input" type="file" accept=".svg,image/svg+xml" onchange="handleSvgFileUpload(this)" class="hidden">
+                </label>
+                <div class="space-y-1">
+                    <label for="svg-paste-input" class="text-[10.5px] text-zinc-400">O pega código &lt;svg&gt; directamente:</label>
+                    <textarea id="svg-paste-input" rows="4" oninput="inspectRawSvgUpload(this.value, 'SVG pegado')" placeholder='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>' class="w-full bg-zinc-950 border border-zinc-700 rounded-lg p-2 font-mono text-[10.5px] text-zinc-200 outline-none focus:border-cyan-500"></textarea>
+                </div>
+                <div id="svg-upload-preview" class="p-3 rounded-xl border border-zinc-800 bg-zinc-950/70"></div>
+                <button type="button" id="btn-apply-upload-svg" onclick="applyUploadedSvg()" disabled class="w-full py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:bg-zinc-800 disabled:text-zinc-500 text-black font-bold text-[11.5px]">Aplicar SVG sanitizado</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Librerías puras (probadas con Node en /tests) -->
     <script src="js/lib/text.js"></script>
+    <script src="js/lib/svg-library.js"></script>
+    <script src="js/lib/fonts.js"></script>
     <script src="js/lib/imagematch.js"></script>
     <script src="js/lib/photosearch.js"></script>
     <script src="js/lib/project.js"></script>
@@ -1533,6 +1639,8 @@
     <script src="js/overprint.js"></script>
     <script src="js/studio3d.js"></script>
     <script src="js/sequencer.js"></script>
+    <script src="js/fonts.js"></script>
+    <script src="js/svg-picker.js"></script>
     <script src="js/shortcuts.js"></script>
     <script src="js/main.js"></script>
 </body>
