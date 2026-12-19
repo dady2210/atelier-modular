@@ -332,7 +332,7 @@
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
     }
-    header, aside, .floating-action-bar, #zoom-controls, #zine-sheet-view, #zine-strip, #magazine-strip, #social-strip, #social-preview-modal, #social-panoramic-view, #studio3d-modal, #sequencer-modal, #projects-modal, #inline-format-toolbar, .overprint-controls, .overprint-handle, .overprint-snap-dot, #toast, #shortcuts-modal, [role="dialog"], #present-caption,
+    header, aside, .floating-action-bar, #zoom-controls, #zine-sheet-view, #zine-strip, #magazine-strip, #social-strip, #social-preview-modal, #social-panoramic-view, #studio3d-modal, #sequencer-modal, #projects-modal, #art-direction-modal, #inline-format-toolbar, .overprint-controls, .overprint-handle, .overprint-snap-dot, #toast, #shortcuts-modal, [role="dialog"], #present-caption,
     #ruler-top-container, #ruler-left-container, #global-image-input, #project-json-input, #bleed-marks-overlay, #social-safe-overlay {
         display: none !important;
     }
@@ -784,7 +784,7 @@ body.presenting #zoom-controls { display: none !important; }
 .module-cell .ed-rt[data-rt-fg="1"] { color: var(--rt-fg) !important; }
 .module-cell .ed-rt[data-rt-bg="1"] { background-color: var(--rt-bg) !important; border-radius: 2px; padding: 0 1px; }
 body.presenting #inline-format-toolbar,
-body.presenting #projects-modal { display: none !important; }
+body.presenting #projects-modal, body.presenting #art-direction-modal { display: none !important; }
 .module-cell[data-custom] .module-tag::after { content: ' ✎'; }
 .module-cell.is-selected { outline: calc(2px * var(--ui-scale, 1)) solid var(--ed-accent); outline-offset: calc(-2px * var(--ui-scale, 1)); }
 .module-cell.is-selected .module-tag { opacity: 1; }

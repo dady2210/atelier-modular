@@ -62,7 +62,7 @@ async function getEmbeddedFontCss() {
     return embeddedFontCss;
 }
 
-const EXPORT_HIDDEN_IDS = new Set(['sheet-guides', 'sheet-baseline-grid', 'spread-left-baseline-grid', 'left-guides', 'bleed-marks-overlay', 'social-safe-overlay', 'studio3d-modal', 'sequencer-modal', 'instagram-modal', 'font-browser-modal', 'svg-library-modal', 'projects-modal', 'inline-format-toolbar']);
+const EXPORT_HIDDEN_IDS = new Set(['sheet-guides', 'sheet-baseline-grid', 'spread-left-baseline-grid', 'left-guides', 'bleed-marks-overlay', 'social-safe-overlay', 'studio3d-modal', 'sequencer-modal', 'instagram-modal', 'font-browser-modal', 'svg-library-modal', 'projects-modal', 'art-direction-modal', 'inline-format-toolbar']);
 
 /** Excluye del PNG los elementos de edición (candados, guías, rejilla de línea base, botones de foto, marcas de sangrado y controles overprint). */
 function exportNodeFilter(node) {

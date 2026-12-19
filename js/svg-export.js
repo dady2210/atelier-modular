@@ -1,7 +1,7 @@
 // Exportación a SVG 100 % editable (capas semánticas, textos reales, gráficos vectoriales y fotos horneadas).
 // Ideal para retocar composiciones en Figma, Illustrator o Inkscape.
 
-const SVG_SKIP_SELECTOR = '.lock-btn-overlay, .module-grip, .module-tag, .module-handle, .module-ghost, .img-upload-btn, .social-bridge-ui, .overprint-controls, .overprint-handle, .overprint-snap-dot, .riso-sim-overlay, #bleed-marks-overlay, #social-safe-overlay, #inline-format-toolbar, #projects-modal, [id$="guides"], [id$="baseline-grid"], script, style, button';
+const SVG_SKIP_SELECTOR = '.lock-btn-overlay, .module-grip, .module-tag, .module-handle, .module-ghost, .img-upload-btn, .social-bridge-ui, .overprint-controls, .overprint-handle, .overprint-snap-dot, .riso-sim-overlay, #bleed-marks-overlay, #social-safe-overlay, #inline-format-toolbar, #projects-modal, #art-direction-modal, [id$="guides"], [id$="baseline-grid"], script, style, button';
 
 function svgBoxOf(el, ctx) {
     const r = el.getBoundingClientRect();

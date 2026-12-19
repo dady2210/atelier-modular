@@ -8,7 +8,7 @@ const PDF_IMAGE_DPI = 250;
 const PDF_MAX_IMAGE_PX = 3200;
 const fontBytesCache = new Map();
 
-const PDF_SKIP_SELECTOR = '.lock-btn-overlay, .module-grip, .module-tag, .module-handle, .module-ghost, .img-upload-btn, .social-bridge-ui, .overprint-controls, .overprint-handle, .overprint-snap-dot, .riso-sim-overlay, #bleed-marks-overlay, #social-safe-overlay, #inline-format-toolbar, #projects-modal, [id$="guides"], [id$="baseline-grid"], script, style, button';
+const PDF_SKIP_SELECTOR = '.lock-btn-overlay, .module-grip, .module-tag, .module-handle, .module-ghost, .img-upload-btn, .social-bridge-ui, .overprint-controls, .overprint-handle, .overprint-snap-dot, .riso-sim-overlay, #bleed-marks-overlay, #social-safe-overlay, #inline-format-toolbar, #projects-modal, #art-direction-modal, [id$="guides"], [id$="baseline-grid"], script, style, button';
 
 // Registro de fuentes .ttf/.otf/.woff subidas por el usuario para incrustar en PDF (persistidas en IndexedDB).
 const customPdfFonts = new Map(); // familyLower -> [{ family, weight, style, filename, bytesBase64 }]

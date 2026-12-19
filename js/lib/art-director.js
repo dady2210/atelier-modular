@@ -1,0 +1,972 @@
+// Automated Art Direction Engine — Content Analyzer + Art Director + Adaptadores (offline / prompt_json / api).
+// Módulo puro (UMD, sin DOM): analiza contenido real, propone 3 direcciones artísticas genuinamente
+// diferenciadas y genera especificaciones DesignSpec validadas para compilar en Atelier Modular.
+(function (root, factory) {
+    const isNode = typeof module === 'object' && module.exports;
+    const api = factory(
+        isNode ? require('./text.js') : root,
+        isNode ? require('./fonts.js') : root,
+        isNode ? require('./chameleon.js') : root,
+        isNode ? require('./design-spec.js') : root
+    );
+    if (isNode) module.exports = api;
+    else Object.assign(root, api);
+})(typeof self !== 'undefined' ? self : globalThis, function (textLib, fontsLib, chamLib, dsLib) {
+    const recommendFontsForTrend = fontsLib && fontsLib.recommendFontsForTrend;
+    const contrastRatioHex = (chamLib && chamLib.contrastRatioHex) || (() => 10);
+    const ensureContrast = (chamLib && chamLib.ensureContrast) || ((c) => c);
+    const DESIGN_SPEC_VERSION = (dsLib && dsLib.DESIGN_SPEC_VERSION) || 1;
+    const validateDesignSpec = dsLib && dsLib.validateDesignSpec;
+    const compileDesignSpecToProjectPatch = dsLib && dsLib.compileDesignSpecToProjectPatch;
+
+    const ART_DIRECTOR_ADAPTERS = [
+        { id: 'offline', label: 'Local Offline', desc: 'Motor heurístico determinista en el navegador (sin claves ni red).' },
+        { id: 'prompt_json', label: 'Prompt JSON (IA externa)', desc: 'Genera un prompt estructurado para ChatGPT/Gemini/Claude e importa su JSON.' },
+        { id: 'api', label: 'API compatible', desc: 'Llama opcionalmente a un endpoint OpenAI/compatible configurado en esta sesión.' }
+    ];
+
+    const PAPER_BG = {
+        white: '#ffffff',
+        cream: '#f5efe3',
+        blush: '#fbe7e3',
+        sage: '#e3eadc',
+        black: '#09090b',
+        navy: '#0b1426'
+    };
+
+    const THEME_KEYWORDS = {
+        architecture: ['arquitectura', 'reticula', 'grilla', 'hormigon', 'bauhaus', 'edificio', 'espacio', 'ciudad', 'urbanismo', 'estructura', 'plano', 'modular', 'suiza', 'diseño', 'tipografia', 'maquetacion', 'grid', 'architecture', 'concrete'],
+        art: ['arte', 'museo', 'galeria', 'pintura', 'escultura', 'exposicion', 'cultura', 'vanguardia', 'fotografia', 'estetica', 'ilustracion', 'collage', 'editorial', 'historia', 'literatura', 'cine', 'art', 'exhibition', 'fauna', 'naturaleza', 'biodiversidad'],
+        fashion: ['moda', 'costura', 'textil', 'pasarela', 'silueta', 'vestuario', 'indumentaria', 'estilo', 'tendencia', 'lookbook', 'atelier', 'sastreria', 'fashion', 'couture', 'runway'],
+        music: ['musica', 'sonido', 'vinilo', 'disco', 'concierto', 'festival', 'sintetizador', 'banda', 'cancion', 'album', 'pop', 'rock', 'jazz', 'electronica', 'audio', 'frecuencia', 'acustica', 'music', 'sound', 'vinyl'],
+        technology: ['tecnologia', 'datos', 'ia', 'inteligencia', 'algoritmo', 'software', 'codigo', 'red', 'digital', 'cibernetica', 'robot', 'energia', 'clima', 'ciencia', 'investigacion', 'sistema', 'modelo', 'estadistica', 'technology', 'data', 'science']
+    };
+
+    const DOMAIN_KEYWORDS = {
+        scientific: ['estudio', 'investigacion', 'datos', 'estadistica', 'cientifico', 'porcentaje', 'clima', 'energia', 'especie', 'ecosistema', 'modelo', 'experimento', 'hipotesis', 'muestra', 'fuente', 'kpi', 'grafico', 'ciencia', 'biodiversidad', 'analisis'],
+        cultural: ['cultura', 'museo', 'historia', 'ensayo', 'literatura', 'cine', 'arte', 'exposicion', 'memoria', 'archivo', 'libro', 'revista'],
+        avantgarde: ['manifiesto', 'punk', 'riot', 'experimental', 'radical', 'disruptivo', 'vanguardia', 'collage', 'fanzine', 'brutalismo', 'underground', 'rebelde'],
+        luxury: ['alta costura', 'atelier', 'exclusivo', 'silueta', 'minimalismo', 'coleccion', 'pasarela', 'boutique', 'elegancia', 'lujo'],
+        urban_zine: ['calle', 'urbano', 'graffiti', 'streetwear', 'hip hop', 'skate', 'subcultura', 'escena', 'noche', 'ciudad', 'festival', 'concierto'],
+        civic_ecology: ['ambiente', 'selva', 'humedal', 'bosque', 'fauna', 'conservacion', 'habitat', 'planeta', 'sostenible', 'especies', 'emisiones', 'agua'],
+        tech_systems: ['algoritmo', 'red neuronal', 'software', 'latencia', 'arquitectura', 'servidor', 'codigo', 'interfaz', 'automatizacion', 'hardware']
+    };
+
+    const STOPWORDS = new Set([
+        'el', 'la', 'los', 'las', 'un', 'una', 'unos', 'unas', 'de', 'del', 'al', 'a', 'en', 'con', 'por', 'para',
+        'sin', 'sobre', 'entre', 'hasta', 'desde', 'hacia', 'segun', 'como', 'mas', 'menos', 'muy', 'pero', 'sino',
+        'que', 'cual', 'quien', 'cuando', 'donde', 'este', 'esta', 'estos', 'estas', 'ese', 'esa', 'su', 'sus', 'mi',
+        'tu', 'nos', 'les', 'se', 'lo', 'y', 'o', 'u', 'ni', 'es', 'son', 'fue', 'ser', 'esta', 'estan', 'tiene',
+        'hay', 'todo', 'toda', 'todos', 'todas', 'cada', 'solo', 'tambien', 'puede', 'pueden', 'tras', 'ante', 'bajo',
+        'the', 'and', 'for', 'with', 'from', 'that', 'this', 'are', 'was', 'were', 'not', 'but', 'into', 'over'
+    ]);
+
+    const ART_SCHOOLS = {
+        swiss_international: {
+            id: 'swiss_international',
+            name: 'Editorial Suizo',
+            editorialStyle: 'Estilo Internacional (Müller-Brockmann)',
+            description: 'Retícula modular ortogonal estricta, tipografía neogrotesca de máxima legibilidad, jerarquía matemática y uso activo del blanco.',
+            communicativeIntent: 'Claridad, autoridad editorial y lectura rápida sin artificios decorativos.',
+            gridFamily: 'modular',
+            cols: 4,
+            rows: 6,
+            gap: 10,
+            margin: 22,
+            baselineStep: 18,
+            fontPair: 'swiss',
+            paperTheme: 'white',
+            accentColor: '#e11d48',
+            accentName: 'Rojo Suizo',
+            imageFilter: 'bw',
+            density: 'balanced',
+            dropCapStyle: 'none',
+            bodyAlign: 'left',
+            decoratives: ['rules', 'folios'],
+            visualHierarchy: 'Titular alineado a la izquierda en retícula rígida, filetes negros finos y datos destacados en escala regular.',
+            graphicLanguage: 'Ortogonal, monocromático con un único acento Pantone y líneas estructurales precisas.',
+            photoTreatment: 'Blanco y negro de alto contraste recortado a proporción exacta de módulo.',
+            narrativeStrategy: 'Secuencia lógica apertura → desarrollo → evidencia → cierre con folios constantes.',
+            affinities: { scientific: 0.85, cultural: 0.72, editorial_journalism: 0.94, tech_systems: 0.88, luxury: 0.65, civic_ecology: 0.78, avantgarde: 0.35, urban_zine: 0.4 }
+        },
+        cultural_experimental: {
+            id: 'cultural_experimental',
+            name: 'Revista Cultural Experimental',
+            editorialStyle: 'Constructivismo Contemporáneo & Alta Jerarquía',
+            description: 'Composición asimétrica con ejes dinámicos, titulares contrastantes de gran impacto, fotografía dominante y ritmo de revista independiente.',
+            communicativeIntent: 'Provocar emoción visual, diferenciación inmediata y atmósfera de publicación de culto.',
+            gridFamily: 'constructivist',
+            cols: 4,
+            rows: 6,
+            gap: 12,
+            margin: 20,
+            baselineStep: 18,
+            fontPair: 'highcontrast',
+            paperTheme: 'cream',
+            accentColor: '#dc2626',
+            accentName: 'Carmesí Editorial',
+            imageFilter: 'duotone',
+            density: 'monumental',
+            dropCapStyle: 'none',
+            bodyAlign: 'left',
+            decoratives: ['rules', 'geometric_blocks', 'folios'],
+            visualHierarchy: 'Choque de escala entre titulares monumentales, cursivas de acento y pausas visuales inesperadas.',
+            graphicLanguage: 'Ejes inclinados medidos, duotonos expresivos y bloques tipográficos que anclan la mirada.',
+            photoTreatment: 'Duotono con tinta principal de la edición para unificar series fotográficas diversas.',
+            narrativeStrategy: 'Alternancia dramática entre páginas de impacto fotográfico, manifiestos y ensayos respirados.',
+            affinities: { cultural: 0.95, avantgarde: 0.92, urban_zine: 0.8, luxury: 0.76, editorial_journalism: 0.72, scientific: 0.42, civic_ecology: 0.62, tech_systems: 0.52 }
+        },
+        scientific_atlas: {
+            id: 'scientific_atlas',
+            name: 'Atlas Científico Contemporáneo',
+            editorialStyle: 'Prensa de Información & Retícula Tipométrica (Brockmann)',
+            description: 'Retícula de alta precisión derivada de la línea base, módulos dedicados a KPIs, gráficos SVG y cronologías con rigurosa claridad.',
+            communicativeIntent: 'Explicar fenómenos complejos, comparar cifras verificables y facilitar la comprensión analítica.',
+            gridFamily: 'brockmann',
+            cols: 4,
+            rows: 8,
+            gap: 10,
+            margin: 20,
+            baselineStep: 16,
+            fontPair: 'avant',
+            paperTheme: 'white',
+            accentColor: '#0284c7',
+            accentName: 'Azul Atlas',
+            imageFilter: 'normal',
+            density: 'dense',
+            dropCapStyle: 'none',
+            bodyAlign: 'left',
+            decoratives: ['rules', 'folios', 'registration'],
+            visualHierarchy: 'Titular-tesis directo, franja de métricas clave, gráficos limpios desde base cero y nota de fuentes visible.',
+            graphicLanguage: 'Diagramas vectoriales, marcadores técnicos de lectura y jerarquía numérica tabular.',
+            photoTreatment: 'Fotografía documental en color natural sin filtros invasivos para preservar rigor informativo.',
+            narrativeStrategy: 'Progresión tesis → contexto → comparativa de datos → cronología → conclusiones y fuentes.',
+            affinities: { scientific: 0.98, civic_ecology: 0.96, tech_systems: 0.93, editorial_journalism: 0.85, cultural: 0.5, luxury: 0.25, avantgarde: 0.3, urban_zine: 0.28 }
+        },
+        classic_monograph: {
+            id: 'classic_monograph',
+            name: 'Monografía de Museo & Libro',
+            editorialStyle: 'Canon Clásico (Van de Graaf & Serif Literaria)',
+            description: 'Proporciones áureas medievales 9×9, márgenes generosos que dignifican el blanco, tipografía serif clásica y capitular de 3 líneas.',
+            communicativeIntent: 'Invitar a la lectura reposada, atemporal y contemplativa propia de libros de arte y catálogos.',
+            gridFamily: 'vandegraaf',
+            cols: 4,
+            rows: 6,
+            gap: 12,
+            margin: 26,
+            baselineStep: 18,
+            fontPair: 'classic',
+            paperTheme: 'cream',
+            accentColor: '#9a3412',
+            accentName: 'Tinta Sepia',
+            imageFilter: 'bw',
+            density: 'airy',
+            dropCapStyle: '3line',
+            bodyAlign: 'justify',
+            decoratives: ['rules', 'folios', 'minimal'],
+            visualHierarchy: 'Capitular clásica, citas amplias como pausas líricas y fotografías enmarcadas por márgenes generosos.',
+            graphicLanguage: 'Sobriedad museográfica, filetes discretos y ritmo de pliego literario.',
+            photoTreatment: 'Blanco y negro cálido sobre papel crema simulando impresión offset de catálogo.',
+            narrativeStrategy: 'Ritmo lento y contemplativo: obertura → ensayo → lámina fotográfica → cita → colofón.',
+            affinities: { luxury: 0.96, cultural: 0.92, civic_ecology: 0.68, editorial_journalism: 0.66, scientific: 0.48, urban_zine: 0.3, avantgarde: 0.44, tech_systems: 0.25 }
+        },
+        riot_zine: {
+            id: 'riot_zine',
+            name: 'Cartel Riot / Fanzine Punk',
+            editorialStyle: 'Swiss-Punk & Gráfica Autoeditada',
+            description: 'Alto contraste sobre papel oscuro, titulares brutalistas expresivos, capitulares en caja de tinta acento y sellos gráficos de registro.',
+            communicativeIntent: 'Transmitir urgencia, energía contracultural y presencia inmediata en cartel o redes.',
+            gridFamily: 'riot',
+            cols: 4,
+            rows: 6,
+            gap: 10,
+            margin: 18,
+            baselineStep: 18,
+            fontPair: 'brutalist_exp',
+            paperTheme: 'black',
+            accentColor: '#facc15',
+            accentName: 'Amarillo Riot',
+            imageFilter: 'duotone',
+            density: 'monumental',
+            dropCapStyle: 'box',
+            bodyAlign: 'left',
+            decoratives: ['registration', 'dropcap_box', 'geometric_blocks', 'stickers'],
+            visualHierarchy: 'Titulares gigantes partidos en estilos mixtos, cajas de acento contrastadas y citas como pancarta.',
+            graphicLanguage: 'Marcos de tinta directa, dianas de registro (+) y estética risográfica de alto impacto.',
+            photoTreatment: 'Duotono dramático sobre fondo negro con tinta luminosa de contraste WCAG verificado.',
+            narrativeStrategy: 'Golpes visuales continuos: gancho extremo → manifiesto → pico visual → dato duro → cierre memorable.',
+            affinities: { avantgarde: 0.96, urban_zine: 0.93, cultural: 0.72, tech_systems: 0.58, luxury: 0.3, editorial_journalism: 0.45, scientific: 0.22, civic_ecology: 0.35 }
+        },
+        urban_streetwear: {
+            id: 'urban_streetwear',
+            name: 'Índice Urbano & Streetwear',
+            editorialStyle: 'Editorial Lookbook con Carril Vertical',
+            description: 'Carril lateral tipográfico vertical, folios numerados en gran formato, versalitas de arranque y equilibrio entre foto y catálogo técnico.',
+            communicativeIntent: 'Combinar identidad de marca contemporánea, cultura visual y estructura clara tipo índice.',
+            gridFamily: 'streetwear',
+            cols: 4,
+            rows: 6,
+            gap: 10,
+            margin: 18,
+            baselineStep: 18,
+            fontPair: 'hybrid_max',
+            paperTheme: 'navy',
+            accentColor: '#f97316',
+            accentName: 'Naranja Índice',
+            imageFilter: 'normal',
+            density: 'balanced',
+            dropCapStyle: 'leadin',
+            bodyAlign: 'left',
+            decoratives: ['folios', 'rules', 'registration'],
+            visualHierarchy: 'Cabecera vertical de navegación, titulares geométricos en bloques y fichas técnicas limpias.',
+            graphicLanguage: 'Estética de archivo urbano, códigos numéricos de sección y acento cálido sobre azul medianoche.',
+            photoTreatment: 'Color directo de alto impacto contrastado con la atmósfera oscura del pliego.',
+            narrativeStrategy: 'Recorrido tipo índice curado con capítulos numerados, fichas visuales y remate editorial.',
+            affinities: { urban_zine: 0.97, luxury: 0.8, tech_systems: 0.72, avantgarde: 0.76, cultural: 0.7, editorial_journalism: 0.62, civic_ecology: 0.45, scientific: 0.4 }
+        }
+    };
+
+    const SCHOOL_IDS = Object.keys(ART_SCHOOLS);
+
+    const foldText = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const round2 = (n) => Math.round(n * 100) / 100;
+    const cleanText = (v, max = 20000) => String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max);
+
+    function scoreKeywords(folded, list) {
+        let hits = 0;
+        for (const kw of list) {
+            if (folded.includes(foldText(kw))) hits++;
+        }
+        return hits;
+    }
+
+    function extractQuotes(rawText) {
+        const quotes = [];
+        const seen = new Set();
+        const re = /[«“"]([^»”"\n]{18,240})[»”"](?:[ \t]*[—–-][ \t]*([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ \t.,]{2,50}))?/g;
+        let m;
+        while ((m = re.exec(rawText)) && quotes.length < 6) {
+            const text = m[1].trim();
+            const key = foldText(text.slice(0, 32));
+            if (seen.has(key)) continue;
+            seen.add(key);
+            quotes.push({
+                text: `«${text}»`,
+                author: (m[2] ? m[2].trim().replace(/[.,;:]+$/, '').toUpperCase() : 'FUENTE EDITORIAL')
+            });
+        }
+        return quotes;
+    }
+
+    function extractComparisons(rawText) {
+        const items = [];
+        const seen = new Set();
+        const lines = rawText.split(/\n+/);
+        for (const rawLine of lines) {
+            const line = rawLine.trim().replace(/^[-•*]\s+/, '');
+            if (!line || line.length > 90) continue;
+            const m = line.match(/^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9][A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s/().-]{1,36}?)\s*[:=]\s*(\d+(?:[.,]\d+)?)\s*(%|km|mm|px|h|días|años|millones|pts|M|k|x|°C|t|MW|GW)?\b/i);
+            if (!m) continue;
+            const label = m[1].trim();
+            if (/^(?:18|19|20)\d{2}$/.test(label)) continue; // años van a cronología
+            const value = parseFloat(m[2].replace(',', '.'));
+            if (!Number.isFinite(value) || value < 0) continue;
+            const key = foldText(label);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            items.push({ label: label.slice(0, 40), value, unit: (m[3] || '').trim() });
+            if (items.length >= 8) break;
+        }
+        return items;
+    }
+
+    function extractMetrics(rawText, comparisons) {
+        const metrics = [];
+        const seen = new Set();
+        const re = /(?:([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{3,20}(?:\s+[a-zA-Záéíóúüñ]{2,18}){0,2})\s*[:=de]?\s*)?(\$?\d+(?:[.,]\d+)?\s*(?:%|millones|mil|km|mm|px|pts|x|×|°C|GW|MW|:1|\/10|\/100|años|horas|días))\b(?:\s+(?:de|en|para)\s+([A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]{3,28}))?/gi;
+        let m;
+        while ((m = re.exec(rawText)) && metrics.length < 6) {
+            const val = m[2].replace(/\s+/g, ' ').trim();
+            if (seen.has(val)) continue;
+            seen.add(val);
+            const before = (m[1] || '').replace(/^(?:el|la|un|una|con|por|del|en|es|fue|al)\s+/i, '').trim();
+            const after = (m[3] || '').split(/[.,;:\n]/)[0].trim();
+            const label = (after && after.length >= 4 ? after : (before && before.length >= 4 ? before : 'Dato clave')).slice(0, 28);
+            metrics.push({
+                value: val.slice(0, 18),
+                label: label.charAt(0).toUpperCase() + label.slice(1),
+                delta: 'DATO'
+            });
+        }
+        if (metrics.length < 3 && comparisons.length) {
+            comparisons.slice(0, 3 - metrics.length).forEach(c => {
+                const v = `${c.value}${c.unit ? ' ' + c.unit : ''}`;
+                if (!seen.has(v)) {
+                    seen.add(v);
+                    metrics.push({ value: v.slice(0, 18), label: c.label.slice(0, 24), delta: 'SERIE' });
+                }
+            });
+        }
+        return metrics;
+    }
+
+    function extractTimeline(rawText) {
+        const steps = [];
+        const seen = new Set();
+        const lines = rawText.split(/\n+/);
+        for (const rawLine of lines) {
+            const line = rawLine.trim();
+            if (!line || line.length < 8) continue;
+            let m = line.match(/^(?:[-•*]\s*)?((?:18|19|20)\d{2})\s*[—–:\-.)]\s*(.{6,180})$/);
+            if (!m) {
+                m = line.match(/^(?:(?:Paso|Fase|Etapa|Hito)\s*)?(\d{1,2})\s*[.):\-–—]\s*(.{6,180})$/i);
+            }
+            if (!m) continue;
+            const marker = m[1].trim().slice(0, 12);
+            const rest = m[2].trim();
+            if (seen.has(marker + rest.slice(0, 16))) continue;
+            seen.add(marker + rest.slice(0, 16));
+            const parts = rest.split(/[:.]\s+/);
+            const title = (parts[0] || rest).replace(/[.;]+$/, '').trim().slice(0, 48);
+            const detail = (parts.slice(1).join('. ') || rest).trim().slice(0, 120);
+            steps.push({ marker, title, detail: detail === title ? '' : detail });
+            if (steps.length >= 5) break;
+        }
+        return steps;
+    }
+
+    function extractKeywords(rawText, limit = 6) {
+        const tokens = foldText(rawText).replace(/[^a-z0-9ñ\s]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !STOPWORDS.has(w) && !/^\d+$/.test(w));
+        const freq = new Map();
+        for (const t of tokens) freq.set(t, (freq.get(t) || 0) + 1);
+        return [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([w]) => w);
+    }
+
+    /**
+     * A. Content Analyzer: analiza texto, tema, formato, cifras, citas, comparaciones, cronología
+     * e imágenes para determinar jerarquía editorial y oportunidades gráficas reales.
+     */
+    function analyzeEditorialContent(input = {}) {
+        const rawText = cleanText(input.rawText || input.text || '');
+        const topic = cleanText(input.topic || '', 120);
+        const explicitTitle = cleanText(input.title || '', 120);
+        const explicitSubtitle = cleanText(input.subtitle || '', 260);
+        const combined = [topic, explicitTitle, explicitSubtitle, rawText].filter(Boolean).join('\n');
+        const folded = foldText(combined);
+
+        // Detección de temática Atelier
+        const themeScores = {};
+        let bestTheme = 'architecture';
+        let bestThemeScore = -1;
+        for (const [id, kws] of Object.entries(THEME_KEYWORDS)) {
+            const sc = scoreKeywords(folded, kws);
+            themeScores[id] = sc;
+            if (sc > bestThemeScore) { bestThemeScore = sc; bestTheme = id; }
+        }
+        if (input.theme && THEME_KEYWORDS[input.theme] && bestThemeScore <= 0) bestTheme = input.theme;
+
+        // Detección de dominio editorial fino
+        const domainScores = {};
+        let bestDomain = 'editorial_journalism';
+        let bestDomainScore = 0;
+        for (const [id, kws] of Object.entries(DOMAIN_KEYWORDS)) {
+            const sc = scoreKeywords(folded, kws);
+            domainScores[id] = sc;
+            if (sc > bestDomainScore) { bestDomainScore = sc; bestDomain = id; }
+        }
+
+        // Párrafos/secciones reales (ignorando líneas puras de tabla `A: 10` o citas aisladas cortas)
+        const rawParagraphs = rawText.split(/\n{2,}|\n(?=[A-ZÁÉÍÓÚÑ][^:\n]{4,}:?\n)/).map(p => p.trim()).filter(Boolean);
+        const flatLines = rawText.split(/\n+/).map(l => l.trim()).filter(Boolean);
+        const sections = [];
+        for (const p of (rawParagraphs.length >= 2 ? rawParagraphs : flatLines)) {
+            const cleaned = p.replace(/\s+/g, ' ').trim();
+            if (cleaned.length < 28) continue;
+            if (/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9\s/().-]{1,36}\s*[:=]\s*\d/.test(cleaned) && cleaned.length < 75) continue;
+            sections.push(cleaned);
+        }
+
+        const title = explicitTitle
+            || (flatLines.length && flatLines[0].length <= 96 ? flatLines[0].replace(/[.:]+$/, '') : '')
+            || (topic ? topic.toUpperCase() : 'PUBLICACIÓN EDITORIAL');
+        const subtitle = explicitSubtitle
+            || (sections[0] ? (sections[0].match(/^[^.!?]+[.!?]/) || [sections[0].slice(0, 140)])[0].trim() : '')
+            || `Exploración editorial sobre ${topic || title}.`;
+
+        const quotes = extractQuotes(rawText);
+        const comparisons = extractComparisons(rawText);
+        const metrics = extractMetrics(rawText, comparisons);
+        const timeline = extractTimeline(rawText);
+        const photoKeywords = extractKeywords(combined, 6);
+        const words = rawText ? rawText.split(/\s+/).filter(Boolean).length : 0;
+        const imageCount = Array.isArray(input.images) ? input.images.length : 0;
+
+        // Oportunidades gráficas concretas
+        const opportunities = [];
+        if (metrics.length >= 2) {
+            opportunities.push({ id: 'kpi_highlight', label: 'Franja de KPIs / Gran cifra', confidence: clamp(0.55 + metrics.length * 0.1, 0, 0.98), suggestedModule: 'kpiStrip', reason: `Detectadas ${metrics.length} cifras clave en el texto.` });
+        }
+        if (comparisons.length >= 2) {
+            opportunities.push({ id: 'bar_comparison', label: 'Gráfico comparativo', confidence: clamp(0.6 + comparisons.length * 0.08, 0, 0.98), suggestedModule: 'chartPrimary', reason: `Detectadas ${comparisons.length} relaciones etiqueta/valor comparables.` });
+        }
+        if (timeline.length >= 2) {
+            opportunities.push({ id: 'timeline_steps', label: 'Cronología / Proceso', confidence: clamp(0.6 + timeline.length * 0.09, 0, 0.96), suggestedModule: 'dataTimeline', reason: `Detectados ${timeline.length} hitos cronológicos o pasos.` });
+        }
+        if (quotes.length >= 1) {
+            opportunities.push({ id: 'pull_quote', label: 'Página de cita destacada', confidence: clamp(0.65 + quotes.length * 0.1, 0, 0.95), suggestedModule: 'quote', reason: `Detectada${quotes.length > 1 ? 's' : ''} ${quotes.length} cita${quotes.length > 1 ? 's' : ''} textual${quotes.length > 1 ? 'es' : ''}.` });
+        }
+        if (imageCount >= 2 || bestDomain === 'luxury' || bestDomain === 'cultural' || bestDomain === 'urban_zine') {
+            opportunities.push({ id: 'photo_dominance', label: 'Apertura / ensayo fotográfico', confidence: imageCount >= 2 ? 0.9 : 0.72, suggestedModule: 'heroImg', reason: imageCount >= 2 ? `${imageCount} imágenes disponibles para alternar peso visual.` : 'El dominio cultural/visual favorece páginas dominadas por fotografía.' });
+        }
+        if (bestDomain === 'avantgarde' || (words > 0 && words < 90)) {
+            opportunities.push({ id: 'typo_manifesto', label: 'Página tipográfica / manifiesto', confidence: 0.78, suggestedModule: 'headline', reason: 'Texto breve o tono de manifiesto ideal para protagonismo tipográfico.' });
+        }
+        opportunities.push({ id: 'editorial_essay', label: 'Doble columna de lectura', confidence: words >= 120 ? 0.9 : 0.55, suggestedModule: 'body1', reason: words >= 120 ? `${words} palabras estructurables en capítulos respirados.` : 'Contenido listo para desarrollo editorial modular.' });
+        opportunities.sort((a, b) => b.confidence - a.confidence);
+
+        // Jerarquía de contenidos ordenada por protagonismo
+        const hierarchy = [
+            { level: 1, role: 'headline', label: 'Titular principal', excerpt: title.slice(0, 72), weight: 10 },
+            ...(metrics.length ? [{ level: 2, role: 'kpiStrip', label: 'Cifras destacadas', excerpt: metrics.slice(0, 3).map(x => `${x.value} ${x.label}`).join(' · '), weight: 9 }] : []),
+            ...(comparisons.length >= 2 ? [{ level: 2, role: 'chartPrimary', label: 'Comparativa gráfica', excerpt: `${comparisons.length} series numéricas`, weight: 9 }] : []),
+            { level: 3, role: 'deck', label: 'Bajada / tesis', excerpt: subtitle.slice(0, 100), weight: 8 },
+            ...(quotes.length ? [{ level: 3, role: 'quote', label: 'Cita clave', excerpt: quotes[0].text.slice(0, 88), weight: 8 }] : []),
+            ...(timeline.length >= 2 ? [{ level: 4, role: 'dataTimeline', label: 'Secuencia temporal', excerpt: `${timeline.length} hitos (${timeline[0].marker} → ${timeline[timeline.length - 1].marker})`, weight: 7 }] : []),
+            { level: 5, role: 'body1', label: 'Cuerpo editorial', excerpt: `${sections.length || 1} bloque${sections.length === 1 ? '' : 's'} · ${words} palabras`, weight: 6 }
+        ].sort((a, b) => b.weight - a.weight);
+
+        const dataRichness = round2(clamp((metrics.length * 0.22 + comparisons.length * 0.22 + timeline.length * 0.18), 0, 1));
+        const quoteRichness = round2(clamp(quotes.length * 0.45, 0, 1));
+        const visualRichness = round2(clamp(imageCount * 0.3 + (domainScores.cultural || 0) * 0.12 + (domainScores.luxury || 0) * 0.18, 0, 1));
+
+        // Objetivo, audiencia y narrativa inferidos
+        const objective = cleanText(input.objective || '', 120)
+            || (dataRichness >= 0.45 ? 'Explicar datos complejos con rigor y claridad visual' : (bestDomain === 'avantgarde' ? 'Impactar y provocar reflexión mediante un manifiesto visual' : (bestDomain === 'luxury' ? 'Elevar la pieza con elegancia contemplativa y ritmo de libro' : 'Comunicar el tema con jerarquía editorial clara y memorable')));
+        const audience = cleanText(input.audience || '', 100)
+            || (bestDomain === 'scientific' || bestDomain === 'tech_systems' ? 'Lectores curiosos, profesionales y público técnico' : (bestDomain === 'urban_zine' ? 'Audiencia creativa, joven y culturalmente activa' : 'Lectores de revista contemporánea, diseño y cultura'));
+        const narrative = dataRichness >= 0.45
+            ? 'data_story'
+            : (timeline.length >= 3 ? 'chronicle_timeline' : (bestDomain === 'avantgarde' ? 'cultural_manifesto' : (input.mode === 'social' ? 'social_sequence' : (visualRichness >= 0.65 ? 'visual_reportage' : 'monograph_essay'))));
+
+        const mode = ['editorial', 'magazine', 'zine', 'social', 'infographic'].includes(input.mode) ? input.mode : 'magazine';
+        const pageCount = clamp(parseInt(input.pageCount, 10) || (mode === 'editorial' ? 2 : (mode === 'zine' ? 9 : (mode === 'social' ? 5 : (mode === 'infographic' ? 1 : 9)))), 1, 16);
+        const paperFormat = typeof input.paperFormat === 'string' && input.paperFormat ? input.paperFormat : (mode === 'social' ? 'ig_portrait' : (mode === 'zine' ? 'a7' : 'a4'));
+
+        return {
+            title,
+            subtitle,
+            topic: topic || title,
+            theme: bestTheme,
+            domain: bestDomain,
+            objective,
+            audience,
+            narrative,
+            mode,
+            paperFormat,
+            pageCount,
+            rawText,
+            wordCount: words,
+            sections,
+            quotes,
+            metrics,
+            comparisons,
+            timeline,
+            photoKeywords,
+            imageCount,
+            dataRichness,
+            quoteRichness,
+            visualRichness,
+            opportunities,
+            hierarchy,
+            recommendedPageCount: clamp(Math.max(mode === 'editorial' ? 1 : 4, Math.ceil(words / 75) + (comparisons.length >= 2 ? 1 : 0) + (quotes.length ? 1 : 0) + (timeline.length >= 2 ? 1 : 0)), 1, 16),
+            referencePatterns: Array.isArray(input.referencePatterns) ? input.referencePatterns.slice(0, 8) : []
+        };
+    }
+
+    function buildPageBehaviorPlan(pageCount, analysis, school) {
+        const n = clamp(pageCount || 1, 1, 16);
+        if (n === 1) return [{ page: 1, role: analysis.dataRichness >= 0.45 ? 'data_spread' : 'cover', intent: 'Pieza integral de impacto inmediato' }];
+        const pool = [];
+        if (analysis.dataRichness >= 0.35 || school.id === 'scientific_atlas') pool.push('data_spread');
+        pool.push('feature', 'photo_essay');
+        if (analysis.quotes.length || school.id === 'classic_monograph') pool.push('quote_feature');
+        if (school.id === 'riot_zine' || school.id === 'cultural_experimental') pool.push('manifesto');
+        pool.push('rest', 'editorial_mix');
+
+        const plan = [];
+        let lastRole = '';
+        let poolCursor = 0;
+        for (let i = 0; i < n; i++) {
+            let role;
+            if (i === 0) role = 'cover';
+            else if (i === n - 1) role = analysis.mode === 'social' ? 'closing' : 'back';
+            else if (i === 1 && n >= 4) role = 'opener';
+            else if (i === n - 2 && n >= 5) role = 'closing';
+            else {
+                const candidateIdx = poolCursor % pool.length;
+                role = pool[candidateIdx];
+                if (role === lastRole) role = pool[(candidateIdx + 1) % pool.length];
+                poolCursor++;
+            }
+            lastRole = role;
+            plan.push({ page: i + 1, role, intent: ROLE_INTENTS[role] || 'Desarrollo editorial' });
+        }
+        return plan;
+    }
+
+    const ROLE_INTENTS = {
+        cover: 'Portada de gancho: tesis visual dominante',
+        opener: 'Apertura de capítulo e introducción narrativa',
+        feature: 'Artículo principal con jerarquía editorial equilibrada',
+        photo_essay: 'Reportaje visual dominado por fotografía',
+        data_spread: 'Página analítica con KPIs, gráfico o cronología',
+        quote_feature: 'Cita destacada como pieza gráfica protagonista',
+        manifesto: 'Composición tipográfica expresiva de alto contraste',
+        editorial_mix: 'Mixtura texto, cita lateral e imagen complementaria',
+        rest: 'Descanso visual con amplio espacio negativo',
+        closing: 'Síntesis narrativa y transición al cierre',
+        back: 'Contraportada, créditos, fuentes y colofón'
+    };
+
+    function materializeProposal(school, analysis, score, idx) {
+        const bg = PAPER_BG[school.paperTheme] || '#ffffff';
+        const safeAccent = ensureContrast(school.accentColor, bg, 4.5);
+        const wcagRatio = round2(contrastRatioHex(safeAccent, bg));
+        const recommendedFonts = recommendFontsForTrend ? recommendFontsForTrend(school.fontPair, { limit: 6 }) : [];
+        const pickFontName = (role, fallback) => {
+            const hit = recommendedFonts.find(f => f.role === role);
+            return hit ? hit.name : fallback;
+        };
+        return {
+            id: `${school.id}_${idx + 1}`,
+            schoolId: school.id,
+            name: school.name,
+            description: school.description,
+            communicativeIntent: school.communicativeIntent,
+            editorialStyle: school.editorialStyle,
+            palette: {
+                paperTheme: school.paperTheme,
+                paperBg: bg,
+                accentColor: safeAccent,
+                accentName: school.accentName,
+                wcagRatio
+            },
+            typography: {
+                fontPair: school.fontPair,
+                bodyAlign: school.bodyAlign,
+                dropCapStyle: school.dropCapStyle,
+                displayHint: pickFontName('display', school.fontPair),
+                bodyHint: pickFontName('body', 'Inter'),
+                trendFonts: recommendedFonts.slice(0, 3).map(f => f.name)
+            },
+            visualHierarchy: school.visualHierarchy,
+            graphicLanguage: school.graphicLanguage,
+            photoTreatment: school.imageFilter,
+            photoTreatmentDesc: school.photoTreatment,
+            grid: {
+                gridFamily: school.gridFamily,
+                cols: school.cols,
+                rows: school.rows,
+                gap: school.gap,
+                margin: school.margin,
+                baselineStep: school.baselineStep
+            },
+            density: school.density,
+            decorativeResources: school.decoratives.slice(),
+            narrativeStrategy: school.narrativeStrategy,
+            pageBehavior: buildPageBehaviorPlan(analysis.pageCount, analysis, school),
+            score: Math.round(clamp(score, 0, 100))
+        };
+    }
+
+    /**
+     * B. Art Director: genera exactamente 3 direcciones artísticas genuinamente diferenciadas
+     * (3 familias de retícula y 3 pares tipográficos distintos). `variantSeed` rota alternativas.
+     */
+    function proposeArtDirections(analysis, opts = {}) {
+        const a = analysis || analyzeEditorialContent({});
+        const seed = Math.max(0, parseInt(opts.variantSeed, 10) || 0);
+        const refs = Array.isArray(opts.referencePatterns) ? opts.referencePatterns : (a.referencePatterns || []);
+
+        const ranked = SCHOOL_IDS.map(id => {
+            const school = ART_SCHOOLS[id];
+            let s = (school.affinities[a.domain] || 0.55) * 70;
+            if (a.dataRichness >= 0.45 && id === 'scientific_atlas') s += 20;
+            if (a.dataRichness >= 0.45 && id === 'swiss_international') s += 10;
+            if (a.quoteRichness >= 0.4 && id === 'classic_monograph') s += 14;
+            if (a.mode === 'zine' && (id === 'riot_zine' || id === 'cultural_experimental')) s += 18;
+            if (a.mode === 'social' && (id === 'riot_zine' || id === 'urban_streetwear' || id === 'swiss_international')) s += 14;
+            if (a.mode === 'infographic' && (id === 'scientific_atlas' || id === 'swiss_international')) s += 20;
+            // Influencia ligera de patrones abstractos (Fase 4)
+            for (const r of refs) {
+                if (r && r.gridFamily === school.gridFamily) s += 8;
+                if (r && r.density === school.density) s += 4;
+            }
+            return { school, score: clamp(s, 35, 99) };
+        }).sort((x, y) => y.score - x.score);
+
+        // Seleccionar 3 escuelas garantizando distintas familias de retícula y pares tipográficos
+        const rotated = seed > 0 ? ranked.slice(seed % ranked.length).concat(ranked.slice(0, seed % ranked.length)) : ranked;
+        const chosen = [];
+        const usedGrids = new Set();
+        const usedFonts = new Set();
+        for (const entry of rotated) {
+            if (chosen.length >= 3) break;
+            if (usedGrids.has(entry.school.gridFamily) || usedFonts.has(entry.school.fontPair)) continue;
+            usedGrids.add(entry.school.gridFamily);
+            usedFonts.add(entry.school.fontPair);
+            chosen.push(entry);
+        }
+        return chosen.map((entry, idx) => materializeProposal(entry.school, a, entry.score, idx));
+    }
+
+    function selectAutoArtDirection(proposals, analysis) {
+        if (!Array.isArray(proposals) || !proposals.length) {
+            const gen = proposeArtDirections(analysis);
+            return { proposal: gen[0], reason: 'Seleccionada automáticamente por afinidad temática y riqueza de contenido.' };
+        }
+        const best = proposals.slice().sort((a, b) => (b.score || 0) - (a.score || 0))[0];
+        return {
+            proposal: best,
+            reason: `${best.name} (${best.score}/100) ofrece la mayor afinidad con el dominio "${(analysis && analysis.domain) || 'editorial'}" y su narrativa.`
+        };
+    }
+
+    /** Permite al usuario modificar cualquier atributo de una propuesta manteniendo contraste WCAG válido. */
+    function customizeArtDirection(proposal, overrides = {}) {
+        const copy = JSON.parse(JSON.stringify(proposal));
+        if (typeof overrides.name === 'string' && overrides.name.trim()) copy.name = overrides.name.trim().slice(0, 80);
+        if (typeof overrides.gridFamily === 'string' && overrides.gridFamily) {
+            copy.grid.gridFamily = overrides.gridFamily;
+            copy.grid.rows = overrides.gridFamily === 'brockmann' ? 8 : 6;
+            copy.grid.cols = 4;
+        }
+        if (typeof overrides.fontPair === 'string' && overrides.fontPair) copy.typography.fontPair = overrides.fontPair;
+        if (typeof overrides.paperTheme === 'string' && PAPER_BG[overrides.paperTheme]) {
+            copy.palette.paperTheme = overrides.paperTheme;
+            copy.palette.paperBg = PAPER_BG[overrides.paperTheme];
+        }
+        if (typeof overrides.accentColor === 'string' && /^#[0-9a-f]{6}$/i.test(overrides.accentColor.trim())) {
+            copy.palette.accentColor = overrides.accentColor.trim().toLowerCase();
+        }
+        if (typeof overrides.imageFilter === 'string' && ['normal', 'bw', 'duotone'].includes(overrides.imageFilter)) {
+            copy.photoTreatment = overrides.imageFilter;
+        }
+        if (typeof overrides.density === 'string' && ['airy', 'balanced', 'dense', 'monumental'].includes(overrides.density)) {
+            copy.density = overrides.density;
+        }
+        if (typeof overrides.dropCapStyle === 'string' && ['auto', 'none', '2line', '3line', 'box', 'leadin'].includes(overrides.dropCapStyle)) {
+            copy.typography.dropCapStyle = overrides.dropCapStyle;
+        }
+        if (typeof overrides.continuityStyle === 'string' && ['swiss_flow', 'editorial_ribbon', 'diagonal_vanguard', 'typo_bridge'].includes(overrides.continuityStyle)) {
+            copy.continuityStyle = overrides.continuityStyle;
+        }
+        copy.palette.accentColor = ensureContrast(copy.palette.accentColor, copy.palette.paperBg, 4.5);
+        copy.palette.wcagRatio = round2(contrastRatioHex(copy.palette.accentColor, copy.palette.paperBg));
+        return copy;
+    }
+
+    // Escala filas diseñadas sobre base 6 hacia `rows` (p. ej. 4×8 en Brockmann) sin salir de rango.
+    function scaleSlot(s, cols, rows) {
+        const C = cols || 4;
+        const R = rows || 6;
+        const r = clamp(Math.round(((s.r - 1) / 6) * R) + 1, 1, R);
+        const rEnd = clamp(Math.round(((s.r - 1 + s.rs) / 6) * R), r, R);
+        const c = clamp(s.c, 1, C);
+        const cs = clamp(s.cs, 1, C - c + 1);
+        return { c, cs, r, rs: Math.max(1, rEnd - r + 1) };
+    }
+
+    function pickBodyForPage(analysis, pageIdx) {
+        if (analysis.sections && analysis.sections.length) {
+            const take = [];
+            for (let k = 0; k < Math.min(2, analysis.sections.length); k++) {
+                take.push(analysis.sections[(pageIdx + k) % analysis.sections.length]);
+            }
+            return take.join(' ');
+        }
+        return analysis.rawText || `Desarrollo editorial de la página ${pageIdx + 1} centrado en ${analysis.topic || analysis.title}.`;
+    }
+
+    function buildPageElements(role, pageIdx, totalPages, analysis, proposal) {
+        const cols = proposal.grid.cols || 4;
+        const rows = proposal.grid.rows || 6;
+        const S = (c, cs, r, rs) => scaleSlot({ c, cs, r, rs }, cols, rows);
+        const folio = `PÁG. ${String(pageIdx + 1).padStart(2, '0')} / ${String(totalPages).padStart(2, '0')}`;
+        const pub = (analysis.topic || analysis.title || 'ATELIER').toUpperCase().slice(0, 26);
+        const quoteObj = analysis.quotes.length
+            ? analysis.quotes[pageIdx % analysis.quotes.length]
+            : { text: `«${analysis.subtitle.slice(0, 120)}»`, author: 'DIRECCIÓN EDITORIAL' };
+        const bodyTxt = pickBodyForPage(analysis, pageIdx);
+        const pageHeadline = pageIdx === 0
+            ? analysis.title.toUpperCase().slice(0, 68)
+            : ((analysis.sections[pageIdx - 1] && analysis.sections[pageIdx - 1].split(/[.!?]/)[0].slice(0, 56).toUpperCase())
+                || `${analysis.topic.toUpperCase().slice(0, 32)} · ${String(pageIdx + 1).padStart(2, '0')}`);
+
+        const elems = [];
+        const hasDecor = (d) => proposal.decorativeResources.includes(d);
+
+        if (role === 'cover') {
+            elems.push(
+                { type: 'masthead', slot: S(1, 4, 1, 1), content: { pub, issue: proposal.name.toUpperCase(), date: 'EDICIÓN ESPECIAL', meta: folio } },
+                { type: 'headline', slot: S(1, 4, 2, 1), content: { text: pageHeadline } },
+                { type: 'heroImg', slot: S(1, 3, 3, 3), content: { caption: `FIG. 01 — ${analysis.photoKeywords.slice(0, 3).join(', ') || analysis.topic}` } },
+                { type: 'deck', slot: S(4, 1, 3, 2), content: { kicker: proposal.editorialStyle.slice(0, 26).toUpperCase(), text: analysis.subtitle } },
+                { type: 'colophon', slot: S(4, 1, 5, 2), content: { title: 'DIRECCIÓN', text: proposal.communicativeIntent } }
+            );
+        } else if (role === 'data_spread') {
+            const kpis = analysis.metrics.length
+                ? analysis.metrics.slice(0, 3)
+                : [{ value: String(totalPages), label: 'Páginas', delta: 'PLAN' }, { value: String(analysis.wordCount || 120), label: 'Palabras', delta: 'TEXTO' }, { value: `${proposal.palette.wcagRatio}:1`, label: 'Contraste', delta: 'WCAG' }];
+            const series = analysis.comparisons.length >= 2
+                ? analysis.comparisons.slice(0, 6).map((c, ci) => ({ label: c.label, value: c.value, highlight: ci === 0 }))
+                : [{ label: 'Datos', value: Math.max(20, Math.round(analysis.dataRichness * 100)) }, { label: 'Citas', value: Math.max(15, Math.round(analysis.quoteRichness * 100)) }, { label: 'Visual', value: Math.max(25, Math.round(analysis.visualRichness * 100)), highlight: true }];
+            const chartUnit = (analysis.comparisons[0] && analysis.comparisons[0].unit) || '%';
+            elems.push(
+                { type: 'masthead', slot: S(1, 4, 1, 1), content: { pub, issue: 'SÍNTESIS DE DATOS', date: '', meta: folio } },
+                { type: 'kpiStrip', slot: S(1, 4, 2, 1), content: { title: 'MÉTRICAS CLAVE', items: kpis } },
+                { type: 'chartPrimary', slot: S(1, analysis.timeline.length >= 2 ? 2 : 4, 3, 3), content: { chartType: series.length > 4 ? 'lollipop' : 'bars', title: 'Comparativa principal', unit: chartUnit, series, note: analysis.comparisons.length >= 2 ? 'Extraído del contenido analizado.' : 'Balance editorial del contenido analizado.' } }
+            );
+            if (analysis.timeline.length >= 2) {
+                elems.push({ type: 'dataTimeline', slot: S(3, 2, 3, 3), content: { title: 'CRONOLOGÍA', steps: analysis.timeline.slice(0, 4) } });
+            }
+            elems.push({ type: 'colophon', slot: S(1, 4, 6, 1), content: { title: 'FUENTE & METODOLOGÍA', text: `Concepto ${proposal.name} · ${analysis.objective}` } });
+        } else if (role === 'quote_feature') {
+            elems.push(
+                { type: 'masthead', slot: S(1, 4, 1, 1), content: { pub, issue: 'VOZ DESTACADA', date: '', meta: folio } },
+                { type: 'quote', slot: S(1, 3, 2, 4), content: quoteObj },
+                { type: 'secondaryImg', slot: S(4, 1, 2, 4), content: { caption: `FIG. 0${pageIdx + 1}` } },
+                { type: 'colophon', slot: S(1, 4, 6, 1), content: { title: 'PAUSA', text: `${proposal.name} · ${folio}` } }
+            );
+        } else if (role === 'photo_essay') {
+            elems.push(
+                { type: 'heroImg', slot: S(1, 4, 1, 4), content: { caption: `ENSAYO VISUAL — ${analysis.photoKeywords.slice(0, 4).join(' · ') || analysis.topic}` } },
+                { type: 'headline', slot: S(1, 2, 5, 2), content: { text: pageHeadline } },
+                { type: 'body1', slot: S(3, 2, 5, 2), content: { text: bodyTxt } }
+            );
+        } else if (role === 'manifesto') {
+            elems.push(
+                { type: 'masthead', slot: S(1, 4, 1, 1), content: { pub, issue: 'MANIFIESTO', date: '', meta: folio } },
+                { type: 'headline', slot: S(1, 4, 2, 3), content: { text: pageHeadline } },
+                { type: 'quote', slot: S(1, 2, 5, 2), content: quoteObj },
+                { type: 'body1', slot: S(3, 2, 5, 2), content: { text: bodyTxt } }
+            );
+        } else if (role === 'rest') {
+            elems.push(
+                { type: 'quote', slot: S(2, 2, 2, 3), content: quoteObj },
+                { type: 'colophon', slot: S(1, 4, 6, 1), content: { title: 'DESCANSO VISUAL', text: `${pub} · ${folio}` } }
+            );
+        } else if (role === 'opener') {
+            elems.push(
+                { type: 'masthead', slot: S(1, 4, 1, 1), content: { pub, issue: 'APERTURA', date: '', meta: folio } },
+                { type: 'headline', slot: S(1, 3, 2, 2), content: { text: pageHeadline } },
+                { type: 'deck', slot: S(4, 1, 2, 2), content: { kicker: 'TESIS', text: analysis.subtitle } },
+                { type: 'body1', slot: S(1, 2, 4, 3), content: { text: bodyTxt } },
+                { type: 'heroImg', slot: S(3, 2, 4, 3), content: { caption: `FIG. 0${pageIdx + 1}` } }
+            );
+        } else if (role === 'back' || role === 'closing') {
+            elems.push(
+                { type: 'masthead', slot: S(1, 4, 1, 1), content: { pub, issue: role === 'back' ? 'CONTRAPORTADA' : 'CIERRE', date: '', meta: folio } },
+                { type: 'headline', slot: S(1, 2, 2, 2), content: { text: role === 'back' ? 'COLOFÓN & ARCHIVO' : 'CONCLUSIÓN' } },
+                { type: 'body1', slot: S(3, 2, 2, 3), content: { text: bodyTxt } },
+                { type: 'quote', slot: S(1, 2, 4, 2), content: quoteObj },
+                { type: 'colophon', slot: S(1, 4, 6, 1), content: { title: 'ATELIER MODULAR · DIRECCIÓN DE ARTE', text: `${proposal.name} · ${proposal.editorialStyle} · ${folio}` } }
+            );
+        } else {
+            // feature / editorial_mix con alternancia izquierda/derecha
+            const flip = pageIdx % 2 === 1;
+            elems.push(
+                { type: 'masthead', slot: S(1, 4, 1, 1), content: { pub, issue: `SECCIÓN 0${pageIdx + 1}`, date: '', meta: folio } },
+                { type: 'headline', slot: S(1, 4, 2, 1), content: { text: pageHeadline } },
+                { type: 'heroImg', slot: flip ? S(3, 2, 3, 2) : S(1, 2, 3, 2), content: { caption: `FIG. 0${pageIdx + 1}` } },
+                { type: 'body1', slot: flip ? S(1, 2, 3, 3) : S(3, 2, 3, 3), content: { text: bodyTxt } },
+                { type: 'colophon', slot: flip ? S(3, 2, 5, 2) : S(1, 2, 5, 2), content: { title: 'NOTA', text: analysis.objective } }
+            );
+        }
+
+        if (hasDecor('registration') && (role === 'cover' || role === 'manifesto' || role === 'back')) {
+            elems.push({ type: 'overprint', overprintKind: 'target', position: { x: 0.9, y: 0.08 }, scale: 0.72, rot: 0, text: `REG // ${String(pageIdx + 1).padStart(2, '0')}`, color: proposal.palette.accentColor });
+        }
+        if (hasDecor('stickers') && role === 'cover') {
+            elems.push({ type: 'overprint', overprintKind: 'sticker', position: { x: 0.84, y: 0.86 }, scale: 0.85, rot: 8, text: proposal.name.toUpperCase().slice(0, 16), color: proposal.palette.accentColor });
+        } else if (hasDecor('folios') && role === 'rest') {
+            elems.push({ type: 'overprint', overprintKind: 'serial', position: { x: 0.82, y: 0.86 }, scale: 0.8, rot: 0, text: folio, color: proposal.palette.accentColor });
+        }
+        return elems;
+    }
+
+    /**
+     * C. Traduce (analysis + proposal) a un DesignSpec completo y lo compila con `design-spec.js`.
+     */
+    function buildDesignSpecFromDirection(analysis, proposal, opts = {}) {
+        const a = analysis || analyzeEditorialContent({});
+        const p = proposal || proposeArtDirections(a)[0];
+        const mode = opts.mode || a.mode || 'magazine';
+        const pageCount = clamp(parseInt(opts.pageCount, 10) || a.pageCount || p.pageBehavior.length || 1, 1, 16);
+        const plan = (p.pageBehavior && p.pageBehavior.length === pageCount) ? p.pageBehavior : buildPageBehaviorPlan(pageCount, a, p);
+        const paperFormat = opts.paperFormat || a.paperFormat || (mode === 'social' ? 'ig_portrait' : (mode === 'zine' ? 'a7' : 'a4'));
+
+        const rawSpec = {
+            version: DESIGN_SPEC_VERSION,
+            document: {
+                id: `ad_${p.schoolId}_${Date.now().toString(36)}`,
+                title: a.title,
+                conceptId: p.id,
+                conceptName: p.name,
+                conceptSummary: p.description,
+                mode,
+                paperFormat,
+                pageCount,
+                theme: a.theme,
+                objective: a.objective,
+                audience: a.audience,
+                narrative: a.narrative,
+                referenceIds: (a.referencePatterns || []).map(r => r && r.id).filter(Boolean),
+                generatedAt: opts.generatedAt || Date.now(),
+                ...(mode === 'social' ? { socialKind: pageCount === 1 ? 'story_single' : 'carousel', continuous: pageCount > 1, continuityStyle: p.continuityStyle || 'swiss_flow' } : {}),
+                ...(mode === 'infographic' ? { infographicFormat: paperFormat === 'a3' ? 'poster_a3' : 'poster_a4', infographicStyle: p.schoolId === 'scientific_atlas' ? 'tech_press' : 'editorial_swiss', dataPalette: p.schoolId === 'scientific_atlas' ? 'okabe_ito' : 'editorial_ink' } : {})
+            },
+            designSystem: {
+                gridFamily: p.grid.gridFamily,
+                cols: p.grid.cols,
+                rows: p.grid.rows,
+                gap: p.grid.gap,
+                margin: p.grid.margin,
+                baselineStep: p.grid.baselineStep,
+                paperTheme: p.palette.paperTheme,
+                accentColor: p.palette.accentColor,
+                accentName: p.palette.accentName,
+                imageFilter: p.photoTreatment,
+                fontPair: p.typography.fontPair,
+                bodyAlign: p.typography.bodyAlign,
+                dropCap: p.typography.dropCapStyle !== 'none',
+                dropCapStyle: p.typography.dropCapStyle,
+                density: p.density,
+                decoratives: p.decorativeResources
+            },
+            pages: plan.map((entry, idx) => ({
+                number: idx + 1,
+                role: entry.role,
+                title: entry.intent,
+                density: entry.role === 'rest' ? 'airy' : p.density,
+                templateIndex: idx % 5,
+                mirrorHorizontal: idx % 2 === 1,
+                continuityNote: `${p.narrativeStrategy} (${idx + 1}/${plan.length})`,
+                elements: buildPageElements(entry.role, idx, plan.length, a, p)
+            }))
+        };
+
+        const compiled = compileDesignSpecToProjectPatch ? compileDesignSpecToProjectPatch(rawSpec, opts.ctx || {}) : null;
+        return {
+            ok: compiled ? compiled.ok : true,
+            spec: compiled && compiled.spec ? compiled.spec : rawSpec,
+            compiled,
+            errors: compiled ? compiled.errors : [],
+            warnings: compiled ? compiled.warnings : []
+        };
+    }
+
+    /** D. Adaptador Prompt JSON: genera prompt estricto para IA externa (ChatGPT/Gemini/Claude). */
+    function buildArtDirectionPrompt(analysis, opts = {}) {
+        const a = analysis || analyzeEditorialContent({});
+        const count = clamp(parseInt(opts.pageCount, 10) || a.pageCount || 4, 1, 16);
+        const mode = opts.mode || a.mode || 'magazine';
+        return [
+            'Eres un Director de Arte Editorial sénior. Responde ÚNICAMENTE con JSON válido (sin markdown ni texto extra).',
+            `Proyecto: "${a.title}" | Dominio: ${a.domain} | Modo: ${mode} | Páginas: ${count} | Formato: ${a.paperFormat}`,
+            `Objetivo: ${a.objective}`,
+            `Audiencia: ${a.audience}`,
+            `Datos detectados: ${a.metrics.length} KPIs, ${a.comparisons.length} comparativas, ${a.timeline.length} hitos, ${a.quotes.length} citas.`,
+            '',
+            'Devuelve un objeto JSON con esta estructura exacta (3 propuestas genuinamente distintas en retícula, tipografía y densidad):',
+            JSON.stringify({
+                proposals: [{
+                    id: 'concept_1',
+                    name: 'Nombre del concepto',
+                    description: 'Dirección artística diferenciada',
+                    communicativeIntent: 'Intención comunicativa',
+                    gridFamily: 'modular | vandegraaf | asymmetric_column | constructivist | brutalist | collage | streetwear | riot | brockmann',
+                    fontPair: 'highcontrast | brutalist_exp | hybrid_max | classic | swiss | brutalist | avant | editorial',
+                    paperTheme: 'white | cream | blush | sage | black | navy',
+                    accentColor: '#e11d48',
+                    imageFilter: 'normal | bw | duotone',
+                    density: 'airy | balanced | dense | monumental',
+                    dropCapStyle: 'auto | none | 2line | 3line | box | leadin',
+                    narrativeStrategy: 'Estrategia narrativa multipágina'
+                }]
+            }, null, 2)
+        ].join('\n');
+    }
+
+    function buildApiRequestPayload(analysis, opts = {}) {
+        return {
+            model: cleanText(opts.model || 'gpt-4o-mini', 80),
+            temperature: 0.7,
+            messages: [
+                { role: 'system', content: 'Responde exclusivamente con un objeto JSON válido para Atelier Modular.' },
+                { role: 'user', content: buildArtDirectionPrompt(analysis, opts) }
+            ]
+        };
+    }
+
+    /** Lee una respuesta JSON externa (acepta DesignSpec o `{ proposals: [...] }`), limpia fences y sanea todo. */
+    function parseExternalArtDirectionReply(rawText, analysis, ctx = {}) {
+        if (typeof rawText !== 'string' || !rawText.trim()) {
+            return { ok: false, kind: null, spec: null, proposals: [], warnings: [], errors: ['La respuesta JSON está vacía.'] };
+        }
+        let cleaned = rawText.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+        const firstBrace = cleaned.indexOf('{');
+        const lastBrace = cleaned.lastIndexOf('}');
+        if (firstBrace >= 0 && lastBrace > firstBrace) cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+
+        let parsed;
+        try { parsed = JSON.parse(cleaned); } catch (err) {
+            return { ok: false, kind: null, spec: null, proposals: [], warnings: [], errors: ['No se pudo leer el JSON: ' + err.message] };
+        }
+
+        const a = analysis || analyzeEditorialContent({});
+        if (parsed && typeof parsed === 'object' && (parsed.document || Array.isArray(parsed.pages))) {
+            const v = validateDesignSpec ? validateDesignSpec(parsed, ctx) : { ok: false, spec: null, errors: ['validateDesignSpec no disponible'], warnings: [] };
+            return { ok: v.ok, kind: 'spec', spec: v.spec, proposals: [], warnings: v.warnings, errors: v.errors };
+        }
+        if (parsed && Array.isArray(parsed.proposals) && parsed.proposals.length) {
+            const base = proposeArtDirections(a);
+            const proposals = parsed.proposals.slice(0, 3).map((item, idx) => {
+                const seed = base[idx] || base[0];
+                const rawOverrides = item && typeof item === 'object' ? item : {};
+                const customized = customizeArtDirection(seed, {
+                    name: rawOverrides.name,
+                    gridFamily: SCHOOL_IDS.map(k => ART_SCHOOLS[k].gridFamily).includes(rawOverrides.gridFamily) ? rawOverrides.gridFamily : undefined,
+                    fontPair: ['highcontrast', 'brutalist_exp', 'hybrid_max', 'classic', 'swiss', 'brutalist', 'avant', 'editorial'].includes(rawOverrides.fontPair) ? rawOverrides.fontPair : undefined,
+                    paperTheme: PAPER_BG[rawOverrides.paperTheme] ? rawOverrides.paperTheme : undefined,
+                    accentColor: rawOverrides.accentColor,
+                    imageFilter: rawOverrides.imageFilter,
+                    density: rawOverrides.density,
+                    dropCapStyle: rawOverrides.dropCapStyle
+                });
+                if (typeof rawOverrides.description === 'string' && rawOverrides.description.trim()) customized.description = rawOverrides.description.trim().slice(0, 260);
+                if (typeof rawOverrides.communicativeIntent === 'string' && rawOverrides.communicativeIntent.trim()) customized.communicativeIntent = rawOverrides.communicativeIntent.trim().slice(0, 200);
+                if (typeof rawOverrides.narrativeStrategy === 'string' && rawOverrides.narrativeStrategy.trim()) customized.narrativeStrategy = rawOverrides.narrativeStrategy.trim().slice(0, 200);
+                customized.id = `ext_${idx + 1}`;
+                customized.score = 92 - idx * 4;
+                return customized;
+            });
+            return { ok: true, kind: 'proposals', spec: null, proposals, warnings: [], errors: [] };
+        }
+        return { ok: false, kind: null, spec: null, proposals: [], warnings: [], errors: ['El JSON no contiene "proposals" ni un "DesignSpec" válido.'] };
+    }
+
+    return {
+        ART_DIRECTOR_ADAPTERS,
+        ART_SCHOOLS,
+        analyzeEditorialContent,
+        proposeArtDirections,
+        selectAutoArtDirection,
+        customizeArtDirection,
+        buildDesignSpecFromDirection,
+        buildArtDirectionPrompt,
+        buildApiRequestPayload,
+        parseExternalArtDirectionReply
+    };
+});

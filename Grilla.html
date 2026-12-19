@@ -557,6 +557,10 @@
                     <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i>
                     <span class="hidden lg:inline">IA</span>
                 </button>
+                <button onclick="openArtDirectionModal()" id="btn-art-direction" aria-label="Art Direction Engine" class="bg-zinc-800 hover:bg-zinc-700 border border-amber-500/40 text-amber-300 px-2 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1" title="Automated Art Direction Engine: analiza contenido y propone 3 direcciones artísticas">
+                    <i class="fa-solid fa-compass-drafting text-amber-400"></i>
+                    <span class="hidden xl:inline">Dirección</span>
+                </button>
                 <button onclick="saveFavorite()" id="btn-fav" aria-label="Guardar diseño como favorito" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 px-2 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1" title="Guardar el diseño actual en favoritos">
                     <i class="fa-solid fa-star text-amber-400"></i>
                     <span class="hidden 2xl:inline">Favorito</span>
@@ -568,6 +572,9 @@
                         <i class="fa-solid fa-chevron-down text-[9px]"></i>
                     </button>
                     <div id="menu-studio" class="hidden popover-menu w-56 bg-panelbg/95 backdrop-blur-md border border-zinc-700 rounded-xl p-1.5 shadow-2xl space-y-1 text-xs">
+                        <button type="button" onclick="openArtDirectionModal(); closeHeaderMenus();" class="w-full text-left bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 px-2.5 py-1.5 rounded-lg font-bold flex items-center gap-2">
+                            <i class="fa-solid fa-compass-drafting w-3.5 text-center"></i>Art Direction Engine
+                        </button>
                         <button type="button" onclick="openStudio3D(); closeHeaderMenus();" class="w-full text-left bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 px-2.5 py-1.5 rounded-lg font-bold flex items-center gap-2">
                             <i class="fa-solid fa-cube w-3.5 text-center"></i>Mesa de Corte 3D (Fanzine / Revista)
                         </button>
@@ -1646,6 +1653,159 @@
         <button type="button" onmousedown="event.preventDefault()" onclick="applyInlineSelectionFormat({ clear: true })" title="Quitar formato inline" class="px-1.5 h-6 rounded bg-zinc-800 hover:bg-rose-500/30 text-zinc-300 hover:text-rose-200 text-[10px]"><i class="fa-solid fa-eraser"></i></button>
     </div>
 
+    <!-- Modal Automated Art Direction Engine (Fase 2) -->
+    <div id="art-direction-modal" role="dialog" aria-modal="true" aria-label="Art Direction Engine" class="hidden fixed inset-0 z-[92] bg-black/80 backdrop-blur-sm items-center justify-center p-4" onclick="if (event.target === this) closeArtDirectionModal()">
+        <div class="w-full max-w-5xl max-h-[90vh] bg-[#121215] border border-zinc-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <div class="px-4 py-3 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <h3 class="text-sm font-bold text-zinc-100 flex items-center gap-2"><i class="fa-solid fa-compass-drafting text-amber-400"></i> Art Direction Engine</h3>
+                    <p class="text-[10.5px] text-zinc-400 mt-0.5">Analiza tu contenido, propone 3 direcciones artísticas diferenciadas y compila un <code class="font-mono text-amber-300">DesignSpec</code> editable.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <select id="ad-adapter" aria-label="Adaptador del Director de Arte" onchange="onAdAdapterChange(this.value)" class="bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-[10.5px] text-zinc-200 focus:outline-none focus:border-amber-500">
+                        <option value="offline">Local Offline</option>
+                        <option value="prompt_json">Prompt JSON (IA externa)</option>
+                        <option value="api">API compatible</option>
+                    </select>
+                    <button type="button" id="btn-ad-auto" onclick="runAutoArtDirection()" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-[10.5px] flex items-center gap-1.5" style="background-color: var(--ed-accent)"><i class="fa-solid fa-bolt"></i> Auto (1 clic)</button>
+                    <button type="button" onclick="closeArtDirectionModal()" aria-label="Cerrar Dirección de Arte" class="w-7 h-7 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 flex items-center justify-center">✕</button>
+                </div>
+            </div>
+
+            <div class="p-4 overflow-y-auto space-y-4 text-xs">
+                <!-- Paso 1: Contenido y formato -->
+                <section class="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[10.5px] font-bold uppercase tracking-wider text-amber-400 font-mono">1 · Contenido y Formato</span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="loadEditorContentIntoArtDirection()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-[10px]">Usar contenido actual</button>
+                            <button type="button" id="btn-ad-analyze" onclick="runContentAnalysis()" class="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-bold text-[10.5px]">Analizar y Proponer</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-2">
+                        <input id="ad-topic" type="text" placeholder="Tema central (ej. Energía solar, Bauhaus…)" class="bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-[11px] text-zinc-100 outline-none focus:border-amber-500">
+                        <input id="ad-title" type="text" placeholder="Titular principal (opcional)" class="md:col-span-2 bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-[11px] text-zinc-100 outline-none focus:border-amber-500">
+                        <div class="flex gap-1.5">
+                            <select id="ad-mode" aria-label="Modo de publicación" class="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1.5 text-[10.5px] text-zinc-100 outline-none focus:border-amber-500">
+                                <option value="magazine">Revista (2–16)</option>
+                                <option value="editorial">Editorial (1–2)</option>
+                                <option value="zine">Fanzine (9)</option>
+                                <option value="social">Redes (1–10)</option>
+                                <option value="infographic">Infografía</option>
+                            </select>
+                            <input id="ad-pages" type="number" min="1" max="16" value="9" aria-label="Cantidad de páginas" class="w-14 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1.5 text-[11px] font-mono text-zinc-100 outline-none focus:border-amber-500">
+                        </div>
+                    </div>
+                    <textarea id="ad-raw-text" rows="3" placeholder="Pega aquí textos, estadísticas (ej. Adopción: 72%), citas («...» — AUTOR) e hitos (2024 — Lanzamiento)…" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-[11px] text-zinc-100 outline-none focus:border-amber-500 leading-relaxed"></textarea>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                        <select id="ad-format" aria-label="Formato de papel" class="bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-[10.5px] text-zinc-200">
+                            <option value="a4">A4 (210 × 297 mm)</option>
+                            <option value="a3">A3 (297 × 420 mm)</option>
+                            <option value="a5">A5 (148 × 210 mm)</option>
+                            <option value="letter">Carta US</option>
+                            <option value="square">Cuadrado</option>
+                            <option value="ig_portrait">Instagram 4:5</option>
+                            <option value="ig_story">Historia 9:16</option>
+                            <option value="a7">A7 (Fanzine)</option>
+                        </select>
+                        <input id="ad-objective" type="text" placeholder="Objetivo comunicativo (auto si vacío)" class="bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1 text-[10.5px] text-zinc-200 outline-none focus:border-amber-500">
+                        <input id="ad-audience" type="text" placeholder="Público objetivo (auto si vacío)" class="bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1 text-[10.5px] text-zinc-200 outline-none focus:border-amber-500">
+                    </div>
+                    <div id="ad-analysis-summary" class="pt-1"></div>
+                </section>
+
+                <!-- Adaptadores externos (opcionales) -->
+                <div id="ad-adapter-prompt-box" class="hidden rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10.5px] font-bold uppercase tracking-wider text-cyan-400 font-mono">Adaptador Prompt JSON (IA externa)</span>
+                        <div class="flex gap-1.5">
+                            <button type="button" onclick="copyArtDirectionPrompt()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-[10px]">Copiar prompt</button>
+                            <button type="button" onclick="importArtDirectionJsonReply()" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-bold text-[10px]">Importar JSON</button>
+                        </div>
+                    </div>
+                    <textarea id="ad-prompt-output" rows="2" readonly placeholder="Aquí aparecerá el prompt generado…" class="w-full bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-[10px] font-mono text-zinc-400"></textarea>
+                    <textarea id="ad-json-input" rows="3" placeholder="Pega aquí la respuesta JSON (proposals o DesignSpec)…" class="w-full bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-[10px] font-mono text-zinc-200"></textarea>
+                </div>
+
+                <div id="ad-adapter-api-box" class="hidden rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10.5px] font-bold uppercase tracking-wider text-emerald-400 font-mono">Adaptador API compatible (clave solo en sesión)</span>
+                        <button type="button" onclick="runApiArtDirection()" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-bold text-[10px]">Consultar API</button>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                        <input id="ad-api-endpoint" type="url" placeholder="https://api.openai.com/v1/chat/completions" class="bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-[10.5px] text-zinc-200">
+                        <input id="ad-api-model" type="text" value="gpt-4o-mini" placeholder="Modelo" class="bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-[10.5px] text-zinc-200">
+                        <input id="ad-api-key" type="password" placeholder="Clave API (no se guarda en proyecto)" class="bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-[10.5px] text-zinc-200">
+                    </div>
+                </div>
+
+                <!-- Paso 2: 3 direcciones artísticas -->
+                <section class="space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10.5px] font-bold uppercase tracking-wider text-amber-400 font-mono">2 · Propuestas de Dirección Artística (3 conceptos distintos)</span>
+                        <button type="button" onclick="regenerateArtDirections()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-[10px]">Otras alternativas</button>
+                    </div>
+                    <div id="ad-proposals-grid" class="grid grid-cols-1 md:grid-cols-3 gap-2.5"></div>
+                    <div id="ad-customize-bar" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 rounded-xl border border-zinc-800 bg-zinc-950/60 p-2.5">
+                        <label class="text-[9.5px] text-zinc-400 space-y-1">Retícula
+                            <select id="ad-cust-grid" onchange="updateCustomArtDirection('gridFamily', this.value)" class="w-full bg-zinc-900 border border-zinc-700 rounded px-1.5 py-1 text-[10px] text-zinc-200">
+                                <option value="modular">Modular</option><option value="vandegraaf">Canónica</option><option value="asymmetric_column">Marginalia</option>
+                                <option value="constructivist">Constructivista</option><option value="brutalist">Brutalista</option><option value="collage">Collage</option>
+                                <option value="streetwear">Streetwear</option><option value="riot">Riot</option><option value="brockmann">Brockmann</option>
+                            </select>
+                        </label>
+                        <label class="text-[9.5px] text-zinc-400 space-y-1">Tipografía
+                            <select id="ad-cust-font" onchange="updateCustomArtDirection('fontPair', this.value)" class="w-full bg-zinc-900 border border-zinc-700 rounded px-1.5 py-1 text-[10px] text-zinc-200">
+                                <option value="swiss">Suizo</option><option value="highcontrast">High-Contrast</option><option value="classic">Clásico</option>
+                                <option value="avant">Vanguardia</option><option value="editorial">Editorial</option><option value="brutalist">Brutalista</option>
+                                <option value="brutalist_exp">Brut. Exp.</option><option value="hybrid_max">Híbrida Max</option>
+                            </select>
+                        </label>
+                        <label class="text-[9.5px] text-zinc-400 space-y-1">Papel
+                            <select id="ad-cust-paper" onchange="updateCustomArtDirection('paperTheme', this.value)" class="w-full bg-zinc-900 border border-zinc-700 rounded px-1.5 py-1 text-[10px] text-zinc-200">
+                                <option value="white">Blanco</option><option value="cream">Crema</option><option value="blush">Rosado</option>
+                                <option value="sage">Salvia</option><option value="black">Negro</option><option value="navy">Medianoche</option>
+                            </select>
+                        </label>
+                        <label class="text-[9.5px] text-zinc-400 space-y-1">Acento
+                            <input id="ad-cust-accent" type="color" onchange="updateCustomArtDirection('accentColor', this.value)" class="w-full h-[26px] bg-zinc-900 border border-zinc-700 rounded cursor-pointer">
+                        </label>
+                        <label class="text-[9.5px] text-zinc-400 space-y-1">Fotos
+                            <select id="ad-cust-filter" onchange="updateCustomArtDirection('imageFilter', this.value)" class="w-full bg-zinc-900 border border-zinc-700 rounded px-1.5 py-1 text-[10px] text-zinc-200">
+                                <option value="normal">Color</option><option value="bw">B&amp;W</option><option value="duotone">Duotono</option>
+                            </select>
+                        </label>
+                        <label class="text-[9.5px] text-zinc-400 space-y-1">Densidad
+                            <select id="ad-cust-density" onchange="updateCustomArtDirection('density', this.value)" class="w-full bg-zinc-900 border border-zinc-700 rounded px-1.5 py-1 text-[10px] text-zinc-200">
+                                <option value="airy">Aireada</option><option value="balanced">Equilibrada</option><option value="dense">Densa</option><option value="monumental">Monumental</option>
+                            </select>
+                        </label>
+                        <label class="text-[9.5px] text-zinc-400 space-y-1">Capitular
+                            <select id="ad-cust-dropcap" onchange="updateCustomArtDirection('dropCapStyle', this.value)" class="w-full bg-zinc-900 border border-zinc-700 rounded px-1.5 py-1 text-[10px] text-zinc-200">
+                                <option value="auto">Auto</option><option value="none">Ninguna</option><option value="2line">2 líneas</option>
+                                <option value="3line">3 líneas</option><option value="box">Caja</option><option value="leadin">Versalitas</option>
+                            </select>
+                        </label>
+                    </div>
+                </section>
+
+                <!-- Paso 3: Plan editorial y aplicar -->
+                <section class="space-y-2">
+                    <span class="text-[10.5px] font-bold uppercase tracking-wider text-amber-400 font-mono">3 · Plan de Páginas y Compilación</span>
+                    <div id="ad-pages-plan" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-1.5"></div>
+                </section>
+            </div>
+
+            <div class="px-4 py-3 border-t border-zinc-800 bg-zinc-950/70 flex flex-wrap items-center justify-between gap-2">
+                <button type="button" onclick="exportCurrentDesignSpecJson()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-[11px] font-semibold flex items-center gap-1.5"><i class="fa-solid fa-file-code text-cyan-400"></i> Exportar DesignSpec .JSON</button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeArtDirectionModal()" class="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-[11px]">Cancelar</button>
+                    <button type="button" id="btn-ad-apply" onclick="applySelectedArtDirectionToEditor()" class="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-[11px] flex items-center gap-1.5" style="background-color: var(--ed-accent)"><i class="fa-solid fa-check"></i> Aplicar al Editor</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal Gestor de Proyectos (IndexedDB) -->
     <div id="projects-modal" role="dialog" aria-modal="true" aria-label="Gestor de proyectos" class="hidden fixed inset-0 z-[90] bg-black/75 backdrop-blur-sm items-center justify-center p-4" onclick="if (event.target === this) closeProjectsModal()">
         <div class="w-full max-w-3xl max-h-[85vh] bg-[#121215] border border-zinc-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
@@ -1696,6 +1856,7 @@
     <script src="js/lib/studio3d.js"></script>
     <script src="js/lib/sequencer.js"></script>
     <script src="js/lib/design-spec.js"></script>
+    <script src="js/lib/art-director.js"></script>
     <!-- Datos -->
     <script src="js/data/themes.js"></script>
     <script src="js/data/layouts.js"></script>
@@ -1714,6 +1875,7 @@
     <script src="js/infographic.js"></script>
     <script src="js/instagram.js"></script>
     <script src="js/aitext.js"></script>
+    <script src="js/art-direction.js"></script>
     <script src="js/favorites.js"></script>
     <script src="js/compare.js"></script>
     <script src="js/pages.js"></script>

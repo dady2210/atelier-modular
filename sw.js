@@ -1,6 +1,6 @@
 // Service Worker de Atelier Modular (offline-first).
 // Precachea el app shell local y almacena en caché los recursos CDN/fuentes visitados.
-const CACHE_NAME = 'atelier-modular-v2';
+const CACHE_NAME = 'atelier-modular-v3';
 
 const APP_SHELL = [
     './Grilla.html',
@@ -38,6 +38,7 @@ const APP_SHELL = [
     './js/lib/studio3d.js',
     './js/lib/sequencer.js',
     './js/lib/design-spec.js',
+    './js/lib/art-director.js',
     './js/data/themes.js',
     './js/data/layouts.js',
     './js/data/image-bank.js',
@@ -57,6 +58,7 @@ const APP_SHELL = [
     './js/infographic.js',
     './js/instagram.js',
     './js/aitext.js',
+    './js/art-direction.js',
     './js/favorites.js',
     './js/compare.js',
     './js/pages.js',
