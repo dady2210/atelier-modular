@@ -347,18 +347,25 @@ function syncMagazineUI() {
 
     const m = state.magazine;
     const spreads = magazineSpreads(m.count);
-    const countBtns = MAGAZINE_PAGE_COUNTS.map(n => {
+    const presets = (typeof MAGAZINE_PRESET_COUNTS !== 'undefined' ? MAGAZINE_PRESET_COUNTS : MAGAZINE_PAGE_COUNTS);
+    const countBtns = presets.map(n => {
         const active = m.count === n;
         const cls = active ? 'bg-amber-500 text-black border-amber-400 font-bold' : 'bg-zinc-900 text-zinc-300 border-zinc-700 hover:border-amber-500';
-        return `<button type="button" onclick="setMagazinePageCount(${n})" aria-pressed="${active}" class="px-1.5 py-0.5 rounded border text-[10px] font-mono ${cls}">${n} pág</button>`;
+        return `<button type="button" onclick="setMagazinePageCount(${n})" aria-pressed="${active}" class="px-1.5 py-0.5 rounded border text-[10px] font-mono ${cls}">${n}p</button>`;
     }).join('');
+    const minP = typeof MAGAZINE_MIN_PAGES !== 'undefined' ? MAGAZINE_MIN_PAGES : 2;
+    const maxP = typeof MAGAZINE_MAX_PAGES !== 'undefined' ? MAGAZINE_MAX_PAGES : 16;
+    const countOpts = Array.from({ length: maxP - minP + 1 }, (_, i) => minP + i).map(n =>
+        `<option value="${n}"${m.count === n ? ' selected' : ''}>${n} pág.</option>`
+    ).join('');
+    const countSelect = `<select id="magazine-count-select" aria-label="Cantidad de páginas de la revista" onchange="setMagazinePageCount(this.value)" class="bg-zinc-900 border border-zinc-700 rounded px-1 py-0.5 text-[10px] font-mono text-zinc-200 focus:outline-none focus:border-amber-500">${countOpts}</select>`;
     const spreadBtns = spreads.map(s => {
         const active = s.index === m.spread;
         const cls = active ? 'bg-amber-500 text-black border-amber-400 font-bold' : 'bg-zinc-900 text-zinc-300 border-zinc-700 hover:border-amber-500';
         return `<button type="button" onclick="magazineSelectSpread(${s.index})" data-mag-spread="${s.index}" aria-pressed="${active}" class="px-2 py-1 rounded border text-[11px] font-mono whitespace-nowrap ${cls}">${escapeHtml(s.label)}</button>`;
     }).join('');
     box.innerHTML =
-        `<div class="flex items-center gap-1 pr-2 border-r border-zinc-700/70" role="group" aria-label="Extensión de la revista">${countBtns}</div>` +
+        `<div class="flex items-center gap-1 pr-2 border-r border-zinc-700/70" role="group" aria-label="Extensión de la revista">${countBtns}${countSelect}</div>` +
         `<div class="flex items-center gap-1 overflow-x-auto max-w-[46vw]" role="group" aria-label="Pliegos de la revista">${spreadBtns}</div>` +
         `<span id="magazine-spread-label" class="hidden md:inline text-[11px] font-mono text-zinc-400 pl-1">Pliego: ${escapeHtml(magazineSpreadLabel())}</span>` +
         `<button type="button" onclick="openStudio3D('magazine')" id="btn-mag-3d" class="px-2 py-1 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 text-[11px] font-mono shrink-0" title="Abrir revista en Mesa de Corte 3D">Mesa 3D</button>` +
@@ -447,19 +454,25 @@ async function buildMagazinePdfBytes(opts, magOptions) {
                 pdfPage.setBleedBox(...layout.bleedBox);
                 pdfPage.setTrimBox(...layout.trimBox);
 
-                const leftSlot = magazineGotoPage(s.left);
-                pdfPage.pushOperators(PDFLib.pushGraphicsState(), PDFLib.concatTransformationMatrix(sx, 0, 0, sy, layout.offset.x, layout.offset.y));
-                await drawSheetToPdf(ctx, pdfPage, pageEl(leftSlot, 'sheet'), size, Object.assign({}, print, { edgeMask: { l: true, t: true, r: false, b: true } }));
-                pdfPage.pushOperators(PDFLib.popGraphicsState());
+                if (s.left !== null) {
+                    const leftSlot = magazineGotoPage(s.left);
+                    pdfPage.pushOperators(PDFLib.pushGraphicsState(), PDFLib.concatTransformationMatrix(sx, 0, 0, sy, layout.offset.x, layout.offset.y));
+                    await drawSheetToPdf(ctx, pdfPage, pageEl(leftSlot, 'sheet'), size, Object.assign({}, print, { edgeMask: { l: true, t: true, r: false, b: true } }));
+                    pdfPage.pushOperators(PDFLib.popGraphicsState());
+                }
 
-                const rightSlot = magazineGotoPage(s.right);
-                pdfPage.pushOperators(PDFLib.pushGraphicsState(), PDFLib.concatTransformationMatrix(sx, 0, 0, sy, layout.offset.x + trimPt.w, layout.offset.y));
-                await drawSheetToPdf(ctx, pdfPage, pageEl(rightSlot, 'sheet'), size, Object.assign({}, print, { edgeMask: { l: false, t: true, r: true, b: true } }));
-                pdfPage.pushOperators(PDFLib.popGraphicsState());
+                if (s.right !== null) {
+                    const rightSlot = magazineGotoPage(s.right);
+                    pdfPage.pushOperators(PDFLib.pushGraphicsState(), PDFLib.concatTransformationMatrix(sx, 0, 0, sy, layout.offset.x + trimPt.w, layout.offset.y));
+                    await drawSheetToPdf(ctx, pdfPage, pageEl(rightSlot, 'sheet'), size, Object.assign({}, print, { edgeMask: { l: false, t: true, r: true, b: true } }));
+                    pdfPage.pushOperators(PDFLib.popGraphicsState());
+                }
 
                 if (mo.foldMarks) drawBookletFoldMarks(pdfPage, layout, sheetTrim.w, sheetTrim.h, cmyk);
                 if (opts.marks) {
-                    const label = `Pliego ${s.sheet} · ${s.side === 'front' ? 'tiro' : 'retiro'} [${s.left + 1}|${s.right + 1}]`;
+                    const leftLbl = s.left !== null ? String(s.left + 1) : '—';
+                    const rightLbl = s.right !== null ? String(s.right + 1) : '—';
+                    const label = `Pliego ${s.sheet} · ${s.side === 'front' ? 'tiro' : 'retiro'} [${leftLbl}|${rightLbl}]`;
                     await drawPrintMarks(ctx, pdfPage, layout, label, print, trimMm);
                 }
             }

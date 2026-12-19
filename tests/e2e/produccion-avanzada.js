@@ -19,7 +19,7 @@ const { createStaticServer } = require('../../scripts/serve.js');
     const b = await launch({ width: 1500, height: 950 });
     const ev = (x) => b.evaluate(x);
     const J = async (x) => JSON.parse(await ev(`JSON.stringify(${x})`));
-    const JA = async (x) => JSON.parse(await ev(`(async () => JSON.stringify(await (${x})))()`));
+    const JA = async (x) => JSON.parse(await ev(`(() => { const p = (async () => JSON.stringify(await (${x})))(); (window.__cdpHold = window.__cdpHold || new Set()).add(p); p.finally(() => window.__cdpHold.delete(p)); return p; })()`));
 
     let pass = 0, fail = 0;
     const check = (name, cond, extra = '') => {
@@ -204,6 +204,28 @@ const { createStaticServer } = require('../../scripts/serve.js');
             JSON.stringify({ dcBox, dcBoxSvg, dcBoxPdf }));
 
         await b.screenshot(path.join(os.tmpdir(), 'capitulares-estilos.png'));
+
+        // ================= Fase 1: DesignSpec + Revista flexible 2..16 =================
+        const dsCheck = await J(`(() => {
+            const hasApi = typeof validateDesignSpec === 'function' && typeof compileDesignSpecToProjectPatch === 'function' && typeof extractDesignSpecFromState === 'function';
+            const compiled = hasApi ? compileDesignSpecToProjectPatch({
+                document: { mode: 'magazine', pageCount: 9, paperFormat: 'a4', theme: 'architecture', conceptName: 'Prueba 9p' },
+                designSystem: { gridFamily: 'modular', fontPair: 'swiss' },
+                pages: Array.from({ length: 9 }, (_, i) => ({
+                    role: i === 0 ? 'cover' : (i === 8 ? 'back' : 'feature'),
+                    elements: [{ type: 'headline', slot: { c: 1, cs: 4, r: 1, rs: 2 }, content: { text: 'P' + (i + 1) } }]
+                }))
+            }, projectCtx()) : { ok: false };
+            enterMagazine(4);
+            const sel = document.getElementById('magazine-count-select');
+            if (sel) { sel.value = '9'; setMagazinePageCount(9); }
+            const magState = { count: state.magazine && state.magazine.count, spreads: magazineSpreads(state.magazine.count).length, hasSel: !!sel };
+            exitMagazine();
+            return { hasApi, compiledOk: compiled.ok, compiledWarnings: compiled.warnings || [], compiledCount: compiled.payload && compiled.payload.magazine && compiled.payload.magazine.count, magState };
+        })()`);
+        check('DesignSpec cargado en navegador, compila revista de 9 págs y selector #magazine-count-select funciona',
+            dsCheck.hasApi && dsCheck.compiledOk && dsCheck.compiledWarnings.length === 0 && dsCheck.compiledCount === 9 && dsCheck.magState.hasSel && dsCheck.magState.count === 9 && dsCheck.magState.spreads === 5,
+            JSON.stringify(dsCheck));
 
         const errs = b.errors().filter(e => !e.includes('blob:null'));
         check('sin errores de consola', errs.length === 0, JSON.stringify(errs));

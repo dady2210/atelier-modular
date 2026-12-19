@@ -88,7 +88,9 @@ let state = {
     // Modo redes sociales (ver js/social.js): null = documento normal.
     social: null,
     // Modo infografía creativa (ver js/infographic.js): null = documento normal.
-    infographic: null
+    infographic: null,
+    // Metadatos de Automated Art Direction Engine (DesignSpec aplicado): opcional, null en proyectos clásicos.
+    artDirection: null
 };
 
 // Módulos de partida: base de cada panel del fanzine.
@@ -211,6 +213,7 @@ function buildPayload() {
     payload.magazine = typeof magazinePayload === 'function' ? magazinePayload() : null;
     payload.social = typeof socialPayload === 'function' ? socialPayload() : null;
     payload.infographic = typeof infographicPayload === 'function' ? infographicPayload() : null;
+    payload.artDirection = state.artDirection ? JSON.parse(JSON.stringify(state.artDirection)) : null;
     payload.riso = state.riso ? Object.assign({}, state.riso, { inks: Array.isArray(state.riso.inks) ? state.riso.inks.slice() : ['fluo_pink', 'federal_blue'] }) : undefined;
     payload.overprints = Array.isArray(state.overprints) ? state.overprints.map(o => Object.assign({}, o, o.customSvg ? { customSvg: Object.assign({}, o.customSvg) } : {})) : [];
     payload.left = {
@@ -227,7 +230,7 @@ function buildPayload() {
 
 /** Aplica un documento ya validado (sanitizeProject) sobre el estado actual. */
 function mergeIntoState(clean) {
-    const { modules, currentSlots, left, zine, magazine, social, infographic, overprints, riso, trendFonts, ...scalars } = clean;
+    const { modules, currentSlots, left, zine, magazine, social, infographic, overprints, riso, trendFonts, artDirection, ...scalars } = clean;
     if (modules) {
         Object.keys(modules).forEach(k => {
             if (state.modules[k]) state.modules[k] = mergeModule(state.modules[k], modules[k]);
@@ -235,6 +238,7 @@ function mergeIntoState(clean) {
     }
     Object.assign(state, scalars);
     if (Object.prototype.hasOwnProperty.call(clean, 'trendFonts')) state.trendFonts = trendFonts ? JSON.parse(JSON.stringify(trendFonts)) : null;
+    if (Object.prototype.hasOwnProperty.call(clean, 'artDirection')) state.artDirection = artDirection ? JSON.parse(JSON.stringify(artDirection)) : null;
     if (riso) state.riso = riso;
     else if (!Object.prototype.hasOwnProperty.call(clean, 'riso') && typeof defaultRisoState === 'function') state.riso = state.riso || defaultRisoState();
     state.overprints = Array.isArray(overprints) ? overprints : [];

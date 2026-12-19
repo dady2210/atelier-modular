@@ -9,10 +9,13 @@
     }
 })(typeof self !== 'undefined' ? self : globalThis, function () {
 
+    const MAGAZINE_MIN_PAGES = 2;
+    const MAGAZINE_MAX_PAGES = 16;
     const MAGAZINE_PAGE_COUNTS = [4, 8, 12];
+    const MAGAZINE_PRESET_COUNTS = [4, 6, 8, 9, 12, 16];
 
     function normalizeMagazineCount(n) {
-        return MAGAZINE_PAGE_COUNTS.includes(n) ? n : 4;
+        return Number.isInteger(n) && n >= MAGAZINE_MIN_PAGES && n <= MAGAZINE_MAX_PAGES ? n : 4;
     }
 
     /** Papel editorial de cada página (0-based): 'cover', 'inner' o 'back'. */
@@ -24,33 +27,41 @@
     }
 
     /**
-     * Lista de pliegos en orden de lectura para un editor de páginas enfrentadas:
+     * Lista de pliegos en orden de lectura para un editor de páginas enfrentadas (soporta 2..16 páginas, pares o impares):
      *   · Pliego 0: Portada (solo hoja derecha, índice 0)
      *   · Pliegos interiores: [2–3], [4–5]… (izquierda + derecha)
-     *   · Último pliego: Contraportada (solo hoja derecha, índice N-1)
+     *   · Si N es par: último pliego es Contraportada sola (hoja derecha, índice N-1)
+     *   · Si N es impar: el último par [N-1–N] cierra el pliego como "(Cierre)"
      */
     function magazineSpreads(pageCount) {
         const n = normalizeMagazineCount(pageCount);
         const spreads = [{ index: 0, label: 'Portada (1)', left: null, right: 0 }];
         for (let p = 1; p < n - 1; p += 2) {
-            spreads.push({ index: spreads.length, label: `${p + 1}–${p + 2}`, left: p, right: p + 1 });
+            const isOddClosing = p + 1 === n - 1;
+            const label = isOddClosing ? `${p + 1}–${p + 2} (Cierre)` : `${p + 1}–${p + 2}`;
+            spreads.push({ index: spreads.length, label, left: p, right: p + 1 });
         }
-        spreads.push({ index: spreads.length, label: `Contraportada (${n})`, left: null, right: n - 1 });
+        if (n % 2 === 0) {
+            spreads.push({ index: spreads.length, label: `Contraportada (${n})`, left: null, right: n - 1 });
+        }
         return spreads;
     }
 
     /**
      * Caras físicas impuestas para encuadernación grapada a caballete (saddle-stitch) a doble cara.
-     * Devuelve [{ sheet (1-based), side: 'front' | 'back', left (0-based), right (0-based) }].
+     * Cuando N no es múltiplo de 4, rellena al múltiplo de 4 siguiente con páginas de cortesía en blanco (`null`).
+     * Devuelve [{ sheet (1-based), side: 'front' | 'back', left (0-based|null), right (0-based|null) }].
      * Ejemplo para 8 páginas: pliego 1 [8|1] y [2|7]; pliego 2 [6|3] y [4|5].
      */
     function saddleStitchSheets(pageCount) {
         const n = normalizeMagazineCount(pageCount);
-        const sheets = n / 4;
+        const imposed = Math.ceil(n / 4) * 4;
+        const sheets = imposed / 4;
+        const mapIdx = (idx) => (idx < n ? idx : null);
         const out = [];
         for (let s = 0; s < sheets; s++) {
-            out.push({ sheet: s + 1, side: 'front', left: n - 1 - 2 * s, right: 2 * s });
-            out.push({ sheet: s + 1, side: 'back', left: 2 * s + 1, right: n - 2 - 2 * s });
+            out.push({ sheet: s + 1, side: 'front', left: mapIdx(imposed - 1 - 2 * s), right: mapIdx(2 * s) });
+            out.push({ sheet: s + 1, side: 'back', left: mapIdx(2 * s + 1), right: mapIdx(imposed - 2 - 2 * s) });
         }
         return out;
     }
@@ -93,5 +104,15 @@
         return out;
     }
 
-    return { MAGAZINE_PAGE_COUNTS, normalizeMagazineCount, magazinePageRole, magazineSpreads, saddleStitchSheets, planMagazineTexts };
+    return {
+        MAGAZINE_MIN_PAGES,
+        MAGAZINE_MAX_PAGES,
+        MAGAZINE_PAGE_COUNTS,
+        MAGAZINE_PRESET_COUNTS,
+        normalizeMagazineCount,
+        magazinePageRole,
+        magazineSpreads,
+        saddleStitchSheets,
+        planMagazineTexts
+    };
 });

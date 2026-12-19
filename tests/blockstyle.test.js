@@ -119,13 +119,19 @@ test('sanitizeProject valida crop, customPaperBg y magazine', () => {
     assert.equal(sanitizeDesign(d, ctx).design.customPaperBg, '#101010');
 });
 
-test('sanitizeProject rechaza magazine simultáneo con zine y valida pageCount de revista', () => {
+test('sanitizeProject rechaza magazine simultáneo con zine y valida pageCount de revista (2..16)', () => {
     const both = sanitizeProject({ zine: { cur: 0 }, magazine: { count: 8 } }, ctx);
     assert.ok(both.state.zine);
     assert.equal(both.state.magazine, undefined);
-    const badCount = sanitizeProject({ magazine: { count: 6, spread: 99 } }, ctx);
+    const mag9 = sanitizeProject({ magazine: { count: 9, spread: 4 } }, ctx);
+    assert.equal(mag9.state.magazine.count, 9);
+    assert.equal(mag9.state.magazine.spread, 4);
+    assert.equal(mag9.state.magazine.pages.length, 9);
+    const badCount = sanitizeProject({ magazine: { count: 1, spread: 99 } }, ctx);
     assert.equal(badCount.state.magazine.count, 4);
     assert.equal(badCount.state.magazine.spread, 0);
+    const tooMany = sanitizeProject({ magazine: { count: 17, spread: 2 } }, ctx);
+    assert.equal(tooMany.state.magazine.count, 4);
 });
 
 test('sanitizeProject valida fieldStyles por subcampo editable y descarta los inválidos', () => {

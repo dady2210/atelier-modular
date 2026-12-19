@@ -456,7 +456,10 @@
     }
 
     const ZINE_PANEL_COUNT = 9; // 8 páginas + el reverso (cartel)
-    const MAGAZINE_COUNTS = [4, 8, 12];
+    const MAGAZINE_MIN_PAGES = 2;
+    const MAGAZINE_MAX_PAGES = 16;
+    const ART_DIRECTION_MODES = ['editorial', 'magazine', 'zine', 'social', 'infographic'];
+    const ART_DIRECTION_ROLES = ['cover', 'toc', 'opener', 'feature', 'photo_essay', 'data_spread', 'quote_feature', 'manifesto', 'editorial_mix', 'rest', 'closing', 'back'];
     const SOCIAL_MODES = ['carousel', 'story_single', 'story_series', 'reel'];
     const SOCIAL_MAX_COUNT = 10;
     const SOCIAL_CONTINUITY_STYLES = ['swiss_flow', 'editorial_ribbon', 'diagonal_vanguard', 'typo_bridge'];
@@ -617,13 +620,49 @@
     }
 
     /**
-     * Valida el modo revista multipágina: extensión (4/8/12), pliego activo, estado guardado anterior y páginas.
+     * Valida los metadatos opcionales del Automated Art Direction Engine (DesignSpec aplicado).
+     * Permite `null` para poder limpiar o deshacer una dirección de arte sin afectar proyectos previos.
+     */
+    function sanitizeArtDirectionMeta(raw, warn) {
+        if (raw === null) return null;
+        if (!isPlainObject(raw)) { warn('artDirection ignorado: no es un objeto'); return undefined; }
+        const cleanId = (v, fb = '', max = 64) => (typeof v === 'string' ? v.trim().replace(/[^a-z0-9_.:-]/gi, '').slice(0, max) : fb) || fb;
+        const cleanTxt = (v, max = 280) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max) : '');
+        const mode = ART_DIRECTION_MODES.includes(raw.mode) ? raw.mode : 'editorial';
+        if (hasOwn(raw, 'mode') && raw.mode !== mode) warn('artDirection.mode ignorado: modo no admitido');
+        const pageCount = Number.isInteger(raw.pageCount) && raw.pageCount >= 1 && raw.pageCount <= MAGAZINE_MAX_PAGES ? raw.pageCount : 1;
+        const version = Number.isInteger(raw.version) && raw.version >= 1 && raw.version <= 10 ? raw.version : 1;
+        const pageRoles = Array.isArray(raw.pageRoles)
+            ? raw.pageRoles.slice(0, MAGAZINE_MAX_PAGES).filter(r => typeof r === 'string' && ART_DIRECTION_ROLES.includes(r))
+            : [];
+        const referenceIds = Array.isArray(raw.referenceIds)
+            ? raw.referenceIds.slice(0, 24).map(id => cleanId(id, '', 64)).filter(Boolean)
+            : [];
+        const generatedAt = (typeof raw.generatedAt === 'number' && Number.isFinite(raw.generatedAt) && raw.generatedAt >= 0) ? Math.floor(raw.generatedAt) : 0;
+        return {
+            version,
+            specId: cleanId(raw.specId, '', 64),
+            conceptId: cleanId(raw.conceptId, '', 64),
+            conceptName: cleanTxt(raw.conceptName, 80),
+            conceptSummary: cleanTxt(raw.conceptSummary, 280),
+            mode,
+            pageCount,
+            narrative: cleanTxt(raw.narrative, 280),
+            pageRoles,
+            referenceIds,
+            generatedAt
+        };
+    }
+
+    /**
+     * Valida el modo revista multipágina: extensión (2..16), pliego activo, estado guardado anterior y páginas.
      */
     function sanitizeMagazine(raw, ctx, warn) {
         if (!isPlainObject(raw)) { warn('magazine ignorado: no es un objeto'); return null; }
-        const count = MAGAZINE_COUNTS.includes(raw.count) ? raw.count : 4;
-        if (hasOwn(raw, 'count') && !MAGAZINE_COUNTS.includes(raw.count)) warn('magazine.count ignorado: extensión no admitida');
-        const maxSpread = count / 2;
+        const validCount = Number.isInteger(raw.count) && raw.count >= MAGAZINE_MIN_PAGES && raw.count <= MAGAZINE_MAX_PAGES;
+        const count = validCount ? raw.count : 4;
+        if (hasOwn(raw, 'count') && !validCount) warn('magazine.count ignorado: extensión no admitida');
+        const maxSpread = Math.floor(count / 2);
         const spread = Number.isInteger(raw.spread) && raw.spread >= 0 && raw.spread <= maxSpread ? raw.spread : 0;
         if (hasOwn(raw, 'spread') && spread !== raw.spread) warn('magazine.spread ignorado: valor fuera de rango');
 
@@ -773,6 +812,10 @@
         }
         if (hasOwn(src, 'trendFonts')) {
             out.trendFonts = sanitizeTrendFonts(src.trendFonts, warn);
+        }
+        if (hasOwn(src, 'artDirection')) {
+            const ad = sanitizeArtDirectionMeta(src.artDirection, warn);
+            if (ad !== undefined) out.artDirection = ad;
         }
 
         // Modo fanzine y modo revista: null = desactivado (necesario para que deshacer pueda salir del modo).

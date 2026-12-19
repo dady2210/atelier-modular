@@ -1,17 +1,22 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-    MAGAZINE_PAGE_COUNTS, normalizeMagazineCount, magazinePageRole,
-    magazineSpreads, saddleStitchSheets, planMagazineTexts
+    MAGAZINE_MIN_PAGES, MAGAZINE_MAX_PAGES, MAGAZINE_PAGE_COUNTS, MAGAZINE_PRESET_COUNTS,
+    normalizeMagazineCount, magazinePageRole, magazineSpreads, saddleStitchSheets, planMagazineTexts
 } = require('../js/lib/magazine.js');
 
-test('normalizeMagazineCount solo admite 4, 8 y 12 páginas', () => {
+test('normalizeMagazineCount admite cualquier entero entre 2 y 16 páginas', () => {
+    assert.equal(MAGAZINE_MIN_PAGES, 2);
+    assert.equal(MAGAZINE_MAX_PAGES, 16);
     assert.deepEqual(MAGAZINE_PAGE_COUNTS, [4, 8, 12]);
-    assert.equal(normalizeMagazineCount(4), 4);
-    assert.equal(normalizeMagazineCount(8), 8);
-    assert.equal(normalizeMagazineCount(12), 12);
-    assert.equal(normalizeMagazineCount(6), 4);
+    assert.ok(MAGAZINE_PRESET_COUNTS.includes(9));
+    for (const n of [2, 3, 4, 6, 8, 9, 12, 16]) {
+        assert.equal(normalizeMagazineCount(n), n);
+    }
+    assert.equal(normalizeMagazineCount(1), 4);
+    assert.equal(normalizeMagazineCount(17), 4);
     assert.equal(normalizeMagazineCount(0), 4);
+    assert.equal(normalizeMagazineCount(5.5), 4);
 });
 
 test('magazinePageRole distingue portada, interiores y contraportada', () => {
@@ -32,9 +37,19 @@ test('magazineSpreads agrupa portada sola, interiores de 2 en 2 y contraportada 
     assert.equal(s12[5].left, 9);
     assert.equal(s12[5].right, 10);
     assert.equal(s12[6].right, 11);
+
+    // Extensión impar (9 páginas): portada sola + 4 pliegos completos incluyendo [8–9 (Cierre)]
+    const s9 = magazineSpreads(9);
+    assert.equal(s9.length, 5);
+    assert.equal(s9[0].right, 0);
+    assert.equal(s9[4].left, 7);
+    assert.equal(s9[4].right, 8);
+    assert.match(s9[4].label, /Cierre/);
+    const seen9 = s9.flatMap(s => [s.left, s.right]).filter(x => x !== null).sort((a, b) => a - b);
+    assert.deepEqual(seen9, [0, 1, 2, 3, 4, 5, 6, 7, 8]);
 });
 
-test('saddleStitchSheets impone pliegos a caballete sin repetir ni omitir páginas y sumando N-1', () => {
+test('saddleStitchSheets impone pliegos a caballete con cortesías null si N no es múltiplo de 4', () => {
     for (const n of MAGAZINE_PAGE_COUNTS) {
         const sheets = saddleStitchSheets(n);
         assert.equal(sheets.length, n / 2);
@@ -46,6 +61,13 @@ test('saddleStitchSheets impone pliegos a caballete sin repetir ni omitir págin
         assert.deepEqual(seen.sort((a, b) => a - b), Array.from({ length: n }, (_, i) => i));
     }
     assert.deepEqual(saddleStitchSheets(8).map(s => [s.left + 1, s.right + 1]), [[8, 1], [2, 7], [6, 3], [4, 5]]);
+
+    // 9 páginas → impuesto en 12 (3 hojas físicas = 6 caras) con 3 cortesías en blanco (null)
+    const sh9 = saddleStitchSheets(9);
+    assert.equal(sh9.length, 6);
+    const flat9 = sh9.flatMap(s => [s.left, s.right]);
+    assert.equal(flat9.filter(x => x === null).length, 3);
+    assert.deepEqual(flat9.filter(x => x !== null).sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
 });
 
 test('planMagazineTexts genera N páginas con foliación PÁG. 01..NN y roles', () => {
