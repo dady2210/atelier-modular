@@ -1,0 +1,14 @@
+# Secrets & environment
+.env
+.env.*
+!.env.example
+mcp-instagram/.env
+mcp-instagram/outbox/
+
+# Dependencies & runtime
+node_modules/
+*.log
+
+# OS artifacts
+.DS_Store
+Thumbs.db

@@ -1,0 +1,13 @@
+{
+  "name": "atelier-modular",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Editor de maquetación editorial (retícula modular, línea base, silabeo español).",
+  "scripts": {
+    "test": "node --test",
+    "test:e2e": "node tests/e2e/run-all.js",
+    "build:images": "node tools/build-image-bank.js",
+    "ig:bridge": "node mcp-instagram/bridge-server.js",
+    "ig:mcp": "node mcp-instagram/mcp-server.js"
+  }
+}

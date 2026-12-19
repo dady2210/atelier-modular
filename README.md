@@ -1,0 +1,89 @@
+# Atelier Modular
+
+Editor de maquetación editorial en el navegador: abrir `Grilla.html` (no requiere servidor ni build).
+Se maqueta una hoja o un doble pliego; en pliego, cada hoja es una página modular completa con su plantilla, módulos, textos y candados.
+
+## Qué hace
+
+- **Retículas**: modular suiza, canónica (Van de Graaf/Villard), marginalia 3+1, constructivista (módulos inclinados sobre un eje), brutalista (sangre total, canal de 2 px) y **Müller-Brockmann**: retícula derivada de la tipografía (cada campo mide un número entero de líneas y el canal es una línea, así todo cae sobre la línea base), matrices de 20, 24 y 32 campos con plantillas propias, y cuerpos de texto de una serie cerrada (6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 60, 72 pt). Las demás familias no cambian. En esta familia, **Aleatorio** y el cambio de diseño en pantalla completa **generan** la composición: construyen muchas disposiciones sobre la retícula, las puntúan con siete criterios (alineación, blanco activo, jerarquía, equilibrio asimétrico, proporciones de imagen, orden de lectura y cohesión del blanco) y dejan la mejor, sin mover los módulos bloqueados. La puntuación se ve en el panel Retícula, en la insignia de la cabecera (también si editas a mano) y en el informe tipográfico. El informe de calidad añade consejos para los criterios más flojos y un botón «Generar composición»; el botón «Aplicar estilo tipográfico suizo» pone Inter, bandera izquierda y sin silabeo ni capitular.
+- **Sugerencias de composición** (informe de calidad, se pueden ocultar): líneas de más de 80 o menos de 30 caracteres y más de 4 cuerpos distintos en una página. No son errores y no cuentan en la barra de la cabecera, porque una composición de vanguardia puede romperlas a propósito.
+- **Edición libre**: mover módulos con su asa ⠿ (o `Alt`+arrastrar) y redimensionarlos por bordes y esquinas, con ajuste a columnas y filas. `Mayús` al soltar = intercambiar. Teclado: flechas sobre el asa mueven; `Mayús`+flechas redimensionan.
+- **Tipografía**: ritmo vertical gobernado por la línea base, ajuste automático de texto, silabeo español, capitular, 8 estilos.
+- **Informe de calidad medido**: huérfanas, viudas, palabras sueltas, ríos, escaleras de guiones, líneas fuera de la línea base y texto cortado, calculados sobre el texto realmente maquetado.
+- **Imágenes por temática, buscador web y álbum por lote**: además del banco local de 50 fotos (dominio público y CC0), en «Temas & Docs» puedes buscar fotografías por tema o personaje en **Wikipedia / Wikimedia Commons** (sin clave ni registro, con atribución en Créditos) o cargar varias fotos propias en el **Álbum local** para repartirlas de golpe por las hojas. En «Contenido con IA» puedes activar opcionalmente la búsqueda en Wikipedia según el tema.
+- **Papel y paletas**: 6 papeles y 10 paletas (papel + tinta + tratamiento de imagen).
+- **Favoritos**: guardan el diseño (no los textos ni las fotos) con miniatura.
+- **Modo presentación** (`M`): pantalla completa; `Espacio` cambia al azar estilo, retícula, plantilla y paleta; `S` guarda el diseño en favoritos; `←` `→` recorren los favoritos.
+- **Exportación**: PNG a 300 DPI, proyecto `.json` e impresión, y **PDF vectorial** (texto real, tipografías incrustadas; una página por hoja) con **opciones de imprenta**: sangrado de 3 o 5 mm (los fondos que tocan el borde llegan hasta él), marcas de corte con línea de datos, y modo CMYK (texto negro en K 100 %, fotos en DeviceCMYK). El PDF declara TrimBox y BleedBox; el tamaño final es exacto en mm. La conversión a CMYK es directa, sin perfil ICC, y no es un PDF/X certificado.
+- **Fanzine de una hoja** (botón «Fanzine»): 8 páginas A7 en una hoja A4 apaisada más un reverso (cartel A4 apaisado). Un solo tema se desarrolla en las 8 páginas; cada página tiene su propio texto, fotos y plantilla de la familia de retícula activa. La barra superior muestra la hoja **tal como se imprime** (la fila de arriba, boca abajo: 5 4 3 2 / 6 7 8 1). Al exportar, PNG y PDF salen con las páginas ya colocadas y giradas, con sangrado solo por los bordes exteriores, líneas de pliegue y de corte opcionales y, si se quiere, el reverso como segunda página. La tabla de imposición es un dato (`ZINE_IMPOSITION` en `js/lib/zine.js`): haz una impresión de prueba y, si tu numeración difiere, cámbiala ahí. El volteo a doble cara depende de la impresora (opción «Girar el reverso 180°»).
+- **Modo revista multipágina** (botón «Revista»): 4, 8 o 12 páginas en el formato activo, editadas por pliegos enfrentados (`Portada`, `2–3`, `4–5`…, `Contraportada`). Se exporta en **orden de lectura** o como **cuadernillo grapado a caballete** con pliegos impuestos y marcas de doblez.
+- **Comparación A/B y vista de imprenta**: `Alt+C` o el botón `A/B` fija la versión A para alternar instantáneamente con B; en pantalla se puede previsualizar sangrado (3 / 5 mm) y marcas de corte, encuadrar fotos (punto focal y zoom), personalizar fondo/tinta/relleno por bloque, ocultar módulos opcionales y elegir un color de papel personalizado.
+- **Tipografía por bloque**: al pulsar un bloque de la hoja se selecciona y los ajustes de espaciado entre letras y entre palabras, silabeo, equilibrado de líneas, alineación, relleno, fondo/tinta y **tipografía** afectan solo a ese bloque (`module.style`); «Todo el documento» devuelve el ajuste general, y «Quitar ajustes del bloque» lo devuelve a los valores del documento. Los bloques con ajustes propios llevan ✎ en su etiqueta y salen en el informe tipográfico. Diez tipografías a elegir (las mismas que carga la página y que incrusta el PDF).
+- **Zoom** (botones de la esquina inferior derecha, `+` `-` `0`, o `Ctrl` + rueda / pellizco hacia el cursor): de 50 % a 600 % sobre el ajuste a la ventana. Solo es vista: no se guarda ni cambia lo que se exporta.
+- **Piezas de exportación** (botón PDF): pieza final (RGB, sin marcas), **pieza para imprenta** (marcas de corte + CMYK + sangrado), **retícula** (hoja técnica en cian), **módulos** (cajas en rojo rotuladas «TITULAR 1», «CUERPO 2»… con posición y tamaño) e **informe tipográfico** (formato, retícula, ritmo vertical, tipografías, estilo de cada módulo, fotos con su resolución efectiva y calidad medida). Retícula y módulos tienen el mismo tamaño que la pieza final y van sin fondo, así que se superponen. Una pieza = un PDF; varias = un ZIP.
+- Deshacer/rehacer (`Ctrl+Z`, `Ctrl+Shift+Z`).
+
+## Estructura
+
+| Ruta | Contenido |
+|---|---|
+| `Grilla.html` | Marcado de la interfaz |
+| `css/styles.css` | Estilos (hoja fija, rejilla, impresión, edición de módulos) |
+| `js/lib/text.js` | Puro: escape HTML, URLs seguras, silabeo, huérfanas, titulares, capitular |
+| `js/lib/project.js` | Puro: validación de proyectos y diseños, historial, geometría de la retícula (mover/redimensionar), textos por temática |
+| `js/lib/quality.js` | Puro: análisis de líneas (huérfanas, viudas, ríos, guiones, línea base) |
+| `js/lib/image.js` | Reducción de fotos, filtros por píxel, metadatos PNG |
+| `js/lib/zine.js` | Puro: tabla de imposición del fanzine, colocación y giro de cada panel, bordes exteriores, guías de pliegue y corte, reparto de textos por página |
+| `js/lib/magazine.js` | Puro: pliegos de lectura e imposición a caballete (saddle-stitch) de 4, 8 o 12 páginas, y reparto de textos por página |
+| `js/lib/pdf-utils.js` | Puro: colores CSS, elección de fuente (reglas de CSS), trazados, matrices, sangrado/marcas, RGB→CMYK |
+| `js/data/` | Temáticas, plantillas, formatos de papel, familias de retícula, papeles y paletas |
+| `js/state.js` | Estado (hoja derecha en la raíz, izquierda en `state.left`), guardado con debounce, deshacer/rehacer |
+| `js/pages.js` | Páginas del pliego y geometría de la retícula (márgenes del canon, columnas, ejes) |
+| `js/palettes.js` | Papeles (incl. color personalizado) y paletas |
+| `js/images.js` | Banco de imágenes: carga bajo demanda, elección según el texto, hidratación, créditos |
+| `js/lib/imagematch.js` | Puro: normalización y puntuación texto → etiquetas |
+| `js/lib/photosearch.js` | Puro: filtrado y ranking de candidatos Wikipedia/Commons y reparto en ranuras |
+| `js/media.js` | Buscador en vivo de fotos (Wikipedia) y álbum local por lote |
+| `js/data/image-bank.js`, `js/data/images/` | **Generados** por `tools/`: metadatos y fotos incrustadas (una temática por archivo) |
+| `tools/` | `image-bank.src.json` (lista curada) y `build-image-bank.js` (descarga, recomprime y genera el banco) |
+| `js/zine.js` | Modo fanzine: cambio de panel (se intercambian los datos con la «página derecha»), barra de páginas, exportación PNG/PDF de la hoja impuesta |
+| `js/magazine.js` | Modo revista multipágina (4, 8, 12 pág.), barra de pliegos y exportación lectura / caballete |
+| `js/favorites.js` | Diseños favoritos |
+| `js/compare.js` | Captura y alternancia rápida entre versión A y versión B (`Alt+C`) |
+| `js/stage.js` | Hoja de tamaño fijo (1 px = 1 pt) escalada con `transform`, formatos, reglas, pliego |
+| `js/quality.js` | Medición del texto maquetado |
+| `js/typography.js` | Ritmo vertical, ajuste de texto, asentamiento a la línea base |
+| `js/render.js` | Render de módulos, edición en línea, guías |
+| `js/actions.js` | Acciones del usuario (retícula, temáticas, fotos) |
+| `js/layout-edit.js` | Mover y redimensionar módulos |
+| `js/export.js` | PNG 300 DPI, JSON, impresión |
+| `js/pdf.js` | PDF vectorial (pdf-lib + fontkit) y diálogo de piezas |
+| `js/pdf-layers.js` | Hojas técnicas en PDF: retícula (cian) y módulos (rojo, rotulados) |
+| `js/report.js` | Informe tipográfico en PDF |
+| `js/autofix.js` | Corrección automática del informe de calidad (ajusta el espaciado de cada bloque con problemas y acorta lo que no cabe) |
+| `js/export-check.js` | Revisión previa a exportar: textos cortados, fotos de baja resolución, módulos fuera de la caja |
+| `js/lib/brockmann.js` | Puro: retícula derivada de la tipografía (campos de líneas enteras, márgenes), serie de cuerpos, medida de línea |
+| `js/lib/layoutgen.js` | Puro: evaluación (siete criterios) y generación de composiciones con las reglas de Müller-Brockmann |
+| `js/generator.js` | Aplica la generación a las hojas, puntuación visible y botón «Generar composición» |
+| `js/lib/zip.js` | Puro: ZIP sin compresión para entregar varios PDF |
+| `js/presentation.js` | Modo presentación |
+
+## Tipografías
+
+Las diez familias vienen de **Google Fonts** (Anton, Cinzel, Cormorant Garamond, Inter, JetBrains Mono, Merriweather, Oswald, Playfair Display, Space Grotesk y Syne, todas con licencia SIL OFL). En pantalla se cargan desde la hoja de estilos de Google Fonts; el PDF incrusta las mismas familias desde el paquete **@fontsource** (los archivos de Google Fonts publicados en npm, servidos por jsDelivr). Necesitan conexión: sin ella el PDF sustituye por Helvetica y lo avisa.
+
+## Banco de imágenes
+
+Las fotos vienen de Wikimedia Commons y solo se admiten licencias que no exigen atribución (dominio público y CC0); cada entrada guarda el enlace a su página de origen para verificarlo. Están a resolución de pantalla (1000 px por el lado largo): para impresión de calidad, sube tus propias fotos.
+
+Para añadir o cambiar imágenes: edita `tools/image-bank.src.json` (archivo de Commons, título, etiquetas) y ejecuta `npm run build:images` (necesita Chrome y conexión). Las etiquetas deben ser palabras sueltas en minúsculas y sin acentos: los tests lo comprueban.
+
+## Pruebas
+
+```
+npm test           # unitarias (node --test, sin dependencias, Node 20+)
+npm run test:e2e   # en navegador real (Chrome headless por CDP)
+```
+
+- Las **unitarias** cubren las librerías puras y los archivos de datos (p. ej. que cada temática tenga todas las claves).
+- Las **e2e** (`tests/e2e/`) manejan la aplicación con ratón y teclado reales: edición de módulos, favoritos, presentación, doble pliego, exportación, medición de calidad y lectura del PDF con pdf.js. Necesitan Chrome (`CHROME_PATH` si no está en la ruta habitual) y conexión a internet (Tailwind, fuentes y librerías vienen de CDN). Se puede filtrar: `npm run test:e2e pdf`.

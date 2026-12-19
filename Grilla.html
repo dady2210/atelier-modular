@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Atelier Modular — Estudio Editorial y Retícula</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- modern-screenshot: serializa el DOM con el motor real del navegador (hyphens, ::first-letter, text-wrap) para exportar a 300 DPI -->
+    <script src="https://cdn.jsdelivr.net/npm/modern-screenshot@4.6.0/dist/index.js"></script>
+    <!-- pdf-lib + fontkit: PDF vectorial con texto real y tipografías incrustadas -->
+    <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        appbg: '#09090b',
+                        panelbg: '#121215',
+                        bordercol: '#27272a',
+                        accent: '#f59e0b'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                        bodyserif: ['Merriweather', 'serif'],
+                        display: ['Oswald', 'sans-serif'],
+                        grotesk: ['Space Grotesk', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                        brutalist: ['Syne', 'sans-serif'],
+                        editorial: ['Cinzel', 'serif'],
+                        luxuryitalic: ['Cormorant Garamond', 'serif'],
+                        heavyblock: ['Anton', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Cinzel:wght@700;900&family=Cormorant+Garamond:ital,wght@0,600;1,400;1,600;1,700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300&family=Oswald:wght@500;700&family=Playfair+Display:ital,wght@0,400;0,600;0,800;1,400;1,600&family=Space+Grotesk:wght@400;500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="bg-appbg text-zinc-100 font-sans h-screen flex flex-col overflow-hidden select-none">
+
+    <input type="file" id="global-image-input" accept="image/*" class="hidden" onchange="processImageUpload(event)">
+    <input type="file" id="album-files-input" accept="image/*" multiple class="hidden" onchange="handleAlbumFiles(this.files); this.value='';">
+    <input type="file" id="project-json-input" accept=".json" class="hidden" onchange="handleProjectImport(event)">
+
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 transform -translate-y-12 opacity-0 pointer-events-none transition-all duration-300 bg-zinc-900/95 backdrop-blur-md border border-amber-500/40 text-zinc-100 px-4 py-2 rounded-full shadow-2xl flex items-center gap-2.5 text-xs font-medium">
+        <i class="fa-solid fa-sparkles text-amber-500"></i>
+        <span id="toast-msg">Composición actualizada</span>
+    </div>
+
+    <!-- Texto descriptivo del modo presentación (fade in / fade out) -->
+    <div id="present-caption" aria-live="polite" class="fixed bottom-8 left-1/2 -translate-x-1/2 z-[60] pointer-events-none text-center px-5 py-3 rounded-2xl bg-black/70 backdrop-blur-md border border-white/10 text-zinc-100 shadow-2xl max-w-[90vw]">
+        <div id="present-caption-label" class="text-[10px] font-mono uppercase tracking-[0.2em] text-amber-400"></div>
+        <div id="present-caption-text" class="text-sm font-medium mt-0.5"></div>
+    </div>
+
+    <!-- OPCIONES DE EXPORTACIÓN A PDF (imprenta) -->
+    <div id="ai-modal" role="dialog" aria-modal="true" aria-labelledby="ai-modal-title" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-zinc-900 border border-zinc-700 w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+                <div id="ai-modal-title" class="flex items-center gap-2 font-bold text-sm text-zinc-100">
+                    <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i> Contenido con IA
+                </div>
+                <button onclick="closeAiDialog()" aria-label="Cerrar" class="text-zinc-400 hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div class="space-y-2 text-xs">
+                <div class="text-[10px] uppercase tracking-wider text-amber-400 font-mono">1 · Tu tema o tu texto</div>
+                <textarea id="ai-topic" rows="3" oninput="aiRefreshPrompt()" placeholder="Escribe el tema o pega tu texto. Ejemplo: historia del jazz en Nueva Orleans, en tono divulgativo" class="w-full bg-zinc-950 border border-bordercol rounded-lg p-2.5 text-zinc-100 outline-none focus:border-amber-500 resize-y"></textarea>
+                <div class="flex items-center justify-between gap-3">
+                    <p class="text-[10.5px] text-zinc-500 leading-snug">El prompt se adapta al modo actual (página, pliego o fanzine) y a los módulos que muestra cada página, con su máximo de caracteres.</p>
+                    <button onclick="aiCopyPrompt()" class="shrink-0 bg-amber-500 hover:bg-amber-400 text-black font-bold px-3 py-2 rounded-lg text-xs flex items-center gap-1.5" style="background-color: var(--ed-accent)"><i class="fa-solid fa-copy"></i> Copiar prompt</button>
+                </div>
+                <details class="text-[11px] text-zinc-400"><summary class="cursor-pointer hover:text-zinc-200">Ver el prompt</summary>
+                    <textarea id="ai-prompt" rows="8" readonly class="mt-1.5 w-full bg-zinc-950 border border-bordercol rounded-lg p-2 font-mono text-[10.5px] text-zinc-300 outline-none"></textarea>
+                </details>
+            </div>
+
+            <div class="space-y-2 text-xs border-t border-zinc-800 pt-3">
+                <div class="text-[10px] uppercase tracking-wider text-amber-400 font-mono">2 · Pega aquí la respuesta de la IA</div>
+                <textarea id="ai-reply" rows="6" placeholder="[PÁGINA 1]&#10;[TITULAR]&#10;…" class="w-full bg-zinc-950 border border-bordercol rounded-lg p-2.5 font-mono text-[11px] text-zinc-100 outline-none focus:border-amber-500 resize-y"></textarea>
+                <div class="flex items-center justify-end gap-2">
+                    <button onclick="aiUnderstandReply()" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 px-3 py-2 rounded-lg text-xs font-semibold">Ver qué se entiende</button>
+                    <button id="ai-apply-btn" onclick="aiApplyReply()" disabled class="bg-amber-500 hover:bg-amber-400 text-black font-bold px-3 py-2 rounded-lg text-xs disabled:opacity-40 disabled:cursor-not-allowed" style="background-color: var(--ed-accent)">Aplicar a las páginas</button>
+                </div>
+                <label class="flex items-center gap-2 text-[11px] text-zinc-300 cursor-pointer">
+                    <input type="checkbox" id="ai-trim" checked onchange="if (aiState.parsed) aiUnderstandReply()" class="w-3.5 h-3.5 accent-amber-500 rounded cursor-pointer">
+                    Recortar por frases completas lo que se pase del máximo de cada campo
+                </label>
+                <label class="flex items-center gap-2 text-[11px] text-zinc-300 cursor-pointer">
+                    <input type="checkbox" id="ai-fetch-web-photos" class="w-3.5 h-3.5 accent-amber-500 rounded cursor-pointer">
+                    Buscar fotos reales en Wikipedia según el tema (requiere conexión)
+                </label>
+                <div id="ai-preview" class="space-y-1.5"></div>
+                <p class="text-[10.5px] text-zinc-500 leading-snug">Los módulos bloqueados no se cambian y se puede deshacer con Ctrl+Z. Tus fotos subidas se conservan; las del banco se vuelven a elegir según el nuevo texto.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="pdf-modal" role="dialog" aria-modal="true" aria-labelledby="pdf-modal-title" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-zinc-900 border border-zinc-700 w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+                <div id="pdf-modal-title" class="flex items-center gap-2 font-bold text-sm text-zinc-100">
+                    <i class="fa-solid fa-file-pdf text-amber-400"></i> Exportar PDF
+                </div>
+                <button onclick="closePdfDialog()" aria-label="Cerrar" class="text-zinc-400 hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div class="space-y-2.5 text-xs">
+                <div class="text-[10px] uppercase tracking-wider text-amber-400 font-mono">Qué generar</div>
+                <label class="flex items-start justify-between gap-3 cursor-pointer">
+                    <span class="text-zinc-200 font-medium">Pieza final
+                        <span class="block text-[10px] text-zinc-500 font-normal">PDF normal con las opciones por defecto: RGB, sin marcas ni sangrado.</span>
+                    </span>
+                    <input type="checkbox" id="pdf-out-final" onchange="updatePdfSummary()" class="mt-0.5 w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                </label>
+                <div class="flex items-start justify-between gap-3">
+                    <label class="flex items-start gap-3 cursor-pointer flex-1 justify-between">
+                        <span class="text-zinc-200 font-medium">Pieza para imprenta
+                            <span class="block text-[10px] text-zinc-500 font-normal">Marcas de corte + CMYK + sangrado (a la derecha), lista para enviar.</span>
+                        </span>
+                        <input type="checkbox" id="pdf-out-print" onchange="updatePdfSummary()" class="mt-0.5 w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                    </label>
+                    <select id="pdf-bleed" aria-label="Sangrado de la pieza para imprenta" onchange="updatePdfSummary()" class="bg-zinc-950 border border-bordercol rounded-lg p-1.5 text-zinc-100 outline-none focus:border-amber-500 disabled:opacity-40">
+                        <option value="0">Sin sangrado</option>
+                        <option value="3">3 mm</option>
+                        <option value="5">5 mm</option>
+                    </select>
+                </div>
+                <label class="flex items-start justify-between gap-3 cursor-pointer">
+                    <span class="text-zinc-200 font-medium">Retícula
+                        <span class="block text-[10px] text-zinc-500 font-normal">Hoja técnica en <span class="text-cyan-400 font-semibold">cian</span>: columnas y filas, márgenes, línea base y trazos de la familia.</span>
+                    </span>
+                    <input type="checkbox" id="pdf-out-grid" onchange="updatePdfSummary()" class="mt-0.5 w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                </label>
+                <label class="flex items-start justify-between gap-3 cursor-pointer">
+                    <span class="text-zinc-200 font-medium">Módulos
+                        <span class="block text-[10px] text-zinc-500 font-normal">Cajas en <span class="text-red-400 font-semibold">rojo</span> rotuladas (TITULAR 1, CUERPO 1…). Mismo tamaño que la retícula y la pieza final: se superponen.</span>
+                    </span>
+                    <input type="checkbox" id="pdf-out-modules" onchange="updatePdfSummary()" class="mt-0.5 w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                </label>
+                <label class="flex items-start justify-between gap-3 cursor-pointer">
+                    <span class="text-zinc-200 font-medium">Informe tipográfico
+                        <span class="block text-[10px] text-zinc-500 font-normal">Formato, retícula, ritmo vertical, tipografías, cada módulo, fotos (ppp) y calidad medida.</span>
+                    </span>
+                    <input type="checkbox" id="pdf-out-report" onchange="updatePdfSummary()" class="mt-0.5 w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                </label>
+                <label class="flex items-start justify-between gap-3 cursor-pointer">
+                    <span class="text-zinc-200 font-medium">Placas Riso / Serigrafía
+                        <span class="block text-[10px] text-zinc-500 font-normal">1 placa en escala de grises por tinta activa lista para tambor o fotolito.</span>
+                    </span>
+                    <input type="checkbox" id="pdf-out-riso" onchange="updatePdfSummary()" class="mt-0.5 w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                </label>
+            </div>
+
+            <div id="pdf-zine-block" class="hidden space-y-3 text-xs border-t border-zinc-800 pt-3">
+                <div class="text-[10px] uppercase tracking-wider text-amber-400 font-mono">Fanzine · hoja lista para armar</div>
+                <label class="flex items-center justify-between gap-3 cursor-pointer">
+                    <span class="text-zinc-200 font-medium">Líneas de pliegue y de corte
+                        <span class="block text-[10px] text-zinc-500 font-normal">Pliegues en raya corta; el corte central, en raya larga y más oscura.</span>
+                    </span>
+                    <input type="checkbox" id="pdf-zine-guides" onchange="updatePdfSummary()" class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                </label>
+                <label class="flex items-center justify-between gap-3 cursor-pointer">
+                    <span class="text-zinc-200 font-medium">Incluir el reverso (cartel)
+                        <span class="block text-[10px] text-zinc-500 font-normal">Segunda página: lo que se ve al abrir el fanzine por completo.</span>
+                    </span>
+                    <input type="checkbox" id="pdf-zine-poster" onchange="updatePdfSummary()" class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                </label>
+                <label class="flex items-center justify-between gap-3 cursor-pointer">
+                    <span class="text-zinc-200 font-medium">Girar el reverso 180°
+                        <span class="block text-[10px] text-zinc-500 font-normal">Según cómo dé la vuelta tu impresora a doble cara: haz una prueba.</span>
+                    </span>
+                    <input type="checkbox" id="pdf-zine-rotate" onchange="updatePdfSummary()" class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                </label>
+            </div>
+
+            <div id="pdf-magazine-block" class="hidden space-y-2.5 text-xs border-t border-zinc-800 pt-3">
+                <div class="text-[10px] uppercase tracking-wider text-amber-400 font-mono">Revista multipágina</div>
+                <label class="flex items-center justify-between gap-3">
+                    <span class="text-zinc-200 font-medium">Disposición de páginas</span>
+                    <select id="pdf-mag-order" onchange="updatePdfSummary()" class="bg-zinc-950 border border-bordercol rounded-lg p-1.5 text-zinc-100 outline-none focus:border-amber-500">
+                        <option value="reading">Lectura (1, 2, 3…)</option>
+                        <option value="booklet">Cuadernillo grapado a caballete (pliegos impuestos)</option>
+                    </select>
+                </label>
+                <label id="pdf-mag-folds-row" class="hidden flex items-center justify-between gap-3 cursor-pointer">
+                    <span class="text-zinc-200 font-medium">Marcas de doblez central
+                        <span class="block text-[10px] text-zinc-500 font-normal">Pequeñas guías fuera del corte para plegar cada pliego por el lomo.</span>
+                    </span>
+                    <input type="checkbox" id="pdf-mag-folds" onchange="updatePdfSummary()" class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                </label>
+            </div>
+
+            <div id="pdf-precheck" class="space-y-1.5" aria-live="polite"></div>
+
+            <div id="pdf-summary" class="rounded-xl bg-zinc-950/70 border border-bordercol p-3 text-[11px] text-zinc-400 font-mono leading-relaxed space-y-1"></div>
+            <p id="pdf-cmyk-note" class="hidden text-[10.5px] text-amber-300/90 leading-snug bg-amber-500/10 border border-amber-500/20 rounded-lg p-2">
+                La conversión a CMYK es directa, sin perfil de color ICC: el negro del texto sale en K 100 % y las tintas se aproximan.
+                Para trabajos con color crítico, pide a la imprenta que confirme el perfil. No es un PDF/X certificado.
+            </p>
+
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button onclick="closePdfDialog()" class="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 text-xs font-medium">Cancelar</button>
+                <button id="pdf-export-btn" onclick="confirmPdfExport()" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-xs font-bold flex items-center gap-1.5" style="background-color: var(--ed-accent)">
+                    <i class="fa-solid fa-file-arrow-down"></i> Exportar PDF
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE ATAJOS DE TECLADO -->
+    <div id="shortcuts-modal" role="dialog" aria-modal="true" aria-label="Atajos de teclado" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-zinc-900 border border-zinc-700 w-full max-w-md rounded-2xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+                <div class="flex items-center gap-2 font-bold text-sm text-zinc-100">
+                    <i class="fa-solid fa-keyboard text-amber-400"></i> Atajos de Teclado (Hotkeys)
+                </div>
+                <button onclick="toggleShortcutsModal()" class="text-zinc-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+                <div class="flex items-center justify-between bg-zinc-800/60 p-2 rounded-lg border border-zinc-700/60">
+                    <span class="text-zinc-300">Randomizar Layout</span>
+                    <kbd class="px-2 py-0.5 bg-zinc-900 border border-zinc-600 rounded font-mono text-amber-400 font-bold">R</kbd>
+                </div>
+                <div class="flex items-center justify-between bg-zinc-800/60 p-2 rounded-lg border border-zinc-700/60">
+                    <span class="text-zinc-300">Renovar Textos</span>
+                    <kbd class="px-2 py-0.5 bg-zinc-900 border border-zinc-600 rounded font-mono text-amber-400 font-bold">T</kbd>
+                </div>
+                <div class="flex items-center justify-between bg-zinc-800/60 p-2 rounded-lg border border-zinc-700/60">
+                    <span class="text-zinc-300">Retícula Modular</span>
+                    <kbd class="px-2 py-0.5 bg-zinc-900 border border-zinc-600 rounded font-mono text-cyan-400 font-bold">G</kbd>
+                </div>
+                <div class="flex items-center justify-between bg-zinc-800/60 p-2 rounded-lg border border-zinc-700/60">
+                    <span class="text-zinc-300">Línea Base Suiza</span>
+                    <kbd class="px-2 py-0.5 bg-zinc-900 border border-zinc-600 rounded font-mono text-amber-400 font-bold">B</kbd>
+                </div>
+                <div class="flex items-center justify-between bg-zinc-800/60 p-2 rounded-lg border border-zinc-700/60">
+                    <span class="text-zinc-300">Cambiar el papel</span>
+                    <kbd class="px-2 py-0.5 bg-zinc-900 border border-zinc-600 rounded font-mono text-zinc-300 font-bold">P</kbd>
+                </div>
+                <div class="flex items-center justify-between bg-zinc-800/60 p-2 rounded-lg border border-zinc-700/60">
+                    <span class="text-zinc-300">Modo Candados</span>
+                    <kbd class="px-2 py-0.5 bg-zinc-900 border border-zinc-600 rounded font-mono text-amber-400 font-bold">L</kbd>
+                </div>
+                <div class="flex items-center justify-between bg-zinc-800/60 p-2 rounded-lg border border-zinc-700/60">
+                    <span class="text-zinc-300">Doble Pliego (Spread)</span>
+                    <kbd class="px-2 py-0.5 bg-zinc-900 border border-zinc-600 rounded font-mono text-emerald-400 font-bold">S</kbd>
+                </div>
+                <div class="flex items-center justify-between bg-zinc-800/60 p-2 rounded-lg border border-zinc-700/60">
+                    <span class="text-zinc-300">Descargar PNG 300 DPI</span>
+                    <kbd class="px-2 py-0.5 bg-zinc-900 border border-zinc-600 rounded font-mono text-amber-400 font-bold">E</kbd>
+                </div>
+                <div class="flex items-center justify-between bg-zinc-800/60 p-2 rounded-lg border border-zinc-700/60">
+                    <span class="text-zinc-300">Formato Papel (A4/A3/Carta)</span>
+                    <kbd class="px-2 py-0.5 bg-zinc-900 border border-zinc-600 rounded font-mono text-cyan-400 font-bold">F</kbd>
+                </div>
+                <div class="flex items-center justify-between bg-zinc-800/60 p-2 rounded-lg border border-zinc-700/60">
+                    <span class="text-zinc-300">Comparar versión A / B</span>
+                    <kbd class="px-2 py-0.5 bg-zinc-900 border border-zinc-600 rounded font-mono text-amber-400 font-bold">Alt+C</kbd>
+                </div>
+                <div class="flex items-center justify-between bg-zinc-800/60 p-2 rounded-lg border border-zinc-700/60">
+                    <span class="text-zinc-300">Modo presentación</span>
+                    <kbd class="px-2 py-0.5 bg-zinc-900 border border-zinc-600 rounded font-mono text-amber-400 font-bold">M</kbd>
+                </div>
+                <div class="flex items-center justify-between bg-zinc-800/60 p-2 rounded-lg border border-zinc-700/60">
+                    <span class="text-zinc-300">Cambiar diseño (presentación)</span>
+                    <kbd class="px-2 py-0.5 bg-zinc-900 border border-zinc-600 rounded font-mono text-amber-400 font-bold">Espacio</kbd>
+                </div>
+                <div class="flex items-center justify-between bg-zinc-800/60 p-2 rounded-lg border border-zinc-700/60">
+                    <span class="text-zinc-300">Guardar favorito (presentación)</span>
+                    <kbd class="px-2 py-0.5 bg-zinc-900 border border-zinc-600 rounded font-mono text-amber-400 font-bold">S</kbd>
+                </div>
+                <div class="flex items-center justify-between bg-zinc-800/60 p-2 rounded-lg border border-zinc-700/60">
+                    <span class="text-zinc-300">Textura / Grano (presentación)</span>
+                    <kbd class="px-2 py-0.5 bg-zinc-900 border border-zinc-600 rounded font-mono text-amber-400 font-bold">T</kbd>
+                </div>
+                <div class="flex items-center justify-between bg-zinc-800/60 p-2 rounded-lg border border-zinc-700/60">
+                    <span class="text-zinc-300">Favoritos / pliegos revista</span>
+                    <kbd class="px-2 py-0.5 bg-zinc-900 border border-zinc-600 rounded font-mono text-amber-400 font-bold">← →</kbd>
+                </div>
+                <div class="flex items-center justify-between bg-zinc-800/60 p-2 rounded-lg border border-zinc-700/60">
+                    <span class="text-zinc-300">Deshacer</span>
+                    <kbd class="px-2 py-0.5 bg-zinc-900 border border-zinc-600 rounded font-mono text-emerald-400 font-bold">Ctrl+Z</kbd>
+                </div>
+                <div class="flex items-center justify-between bg-zinc-800/60 p-2 rounded-lg border border-zinc-700/60">
+                    <span class="text-zinc-300">Rehacer</span>
+                    <kbd class="px-2 py-0.5 bg-zinc-900 border border-zinc-600 rounded font-mono text-emerald-400 font-bold">Ctrl+⇧+Z</kbd>
+                </div>
+            </div>
+            <p class="text-[11px] text-zinc-400 text-center pt-1 font-mono">
+                <i class="fa-solid fa-hand-pointer mr-1 text-amber-400"></i> Arrastra un módulo por su asa y suéltalo con <kbd class="px-1 bg-zinc-800 rounded">Mayús</kbd> sobre otro para intercambiarlos.
+            </p>
+        </div>
+    </div>
+
+    <!-- MODAL PUBLICAR EN INSTAGRAM (Puente local + MCP) -->
+    <div id="instagram-modal" role="dialog" aria-modal="true" aria-labelledby="instagram-modal-title" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-zinc-900 border border-zinc-700 w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-2xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+                <div id="instagram-modal-title" class="flex items-center gap-2 font-bold text-sm text-zinc-100">
+                    <i class="fa-brands fa-instagram text-pink-400 text-base"></i> Publicar en Instagram
+                    <span class="text-[10px] font-mono uppercase bg-pink-500/15 border border-pink-500/30 text-pink-300 px-1.5 py-0.5 rounded">API Oficial · MCP</span>
+                </div>
+                <button type="button" onclick="closeInstagramPublishModal()" aria-label="Cerrar" class="text-zinc-400 hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div id="ig-not-social-notice" class="hidden rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-3 text-xs text-zinc-200">
+                <p>Para publicar un carrusel, infografía o fanzine en Instagram, elegí el modo de origen (la app ajusta automáticamente las placas a 1080×1350 o 1080×1920 px JPEG):</p>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="switchToSocialAndOpenInstagram('social')" class="px-3 py-2 rounded-lg bg-pink-500 hover:bg-pink-400 text-white font-bold text-xs flex items-center gap-1.5">
+                        <i class="fa-solid fa-mobile-screen-button"></i> Carrusel 4:5
+                    </button>
+                    <button type="button" onclick="switchToSocialAndOpenInstagram('infographic')" class="px-3 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-black font-bold text-xs flex items-center gap-1.5">
+                        <i class="fa-solid fa-chart-pie"></i> Infografía IG 4:5
+                    </button>
+                    <button type="button" onclick="switchToSocialAndOpenInstagram('zine')" class="px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs flex items-center gap-1.5">
+                        <i class="fa-solid fa-table-columns"></i> Fanzine (8 pág.)
+                    </button>
+                </div>
+            </div>
+
+            <div id="ig-main-body" class="space-y-3.5 text-xs">
+                <div id="ig-bridge-status" class="rounded-xl border border-zinc-700 bg-zinc-950/80 p-3 text-xs text-zinc-300"></div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label class="space-y-1">
+                        <span class="block text-[10px] uppercase tracking-wider font-mono text-zinc-400">Modo de publicación</span>
+                        <select id="ig-mode" onchange="updateInstagramModeUi()" class="w-full bg-zinc-950 border border-bordercol rounded-lg p-2 text-zinc-100 outline-none focus:border-pink-500">
+                            <option value="carousel">Carrusel 4:5 (2–10 placas)</option>
+                            <option value="single">Post simple (1 placa)</option>
+                            <option value="story">Historias 9:16 (secuencia)</option>
+                        </select>
+                    </label>
+                    <label class="space-y-1">
+                        <span class="block text-[10px] uppercase tracking-wider font-mono text-zinc-400">Puente local (solo localhost)</span>
+                        <input id="ig-bridge-url" type="text" value="http://127.0.0.1:3847" onchange="checkInstagramBridge()" class="w-full bg-zinc-950 border border-bordercol rounded-lg p-2 font-mono text-[11px] text-zinc-200 outline-none focus:border-pink-500" />
+                    </label>
+                </div>
+
+                <div class="flex items-center justify-between text-[11px] text-zinc-400 bg-zinc-950/60 border border-zinc-800 rounded-lg px-3 py-1.5 font-mono">
+                    <span id="ig-slides-summary">—</span>
+                    <span class="text-zinc-500">Calidad JPEG 94% · sin tokens en navegador</span>
+                </div>
+
+                <div id="ig-caption-section" class="space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10px] uppercase tracking-wider font-mono text-pink-300">Copy / pie de foto</span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="suggestInstagramCaption()" class="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[10.5px] text-zinc-200">Sugerir copy</button>
+                            <button type="button" onclick="copyInstagramCaption()" class="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[10.5px] text-zinc-200">Copiar</button>
+                        </div>
+                    </div>
+                    <textarea id="ig-caption" rows="5" oninput="syncInstagramCaptionCounter()" placeholder="Escribí el caption de tu carrusel…" class="w-full bg-zinc-950 border border-bordercol rounded-lg p-2.5 text-zinc-100 outline-none focus:border-pink-500 resize-y"></textarea>
+                    <div class="flex items-center justify-between">
+                        <span id="ig-caption-counter" class="font-mono text-[10.5px] text-zinc-400">0 / 2200 · 0 hashtags</span>
+                        <span class="text-[10px] text-zinc-500">En historias el caption no se envía.</span>
+                    </div>
+                </div>
+
+                <div class="space-y-2 border-t border-zinc-800 pt-3">
+                    <label class="flex items-center gap-2 text-[11.5px] text-zinc-200 cursor-pointer">
+                        <input type="checkbox" id="ig-dry-run" checked class="w-3.5 h-3.5 accent-pink-500 rounded cursor-pointer">
+                        <span><b>Modo prueba (Dry Run)</b> — valida las placas y el copy sin subir ni publicar</span>
+                    </label>
+                    <label class="flex items-center gap-2 text-[11.5px] text-zinc-300 cursor-pointer">
+                        <input type="checkbox" id="ig-save-draft" class="w-3.5 h-3.5 accent-pink-500 rounded cursor-pointer">
+                        <span>Guardar copia en carpeta MCP (<code>mcp-instagram/outbox/</code>)</span>
+                    </label>
+                    <label class="flex items-center gap-2 text-[11.5px] text-zinc-300 cursor-pointer">
+                        <input type="checkbox" id="ig-alt-text" checked class="w-3.5 h-3.5 accent-pink-500 rounded cursor-pointer">
+                        <span>Incluir texto alternativo (<code>alt_text</code>) automático en cada placa</span>
+                    </label>
+                </div>
+
+                <div id="ig-result-box" class="hidden"></div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-zinc-800">
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" id="ig-btn-pack" onclick="downloadInstagramJpegPack()" class="px-2.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-xs font-medium flex items-center gap-1.5">
+                            <i class="fa-solid fa-file-zipper text-amber-400"></i> Pack JPEG
+                        </button>
+                        <button type="button" id="ig-btn-draft" onclick="saveInstagramMcpDraft()" class="px-2.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-xs font-medium flex items-center gap-1.5">
+                            <i class="fa-solid fa-folder-plus text-cyan-400"></i> Guardar borrador MCP
+                        </button>
+                    </div>
+                    <button type="button" id="ig-btn-publish" onclick="publishInstagramFromModal()" class="px-4 py-2 rounded-lg bg-pink-500 hover:bg-pink-400 text-white font-bold text-xs flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <i class="fa-brands fa-instagram"></i> Publicar en Instagram
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODALES DE ESTUDIO 3D Y SECUENCIADOR ANIMADO -->
+    <div id="studio3d-modal" role="dialog" aria-modal="true" aria-label="Mesa de Corte 3D" class="fixed inset-0 z-[58] bg-black/90 backdrop-blur-md hidden flex-col p-4"></div>
+    <div id="sequencer-modal" role="dialog" aria-modal="true" aria-label="Secuenciador Editorial Animado" class="fixed inset-0 z-[58] bg-black/90 backdrop-blur-md hidden flex-col p-4"></div>
+
+    <!-- BARRA SUPERIOR COMPACTA -->
+    <header class="h-14 border-b border-bordercol bg-panelbg px-3 sm:px-4 flex items-center justify-between relative z-[45] shrink-0">
+        <div class="flex items-center gap-2.5">
+            <div class="flex items-center gap-1 bg-zinc-900 border border-zinc-700/80 rounded-lg p-0.5" title="Formato de papel editorial">
+                <span id="paper-format-badge" class="w-7 h-7 rounded bg-amber-500 text-black flex items-center justify-center font-black text-xs tracking-tighter shrink-0" style="background-color: var(--ed-accent)">
+                    A4
+                </span>
+                <select id="select-paper-format" onchange="setPaperFormat(this.value)" class="bg-transparent text-zinc-200 text-xs font-semibold outline-none pr-1.5 cursor-pointer">
+                    <option value="a4" class="bg-zinc-900">A4 (210×297)</option>
+                    <option value="a3" class="bg-zinc-900">A3 (297×420)</option>
+                    <option value="a5" class="bg-zinc-900">A5 (148×210)</option>
+                    <option value="letter" class="bg-zinc-900">Carta (216×279)</option>
+                    <option value="tabloid" class="bg-zinc-900">Tabloide (279×432)</option>
+                    <option value="square" class="bg-zinc-900">Cuadrado (210×210)</option>
+                    <option value="a7" class="bg-zinc-900" hidden>A7 · fanzine</option>
+                    <option value="a4l" class="bg-zinc-900" hidden>A4 apaisado · reverso</option>
+                    <option value="ig_portrait" class="bg-zinc-900" hidden>4:5 · Instagram (1080×1350)</option>
+                    <option value="ig_story" class="bg-zinc-900" hidden>9:16 · Historia / Reel (1080×1920)</option>
+                    <option value="infog_tall" class="bg-zinc-900" hidden>2:3 · Infografía Larga (210×340)</option>
+                </select>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-bold text-xs sm:text-sm tracking-wide uppercase text-zinc-100 hidden sm:inline">Atelier Modular</h1>
+                    <span id="preset-badge" class="text-[10px] font-mono uppercase bg-zinc-800 text-amber-400 px-2 py-0.5 rounded border border-zinc-700">Portada Manifiesto</span>
+                    <span id="theme-badge" class="hidden xl:inline text-[9.5px] font-mono uppercase bg-zinc-900 text-zinc-400 px-1.5 py-0.5 rounded border border-zinc-800">Arquitectura</span>
+                    <span id="grid-family-badge" class="hidden 2xl:inline text-[9.5px] font-mono uppercase bg-zinc-900 text-cyan-400 px-1.5 py-0.5 rounded border border-zinc-800">Suiza</span>
+                </div>
+                <div id="quality-inspector-bar" class="flex items-center gap-2 mt-0.5 text-[9.5px] font-mono text-emerald-400">
+                    <span class="flex items-center gap-1"><i class="fa-solid fa-check-double"></i> 0 Huérfanas</span>
+                    <span class="text-zinc-600">•</span>
+                    <span class="flex items-center gap-1"><i class="fa-solid fa-check-double"></i> 0 Ríos</span>
+                    <span class="text-zinc-600">•</span>
+                    <span class="flex items-center gap-1"><i class="fa-solid fa-check-double"></i> Silabeo RAE</span>
+                    <span class="text-zinc-600">•</span>
+                    <span id="inspector-baseline-indicator" class="flex items-center gap-1 text-zinc-400"><i class="fa-solid fa-grip-lines"></i> Línea Base 12px</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+            <!-- 1. Historial -->
+            <div class="flex items-center gap-0.5">
+                <button onclick="undo()" id="btn-undo" disabled aria-label="Deshacer" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 px-2 py-1.5 rounded-l-lg text-xs transition-all disabled:opacity-30 disabled:cursor-not-allowed" title="Deshacer [Ctrl+Z]">
+                    <i class="fa-solid fa-rotate-left"></i>
+                </button>
+                <button onclick="redo()" id="btn-redo" disabled aria-label="Rehacer" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 px-2 py-1.5 rounded-r-lg text-xs transition-all disabled:opacity-30 disabled:cursor-not-allowed" title="Rehacer [Ctrl+Shift+Z]">
+                    <i class="fa-solid fa-rotate-right"></i>
+                </button>
+            </div>
+
+            <!-- 2. Modo de documento -->
+            <div class="flex items-center gap-1 border-l border-zinc-800 pl-1.5">
+                <button onclick="toggleSpreadView()" id="btn-spread-toggle" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 px-2 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5" title="Alternar entre Página Simple y Doble Pliego [S]">
+                    <i class="fa-solid fa-book-open text-emerald-400"></i>
+                    <span class="hidden xl:inline" id="lbl-spread-view">Doble Pliego</span>
+                </button>
+                <button onclick="toggleMagazineMode()" id="btn-magazine" aria-label="Modo revista" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 px-2 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5" title="Revista multipágina (4, 8 o 12 páginas por pliegos)">
+                    <i class="fa-solid fa-book text-emerald-400"></i>
+                    <span class="hidden xl:inline">Revista</span>
+                </button>
+                <button onclick="toggleZineMode()" id="btn-zine" aria-label="Modo fanzine" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 px-2 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5" title="Fanzine: 8 páginas A7 en una hoja A4 (más el reverso), lista para plegar">
+                    <i class="fa-solid fa-table-columns text-emerald-400"></i>
+                    <span class="hidden xl:inline">Fanzine</span>
+                </button>
+                <button onclick="toggleSocialMode()" id="btn-social" aria-label="Modo redes sociales" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 px-2 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5" title="Redes Sociales: carruseles 4:5 (1080×1350), historias y reels 9:16 (1080×1920) con zonas seguras">
+                    <i class="fa-solid fa-mobile-screen-button text-emerald-400"></i>
+                    <span class="hidden xl:inline">Redes</span>
+                </button>
+                <button onclick="toggleInfographicMode()" id="btn-infographic" aria-label="Modo infografía" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 px-2 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5" title="Infografía creativa: KPIs, 7 tipos de gráficos vectoriales, cronologías, auditoría Tufte/Cairo, IA e Instagram">
+                    <i class="fa-solid fa-chart-pie text-cyan-400"></i>
+                    <span class="hidden xl:inline">Infografía</span>
+                </button>
+            </div>
+
+            <!-- 3. Vista (guías, papel, candados, sangrado) -->
+            <div id="hdr-view-wrap" class="relative border-l border-zinc-800 pl-1.5">
+                <button type="button" id="btn-view-menu" onclick="toggleHeaderMenu('menu-view', event)" aria-expanded="false" aria-controls="menu-view" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5" title="Guías, reglas, sangrado, papel y candados">
+                    <i class="fa-solid fa-eye text-cyan-400"></i>
+                    <span class="hidden md:inline">Vista</span>
+                    <i class="fa-solid fa-chevron-down text-[9px] text-zinc-400"></i>
+                </button>
+                <div id="menu-view" class="hidden popover-menu w-56 bg-panelbg/95 backdrop-blur-md border border-zinc-700 rounded-xl p-2 shadow-2xl space-y-1 text-xs">
+                    <button onclick="toggleGridOverlay()" id="btn-grid-toggle" class="w-full justify-between bg-zinc-800/80 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-2" title="Mostrar / Ocultar Retícula Modular [G]">
+                        <span class="flex items-center gap-2"><i class="fa-solid fa-table-cells text-cyan-400 w-3.5 text-center"></i>Grilla</span>
+                        <kbd class="text-[10px] font-mono text-zinc-400">G</kbd>
+                    </button>
+                    <button onclick="toggleBaselineGrid()" id="btn-baseline-toggle" class="w-full justify-between bg-zinc-800/80 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-2" title="Mostrar/Ocultar Rejilla de Línea Base Suiza [B]">
+                        <span class="flex items-center gap-2"><i class="fa-solid fa-grip-lines text-amber-400 w-3.5 text-center"></i>Línea Base</span>
+                        <kbd class="text-[10px] font-mono text-zinc-400">B</kbd>
+                    </button>
+                    <button onclick="toggleRulers()" id="btn-rulers-toggle" class="w-full justify-between bg-zinc-800/80 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-2" title="Mostrar/Ocultar Reglas Milimétricas">
+                        <span class="flex items-center gap-2"><i class="fa-solid fa-ruler-combined text-zinc-400 w-3.5 text-center"></i>Reglas mm</span>
+                    </button>
+                    <button onclick="cycleBleedPreview()" id="btn-bleed-preview" class="w-full justify-between bg-zinc-800/80 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-2" title="Previsualizar marcas de corte y sangrado en pantalla">
+                        <span class="flex items-center gap-2"><i class="fa-solid fa-crop-simple text-rose-400 w-3.5 text-center"></i>Sangrado y corte</span>
+                    </button>
+                    <button onclick="togglePaperColor()" id="btn-paper-toggle" class="w-full justify-between bg-zinc-800/80 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-2" title="Cambiar el papel [P]">
+                        <span class="flex items-center gap-2"><span id="paper-dot" class="w-3 h-3 rounded-full bg-white border border-zinc-400"></span><span id="paper-label">Papel Blanco</span></span>
+                        <kbd class="text-[10px] font-mono text-zinc-400">P</kbd>
+                    </button>
+                    <button onclick="cycleEditorTexture()" id="btn-texture-menu" class="w-full justify-between bg-zinc-800/80 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-2" title="Alternar acabado de textura de revista e imprenta (Satinada / Prensa / Digital)">
+                        <span class="flex items-center gap-2"><i class="fa-solid fa-scroll text-amber-400 w-3.5 text-center"></i>Textura papel</span>
+                        <span id="hdr-texture-badge" class="text-[9px] font-mono uppercase bg-zinc-900 px-1.5 py-0.5 rounded text-zinc-400">OFF</span>
+                    </button>
+                    <button onclick="toggleLockMode()" id="btn-lock-mode" class="w-full justify-between bg-zinc-800/80 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-2" title="Mostrar candados para fijar módulos [L]">
+                        <span class="flex items-center gap-2"><i class="fa-solid fa-lock text-zinc-400 w-3.5 text-center"></i>Candados</span>
+                        <kbd class="text-[10px] font-mono text-zinc-400">L</kbd>
+                    </button>
+                    <button onclick="toggleShortcutsModal(); closeHeaderMenus();" class="w-full justify-between bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-2" title="Ver Atajos de Teclado">
+                        <span class="flex items-center gap-2"><i class="fa-solid fa-keyboard text-zinc-400 w-3.5 text-center"></i>Atajos</span>
+                        <kbd class="text-[10px] font-mono text-zinc-400">?</kbd>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4. Acciones y exportación -->
+            <div class="flex items-center gap-1 border-l border-zinc-800 pl-1.5">
+                <button onclick="abToggleOrCapture()" id="btn-ab-compare" aria-label="Comparar versiones A y B" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 px-2 py-1.5 rounded-lg text-xs font-mono font-semibold transition-all flex items-center gap-1" title="Fijar versión A y alternar con versión B [Alt+C]">
+                    <i class="fa-solid fa-code-compare text-amber-400"></i>
+                    <span id="lbl-ab-compare" class="hidden md:inline">A/B</span>
+                </button>
+                <button onclick="openAiDialog()" id="btn-ai" aria-label="Contenido con IA" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 px-2 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1" title="Genera un prompt para tu IA preferida y rellena las páginas con su respuesta">
+                    <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i>
+                    <span class="hidden lg:inline">IA</span>
+                </button>
+                <button onclick="saveFavorite()" id="btn-fav" aria-label="Guardar diseño como favorito" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 px-2 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1" title="Guardar el diseño actual en favoritos">
+                    <i class="fa-solid fa-star text-amber-400"></i>
+                    <span class="hidden 2xl:inline">Favorito</span>
+                </button>
+                <div id="hdr-studio-wrap" class="relative">
+                    <button type="button" id="btn-studio-menu" onclick="toggleHeaderMenu('menu-studio', event)" aria-expanded="false" aria-controls="menu-studio" class="bg-zinc-800 hover:bg-zinc-700 border border-amber-500/40 text-amber-300 px-2 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1" title="Herramientas de Estudio: Mesa 3D, Secuenciador, Risografía, Sellos y Camaleón">
+                        <i class="fa-solid fa-cube text-amber-400"></i>
+                        <span class="hidden md:inline">Estudio</span>
+                        <i class="fa-solid fa-chevron-down text-[9px]"></i>
+                    </button>
+                    <div id="menu-studio" class="hidden popover-menu w-56 bg-panelbg/95 backdrop-blur-md border border-zinc-700 rounded-xl p-1.5 shadow-2xl space-y-1 text-xs">
+                        <button type="button" onclick="openStudio3D(); closeHeaderMenus();" class="w-full text-left bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 px-2.5 py-1.5 rounded-lg font-bold flex items-center gap-2">
+                            <i class="fa-solid fa-cube w-3.5 text-center"></i>Mesa de Corte 3D (Fanzine / Revista)
+                        </button>
+                        <button type="button" onclick="openSequencerModal(); closeHeaderMenus();" class="w-full text-left bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-2">
+                            <i class="fa-solid fa-film text-emerald-400 w-3.5 text-center"></i>Secuenciador BPM / GIF / WebM
+                        </button>
+                        <button type="button" onclick="focusStudioCard('riso-studio-card', 'typo'); closeHeaderMenus();" class="w-full text-left bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-2">
+                            <i class="fa-solid fa-fill-drip text-pink-400 w-3.5 text-center"></i>Simulador Risografía (2–3 tintas)
+                        </button>
+                        <button type="button" onclick="focusStudioCard('overprint-studio-card', 'content'); closeHeaderMenus();" class="w-full text-left bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-2">
+                            <i class="fa-solid fa-qrcode text-cyan-400 w-3.5 text-center"></i>Pegatinas, Sellos y QR (Overprint)
+                        </button>
+                        <button type="button" onclick="focusStudioCard('chameleon-studio-card', 'typo'); extractChameleonFromActivePhoto(); closeHeaderMenus();" class="w-full text-left bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-2">
+                            <i class="fa-solid fa-eye-dropper text-amber-400 w-3.5 text-center"></i>Camaleón Editorial (Desde foto)
+                        </button>
+                    </div>
+                </div>
+                <button onclick="togglePresentation()" id="btn-present" aria-label="Modo presentación" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 px-2 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1" title="Modo presentación a pantalla completa [M]">
+                    <i class="fa-solid fa-expand text-amber-400"></i>
+                    <span class="hidden 2xl:inline">Presentar</span>
+                </button>
+                <button onclick="openPdfDialog()" id="btn-pdf" aria-label="Exportar PDF vectorial" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5" title="Exportar PDF vectorial: texto real, tipografías incrustadas; opciones de imprenta (sangrado, marcas, CMYK)">
+                    <i class="fa-solid fa-file-pdf text-amber-400"></i>
+                    <span class="hidden sm:inline">PDF</span>
+                </button>
+                <div id="hdr-export-wrap" class="relative">
+                    <button type="button" id="btn-export-menu" onclick="toggleHeaderMenu('menu-export', event)" aria-expanded="false" aria-controls="menu-export" class="bg-amber-500 hover:bg-amber-400 text-black px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shadow-md" title="Exportar imagen, imprimir o guardar proyecto">
+                        <i class="fa-solid fa-arrow-up-from-bracket"></i>
+                        <span class="hidden sm:inline">Exportar</span>
+                        <i class="fa-solid fa-chevron-down text-[9px]"></i>
+                    </button>
+                    <div id="menu-export" class="hidden popover-menu w-48 bg-panelbg/95 backdrop-blur-md border border-zinc-700 rounded-xl p-1.5 shadow-2xl space-y-1 text-xs">
+                        <button onclick="exportPageAsPNG(); closeHeaderMenus();" class="w-full text-left bg-amber-500 hover:bg-amber-400 text-black px-2.5 py-1.5 rounded-lg font-bold flex items-center justify-between">
+                            <span class="flex items-center gap-2"><i class="fa-solid fa-file-image w-3.5 text-center"></i>PNG 300 DPI</span>
+                            <kbd class="text-[10px] font-mono">E</kbd>
+                        </button>
+                        <button onclick="openInstagramPublishModal(); closeHeaderMenus();" class="w-full text-left bg-pink-500/15 hover:bg-pink-500/25 border border-pink-500/30 text-pink-300 px-2.5 py-1.5 rounded-lg font-bold flex items-center gap-2">
+                            <i class="fa-brands fa-instagram w-3.5 text-center"></i>Publicar en Instagram…
+                        </button>
+                        <button onclick="triggerPrint(); closeHeaderMenus();" class="w-full text-left bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-2">
+                            <i class="fa-solid fa-print text-zinc-400 w-3.5 text-center"></i>Imprimir / Sistema
+                        </button>
+                        <button onclick="exportProjectJSON(); closeHeaderMenus();" class="w-full text-left bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-2">
+                            <i class="fa-solid fa-download text-zinc-400 w-3.5 text-center"></i>Guardar .JSON
+                        </button>
+                        <button onclick="triggerProjectImport(); closeHeaderMenus();" class="w-full text-left bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-2">
+                            <i class="fa-solid fa-upload text-zinc-400 w-3.5 text-center"></i>Cargar .JSON
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Abrir Drawer Móvil -->
+            <button onclick="toggleSettingsDrawer()" id="btn-drawer-toggle" class="lg:hidden bg-amber-500/15 border border-amber-500/40 text-amber-400 px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5">
+                <i class="fa-solid fa-sliders"></i>
+                <span>Ajustes</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- CONTENEDOR PRINCIPAL -->
+    <div class="flex-1 flex overflow-hidden relative">
+
+        <!-- ÁREA CENTRAL: VISOR DE HOJA A4 CON REGLAS Y DOBLE PLIEGO -->
+        <main id="viewport-area" class="flex-1 h-full flex flex-col items-center justify-center p-2 sm:p-5 overflow-hidden relative bg-[#09090b]">
+            
+            <!-- BARRA DE PÁGINAS DEL FANZINE: la hoja tal como se imprime; clic para editar cada página -->
+            <div id="zine-strip" class="hidden absolute top-2 left-1/2 -translate-x-1/2 z-30 items-center gap-3 bg-panelbg/80 backdrop-blur-md border border-white/10 rounded-2xl px-3 py-2 shadow-2xl"></div>
+            <!-- BARRA DE PLIEGOS DE LA REVISTA: 4, 8 o 12 páginas en orden de lectura -->
+            <div id="magazine-strip" class="hidden absolute top-2 left-1/2 -translate-x-1/2 z-30 items-center gap-2.5 bg-panelbg/85 backdrop-blur-md border border-white/10 rounded-2xl px-3 py-2 shadow-2xl"></div>
+            <!-- BARRA DE REDES SOCIALES: carrusel 4:5, historias 9:16, serie y reels -->
+            <div id="social-strip" class="hidden absolute top-2 left-1/2 -translate-x-1/2 z-30 items-center justify-center flex-wrap max-w-[calc(100%-1.5rem)] gap-1.5 bg-panelbg/85 backdrop-blur-md border border-white/10 rounded-2xl px-3 py-2 shadow-2xl"></div>
+            <!-- BARRA DE INFOGRAFÍA: formatos, estilos, paletas accesibles, editor de datos, IA e Instagram -->
+            <div id="infographic-strip" class="hidden absolute top-2 left-1/2 -translate-x-1/2 z-30 items-center justify-center flex-wrap max-w-[calc(100%-1.5rem)] gap-1.5 bg-panelbg/85 backdrop-blur-md border border-white/10 rounded-2xl px-3 py-2 shadow-2xl"></div>
+
+            <!-- ESCENARIO CON SCROLL: con zoom la hoja se desplaza dentro de este contenedor -->
+            <div id="stage-scroll" class="w-full flex-1 min-h-0 flex flex-col items-center justify-center overflow-hidden">
+
+            <!-- REGLA SUPERIOR (MILÍMETROS) -->
+            <div id="ruler-top-container" class="hidden mb-1 flex items-center justify-center pointer-events-none transition-all">
+                <div class="w-5 h-4 bg-zinc-950 border-r border-zinc-800 text-[7px] text-zinc-500 flex items-center justify-center font-mono">mm</div>
+                <div id="ruler-top-bar" class="ruler-bar-top h-4 flex items-center justify-between px-2 text-[8px] font-mono border border-zinc-800 rounded-t">
+                    <span>0</span><span>25</span><span>50</span><span>75</span><span>100</span><span>125</span><span>150</span><span>175</span><span>210mm</span>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-center relative shrink-0">
+                <!-- REGLA LATERAL IZQUIERDA (MILÍMETROS) -->
+                <div id="ruler-left-container" class="hidden ruler-bar-left mr-1 flex flex-col justify-between py-2 text-[8px] font-mono border border-zinc-800 rounded-l pointer-events-none transition-all">
+                    <span>0</span><span>50</span><span>100</span><span>150</span><span>200</span><span>250</span><span>297mm</span>
+                </div>
+
+                <!-- CONTENEDOR DEL PLIEGO (INDIVIDUAL O SPREAD) -->
+                <div id="stage-box" class="relative shrink-0">
+                <div id="spread-wrapper" class="flex items-stretch">
+                    
+                    <!-- PÁGINA IZQUIERDA (SOLO EN MODO SPREAD) -->
+                    <div id="spread-left-page" data-page="left" class="hidden spread-left-page relative flex flex-col bg-white text-zinc-950 select-text overflow-hidden border-r border-zinc-300/40">
+                        <!-- Rejilla de línea base, guías y módulos: la hoja izquierda es una página modular como la derecha -->
+                        <div id="spread-left-baseline-grid" class="absolute inset-0 pointer-events-none z-20 opacity-0 transition-opacity duration-200 baseline-grid-overlay"></div>
+                        <div id="left-guides" class="absolute inset-0 pointer-events-none z-30 opacity-0 transition-opacity duration-200 grid"></div>
+                        <div id="editorial-grid-left" class="w-full h-full grid relative z-10"></div>
+                        <div id="overprint-layer-left" class="absolute inset-0 pointer-events-none z-[25] overflow-hidden"></div>
+                    </div>
+
+                    <!-- LOMO / MEDIANIL EDITORIAL CENTRAL (SOLO EN SPREAD) -->
+                    <div id="spread-spine" class="hidden w-2 h-auto bg-gradient-to-r from-black/30 via-black/50 to-black/30 shadow-inner z-20 shrink-0"></div>
+
+                    <!-- PÁGINA DERECHA (LIENZO A4 MODULAR INTERACTIVO) -->
+                    <div id="a4-sheet" data-page="right" class="a4-canvas relative flex flex-col bg-white text-zinc-950 select-text overflow-hidden">
+                        <!-- Capa panorámica continua (fondos, bandas, fotos puente) -->
+                        <div id="social-continuity-layer" class="hidden absolute inset-0 pointer-events-none z-[5] overflow-hidden"></div>
+                        <!-- Rejilla de Línea Base Suiza -->
+                        <div id="sheet-baseline-grid" class="absolute inset-0 pointer-events-none z-20 opacity-0 transition-opacity duration-200 baseline-grid-overlay"></div>
+                        <!-- Guías Cyan de Grilla Modular -->
+                        <div id="sheet-guides" class="absolute inset-0 pointer-events-none z-30 opacity-0 transition-opacity duration-200 grid"></div>
+                        <!-- Zonas seguras de Instagram (Carrusel 4:5 3:4 crop / Historias 9:16 / Reels UI) -->
+                        <div id="social-safe-overlay" class="hidden absolute inset-0 pointer-events-none z-[35]"></div>
+                        <!-- Módulos Interactivos -->
+                        <div id="editorial-grid" class="w-full h-full grid relative z-10"></div>
+                        <!-- Capa frontal continua (folio, barra de progreso y conectores) -->
+                        <div id="social-continuity-fg" class="hidden absolute inset-0 pointer-events-none z-[15] overflow-hidden"></div>
+                        <!-- Capa libre Overprint: sellos, códigos QR, Code-39, cintas y pegatinas -->
+                        <div id="overprint-layer-right" class="absolute inset-0 pointer-events-none z-[25] overflow-hidden"></div>
+                    </div>
+                    <!-- Vista previa de sangrado y marcas de corte en pantalla -->
+                    <div id="bleed-marks-overlay" class="hidden"></div>
+                </div>
+                </div>
+            </div>
+
+            </div>
+
+            <!-- TIRA PANORÁMICA CONTINUA EN EL EDITOR (alterna con placa individual) -->
+            <div id="social-panoramic-view" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center px-6 pt-24 pb-20 bg-[#09090b]/95 backdrop-blur-sm overflow-hidden"></div>
+
+            <!-- ZOOM -->
+            <div id="zoom-controls" class="absolute bottom-4 right-4 z-30 flex items-center gap-0.5 bg-panelbg/80 backdrop-blur-md border border-white/10 rounded-full px-1.5 py-1 shadow-2xl text-xs text-zinc-200" role="group" aria-label="Zoom">
+                <button type="button" onclick="zoomOut()" aria-label="Alejar" title="Alejar [-]" class="w-7 h-7 rounded-full hover:bg-zinc-700 flex items-center justify-center"><i class="fa-solid fa-minus"></i></button>
+                <button type="button" onclick="zoomFit()" id="zoom-label" aria-label="Ajustar a la ventana" title="Ajustar a la ventana [0]" class="min-w-[3.2rem] h-7 rounded-full hover:bg-zinc-700 font-mono text-[11px]">100%</button>
+                <button type="button" onclick="zoomIn()" aria-label="Acercar" title="Acercar [+]" class="w-7 h-7 rounded-full hover:bg-zinc-700 flex items-center justify-center"><i class="fa-solid fa-plus"></i></button>
+            </div>
+
+            <!-- BARRA FLOTANTE INFERIOR SEMITRANSPARENTE (GLASSMORPHISM) -->
+            <div class="floating-action-bar absolute bottom-4 z-30 flex items-center gap-2 bg-panelbg/70 backdrop-blur-md border border-white/10 px-3 sm:px-4 py-2 rounded-full shadow-2xl transition-all hover:bg-panelbg/90">
+                <button onclick="randomizeEditorialLayout()" class="bg-amber-500/90 hover:bg-amber-400 active:scale-95 text-black font-bold px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm tracking-wide uppercase transition-all flex items-center gap-1.5 shadow-lg shadow-amber-500/20 cursor-pointer" style="background-color: var(--ed-accent)">
+                    <i class="fa-solid fa-dice text-sm sm:text-base"></i>
+                    <span>Aleatorio</span>
+                </button>
+                <button onclick="shuffleLoremText()" class="bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 px-3 py-1.5 sm:py-2 rounded-full text-xs font-medium transition-all flex items-center gap-1.5" title="Rotar textos editoriales [T]">
+                    <i class="fa-solid fa-pen-nib text-amber-400"></i>
+                    <span class="hidden sm:inline">Renovar Textos</span>
+                </button>
+                <button onclick="triggerImageUploadForPrimary()" class="bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 px-3 py-1.5 sm:py-2 rounded-full text-xs font-medium transition-all flex items-center gap-1.5" title="Subir foto">
+                    <i class="fa-solid fa-image text-amber-400"></i>
+                    <span class="hidden sm:inline">Subir Foto</span>
+                </button>
+                <button onclick="exportPageAsPNG()" class="bg-zinc-800/80 hover:bg-zinc-700 text-amber-400 px-3 py-1.5 sm:py-2 rounded-full text-xs font-medium transition-all flex items-center gap-1.5" title="Descargar PNG Alta Resolución [E]">
+                    <i class="fa-solid fa-download"></i>
+                    <span class="hidden md:inline">PNG 300DPI</span>
+                </button>
+            </div>
+        </main>
+
+        <!-- PANEL LATERAL DERECHO -->
+        <aside id="settings-drawer" class="fixed lg:static inset-y-0 right-0 z-40 w-80 sm:w-96 bg-panelbg border-l border-bordercol flex flex-col transform translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out h-full">
+            
+            <div class="h-12 px-4 border-b border-bordercol flex items-center justify-between shrink-0">
+                <span class="text-xs font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
+                    <i class="fa-solid fa-compass-drafting text-amber-500" style="color: var(--ed-accent)"></i> Tipografía & Grilla
+                </span>
+                <button onclick="toggleSettingsDrawer()" class="lg:hidden text-zinc-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-3 border-b border-bordercol text-[11px] font-semibold uppercase tracking-wider bg-black/30 shrink-0">
+                <button onclick="switchPanelTab('typo')" id="ptab-typo" class="py-2.5 text-amber-500 border-b-2 border-amber-500">Tipografía</button>
+                <button onclick="switchPanelTab('grid')" id="ptab-grid" class="py-2.5 text-zinc-400 hover:text-zinc-200">Retícula</button>
+                <button onclick="switchPanelTab('content')" id="ptab-content" class="py-2.5 text-zinc-400 hover:text-zinc-200">Temas & Docs</button>
+            </div>
+
+            <!-- TAB 1: TIPOGRAFÍA & TINTAS DIRECTAS -->
+            <div id="panel-typo" class="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+                <!-- ALCANCE: los ajustes de espaciado y tipografía afectan al bloque seleccionado o a todo el documento -->
+                <div id="scope-banner" class="-mx-4 -mt-4 mb-1 px-4 py-2.5 bg-panelbg/95 border-b border-bordercol space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10px] uppercase tracking-wider font-mono text-zinc-500">Ajustes tipográficos para</span>
+                        <button id="scope-clear" onclick="clearSelection()" class="hidden text-zinc-500 hover:text-white text-[10px]" title="Quitar la selección [Esc]"><i class="fa-solid fa-xmark"></i> quitar selección</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1" role="group" aria-label="Alcance de los ajustes">
+                        <button id="scope-block-btn" onclick="setTypoScope('block')" disabled class="py-1.5 rounded-lg border border-bordercol bg-zinc-900 text-zinc-300 text-[11px] disabled:opacity-40">Solo un bloque</button>
+                        <button id="scope-doc-btn" onclick="setTypoScope('doc')" class="py-1.5 rounded-lg border border-amber-500 bg-amber-500/10 text-amber-400 font-semibold text-[11px]">Todo el documento</button>
+                    </div>
+                    <select id="scope-module-select" onchange="selectModuleFromPicker(this.value)" aria-label="Elegir bloque para editar" class="w-full bg-zinc-900 border border-bordercol rounded-lg px-2 py-1 text-[10.5px] text-zinc-200 outline-none focus:border-amber-500"></select>
+                    <p id="scope-hint" class="text-[10px] text-zinc-400 leading-snug"></p>
+                </div>
+
+                <div>
+                    <label class="block text-zinc-300 font-medium mb-1.5">Estilo / Tendencia Tipográfica</label>
+                    <select id="select-font-pair" onchange="applyTypographySettings()" class="w-full bg-zinc-900 border border-bordercol rounded-lg p-2.5 text-zinc-100 outline-none focus:border-amber-500">
+                        <optgroup label="Tendencias Editoriales & Experimentales (Híbridas)">
+                            <option value="highcontrast" selected>1. High-Contrast Editorial (Bloque Rígido + Cursiva Fluida)</option>
+                            <option value="brutalist_exp">2. Brutalismo Tipográfico (Mezcla Intra-Palabra Experimental)</option>
+                            <option value="hybrid_max">3. Jerarquía Híbrida Maximalista (Contraste Forma & Peso)</option>
+                        </optgroup>
+                        <optgroup label="Sistemas Editoriales Clásicos & Modernos">
+                            <option value="classic">Clásico Revista (Playfair + Merriweather)</option>
+                            <option value="swiss">Suizo Editorial (Inter Grotesque + Mono)</option>
+                            <option value="brutalist">Brutalismo Puro (Syne + Space Grotesk)</option>
+                            <option value="avant">Vanguardia Display (Oswald + Serif)</option>
+                            <option value="editorial">Alta Costura (Cinzel + Inter)</option>
+                        </optgroup>
+                    </select>
+                    <p id="font-style-desc" class="text-[10.5px] text-amber-400/90 mt-1.5 leading-snug font-mono bg-amber-500/10 border border-amber-500/20 p-2 rounded-lg">
+                        Choque visual deliberado: combina bloques Sans geométricos con palabras clave en Script/ Serif cursiva de alto contraste.
+                    </p>
+                </div>
+
+                <!-- SELECTOR DE TINTAS DIRECTAS / PANTONE -->
+                <div class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2.5">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 flex items-center justify-between" style="color: var(--ed-accent)">
+                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-droplet"></i> Tinta Directa / Pantone</span>
+                        <span id="ink-name-label" class="font-mono text-[9px] text-zinc-400">Ámbar Offset</span>
+                    </div>
+                    <div class="flex items-center gap-2 pt-0.5">
+                        <button onclick="setAccentColor('#f59e0b', 'Ámbar Offset')" class="w-6 h-6 rounded-full bg-[#f59e0b] border-2 border-white/60 hover:scale-110 transition-transform" title="Ámbar Clásico"></button>
+                        <button onclick="setAccentColor('#e11d48', 'Rojo Suizo')" class="w-6 h-6 rounded-full bg-[#e11d48] border-2 border-transparent hover:scale-110 transition-transform" title="Rojo Suizo Internacional"></button>
+                        <button onclick="setAccentColor('#2563eb', 'Azul Klein')" class="w-6 h-6 rounded-full bg-[#2563eb] border-2 border-transparent hover:scale-110 transition-transform" title="Azul Klein / Ultramar"></button>
+                        <button onclick="setAccentColor('#ea580c', 'Naranja Brutalista')" class="w-6 h-6 rounded-full bg-[#ea580c] border-2 border-transparent hover:scale-110 transition-transform" title="Naranja Brutalista"></button>
+                        <button onclick="setAccentColor('#059669', 'Verde Editorial')" class="w-6 h-6 rounded-full bg-[#059669] border-2 border-transparent hover:scale-110 transition-transform" title="Verde Botánico"></button>
+                        <button onclick="setAccentColor('#8b5cf6', 'Violeta Risografía')" class="w-6 h-6 rounded-full bg-[#8b5cf6] border-2 border-transparent hover:scale-110 transition-transform" title="Violeta Risografía"></button>
+                        <label class="w-6 h-6 rounded-full border border-dashed border-zinc-500 flex items-center justify-center cursor-pointer hover:border-amber-400 relative overflow-hidden" title="Color personalizado">
+                            <i class="fa-solid fa-eye-dropper text-[9px] text-zinc-400"></i>
+                            <input type="color" id="custom-accent-picker" onchange="setAccentColor(this.value, 'Personalizado')" class="absolute opacity-0 inset-0 cursor-pointer">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- PAPEL Y PALETAS -->
+                <div class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2.5">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 flex items-center justify-between" style="color: var(--ed-accent)">
+                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-palette"></i> Papel & Paletas</span>
+                        <span id="paper-name-label" class="font-mono text-[9px] text-zinc-400">Blanco</span>
+                    </div>
+                    <div id="paper-swatches" class="flex items-center gap-2"></div>
+                    <div id="palette-list" class="grid grid-cols-2 gap-1.5"></div>
+                </div>
+
+                <!-- TRATAMIENTO DE IMAGEN EDITORIAL -->
+                <div class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 flex items-center gap-1.5" style="color: var(--ed-accent)">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Tratamiento de Imagen
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button onclick="setImageFilter('normal')" id="btn-filter-normal" class="py-1.5 px-2 rounded-lg border border-amber-500 bg-amber-500/10 text-amber-400 font-medium text-center text-[10.5px]">
+                            Original
+                        </button>
+                        <button onclick="setImageFilter('bw')" id="btn-filter-bw" class="py-1.5 px-2 rounded-lg border border-bordercol bg-zinc-900 text-zinc-300 font-medium text-center text-[10.5px]">
+                            B&W Puro
+                        </button>
+                        <button onclick="setImageFilter('duotone')" id="btn-filter-duotone" class="py-1.5 px-2 rounded-lg border border-bordercol bg-zinc-900 text-zinc-300 font-medium text-center text-[10.5px]">
+                            Duotono 2T
+                        </button>
+                    </div>
+                </div>
+
+                <!-- TEXTURA DE PAPEL E IMPRENTA -->
+                <div class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2.5">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 flex items-center justify-between" style="color: var(--ed-accent)">
+                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-scroll"></i> Textura de Papel</span>
+                        <span id="lbl-texture-mode" class="font-mono text-[9px] text-zinc-400">Satinada</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button type="button" onclick="setTextureFinish('off')" id="btn-tex-off" class="py-1.5 px-2 rounded-lg border border-bordercol bg-zinc-900 text-zinc-300 font-medium text-center text-[10.5px]">
+                            Digital
+                        </button>
+                        <button type="button" onclick="setTextureFinish('glossy')" id="btn-tex-glossy" class="py-1.5 px-2 rounded-lg border border-amber-500 bg-amber-500/10 text-amber-400 font-medium text-center text-[10.5px]">
+                            Satinada
+                        </button>
+                        <button type="button" onclick="setTextureFinish('newsprint')" id="btn-tex-newsprint" class="py-1.5 px-2 rounded-lg border border-bordercol bg-zinc-900 text-zinc-300 font-medium text-center text-[10.5px]">
+                            Prensa
+                        </button>
+                    </div>
+                    <p id="texture-mode-desc" class="text-[10px] text-zinc-400 leading-snug">
+                        Papel estucado de revista con micro-fibras, semitonos y descalce CMYK sutil.
+                    </p>
+                    <label class="flex items-center justify-between cursor-pointer pt-1 border-t border-zinc-800/80">
+                        <span class="text-zinc-300 text-[11px]">Previsualizar en el editor</span>
+                        <input type="checkbox" id="chk-editor-texture" onchange="toggleEditorTexturePreview(this.checked)" class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                    </label>
+                </div>
+
+                <div class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 flex items-center gap-1.5" style="color: var(--ed-accent)">
+                            <i class="fa-solid fa-pen-nib"></i> Editor de Texto &amp; Estilo
+                        </div>
+                        <button id="scope-reset" onclick="resetBlockStyle()" class="hidden text-[10px] text-amber-400 underline decoration-dotted">Restablecer</button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-1 bg-zinc-950/70 p-0.5 rounded-lg border border-zinc-800/80">
+                        <button type="button" id="tcard-tab-text" onclick="switchTextCardTab('text')" class="py-1 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/40 text-[10px] font-semibold">Texto &amp; Formato</button>
+                        <button type="button" id="tcard-tab-space" onclick="switchTextCardTab('space')" class="py-1 rounded-md text-zinc-400 hover:text-zinc-200 border border-transparent text-[10px] font-medium">Espaciado &amp; Caja</button>
+                    </div>
+
+                    <!-- Mini-pestaña 1: Texto y Formato -->
+                    <div id="tcard-pane-text" class="space-y-2.5">
+                        <div id="block-text-editor" class="space-y-1.5"></div>
+
+                        <div>
+                            <label for="select-block-font" class="block text-[10px] text-zinc-400 mb-0.5">Tipografía del bloque</label>
+                            <select id="select-block-font" onchange="setBlockFont(this.value)" disabled class="w-full bg-zinc-900 border border-bordercol rounded-lg px-2 py-1.5 text-[11px] text-zinc-100 outline-none focus:border-amber-500 disabled:opacity-40"></select>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="space-y-1">
+                                <div class="flex items-center justify-between text-[10px]">
+                                    <span class="text-zinc-300">Tamaño</span>
+                                    <span id="lbl-block-size" class="font-mono text-amber-400">Auto</span>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="nudgeBlockFontSize(-1)" title="Reducir 1 pt" class="w-5 h-5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] leading-none">−</button>
+                                    <button type="button" onclick="setBlockTextStyle({ size: null })" title="Volver al tamaño automático" class="flex-1 h-5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[9.5px] font-mono">Auto</button>
+                                    <button type="button" onclick="nudgeBlockFontSize(1)" title="Aumentar 1 pt" class="w-5 h-5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] leading-none">+</button>
+                                </div>
+                                <input type="range" id="rng-block-size" min="6" max="96" step="0.5" value="14" oninput="setBlockTextStyle({ size: parseFloat(this.value) })" disabled class="w-full accent-amber-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer disabled:opacity-40">
+                            </div>
+                            <div class="space-y-1">
+                                <div class="flex items-center justify-between text-[10px]">
+                                    <span class="text-zinc-300">Interl. bloque</span>
+                                    <span id="lbl-block-lh" class="font-mono text-amber-400">Auto</span>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="setBlockTextStyle({ lineHeight: null })" title="Volver a la línea base automática" class="w-full h-5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[9.5px] font-mono">Auto (rejilla)</button>
+                                </div>
+                                <input type="range" id="rng-block-lh" min="0.85" max="2.2" step="0.01" value="1.25" oninput="setBlockTextStyle({ lineHeight: parseFloat(this.value) })" disabled class="w-full accent-amber-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer disabled:opacity-40">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-7 gap-1" role="group" aria-label="Formato de texto">
+                            <button type="button" id="btn-fmt-bold" onclick="toggleBlockTextFlag('bold')" title="Negrita (700)" disabled class="py-1 rounded border border-bordercol bg-zinc-950 text-zinc-300 font-bold text-[10.5px] disabled:opacity-40">B</button>
+                            <button type="button" id="btn-fmt-italic" onclick="toggleBlockTextFlag('italic')" title="Cursiva" disabled class="py-1 rounded border border-bordercol bg-zinc-950 text-zinc-300 italic text-[10.5px] disabled:opacity-40">I</button>
+                            <button type="button" id="btn-fmt-underline" onclick="toggleBlockTextFlag('underline')" title="Subrayado" disabled class="py-1 rounded border border-bordercol bg-zinc-950 text-zinc-300 underline text-[10.5px] disabled:opacity-40">U</button>
+                            <button type="button" id="btn-fmt-strike" onclick="toggleBlockTextFlag('strike')" title="Tachado" disabled class="py-1 rounded border border-bordercol bg-zinc-950 text-zinc-300 line-through text-[10.5px] disabled:opacity-40">S</button>
+                            <button type="button" id="btn-fmt-upper" onclick="toggleBlockTransform('uppercase')" title="Mayúsculas" disabled class="py-1 rounded border border-bordercol bg-zinc-950 text-zinc-300 text-[9.5px] font-mono disabled:opacity-40">AA</button>
+                            <button type="button" id="btn-fmt-lower" onclick="toggleBlockTransform('lowercase')" title="Minúsculas" disabled class="py-1 rounded border border-bordercol bg-zinc-950 text-zinc-300 text-[9.5px] font-mono disabled:opacity-40">aa</button>
+                            <button type="button" id="btn-fmt-cap" onclick="toggleBlockTransform('capitalize')" title="Tipo Título" disabled class="py-1 rounded border border-bordercol bg-zinc-950 text-zinc-300 text-[9.5px] font-mono disabled:opacity-40">Aa</button>
+                        </div>
+
+                        <div class="grid grid-cols-[1fr_auto] gap-1.5 items-center">
+                            <select id="select-block-weight" onchange="setBlockTextStyle({ weight: this.value ? parseInt(this.value, 10) : null })" disabled aria-label="Peso tipográfico" class="bg-zinc-900 border border-bordercol rounded-lg px-2 py-1 text-[10.5px] text-zinc-100 outline-none focus:border-amber-500 disabled:opacity-40">
+                                <option value="">Peso: Auto</option>
+                                <option value="300">300 · Fina</option>
+                                <option value="400">400 · Regular</option>
+                                <option value="500">500 · Media</option>
+                                <option value="600">600 · Seminegra</option>
+                                <option value="700">700 · Negrita</option>
+                                <option value="800">800 · Extranegra</option>
+                                <option value="900">900 · Negra</option>
+                            </select>
+                            <div class="flex items-center gap-0.5" role="group" aria-label="Alineación rápida">
+                                <button type="button" id="btn-qalign-left" onclick="setBodyAlignment('left')" title="Izquierda" class="w-6 h-6 rounded border border-bordercol bg-zinc-950 text-zinc-300 hover:text-white text-[10px]"><i class="fa-solid fa-align-left"></i></button>
+                                <button type="button" id="btn-qalign-center" onclick="setBodyAlignment('center')" title="Centrado" class="w-6 h-6 rounded border border-bordercol bg-zinc-950 text-zinc-300 hover:text-white text-[10px]"><i class="fa-solid fa-align-center"></i></button>
+                                <button type="button" id="btn-qalign-right" onclick="setBodyAlignment('right')" title="Derecha" class="w-6 h-6 rounded border border-bordercol bg-zinc-950 text-zinc-300 hover:text-white text-[10px]"><i class="fa-solid fa-align-right"></i></button>
+                                <button type="button" id="btn-qalign-justify" onclick="setBodyAlignment('justify')" title="Justificado" class="w-6 h-6 rounded border border-bordercol bg-zinc-950 text-zinc-300 hover:text-white text-[10px]"><i class="fa-solid fa-align-justify"></i></button>
+                            </div>
+                        </div>
+
+                        <div id="block-quick-colors" class="flex items-center justify-between gap-1.5 pt-1.5 border-t border-zinc-800/80">
+                            <div class="flex items-center gap-1">
+                                <label class="flex items-center gap-1 bg-zinc-950 border border-bordercol rounded px-1.5 py-0.5 cursor-pointer" title="Color de texto">
+                                    <span class="text-[9.5px] text-zinc-400">A</span>
+                                    <input type="color" id="block-fg-picker" oninput="setBlockColorStyle({ fg: this.value })" disabled class="w-5 h-4 rounded border-0 bg-transparent cursor-pointer disabled:opacity-40">
+                                </label>
+                                <button type="button" onclick="setBlockColorStyle({ fg: '#09090b' })" title="Tinta negra" class="w-4 h-4 rounded-full bg-[#09090b] border border-zinc-500"></button>
+                                <button type="button" onclick="setBlockColorStyle({ fg: '#fafafa' })" title="Tinta blanca" class="w-4 h-4 rounded-full bg-[#fafafa] border border-zinc-500"></button>
+                                <button type="button" onclick="setBlockColorStyle({ fg: state.accentColor || '#f59e0b' })" title="Tinta acento" class="w-4 h-4 rounded-full bg-amber-500 border border-white/40" style="background: var(--ed-accent)"></button>
+                                <button type="button" onclick="setBlockColorStyle({ fg: '#e11d48' })" title="Rojo editorial" class="w-4 h-4 rounded-full bg-[#e11d48] border border-white/30"></button>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <label class="flex items-center gap-1 bg-zinc-950 border border-bordercol rounded px-1.5 py-0.5 cursor-pointer" title="Fondo del bloque">
+                                    <i class="fa-solid fa-fill-drip text-[9px] text-zinc-400"></i>
+                                    <input type="color" id="block-bg-picker" oninput="setBlockColorStyle({ bg: this.value })" disabled class="w-5 h-4 rounded border-0 bg-transparent cursor-pointer disabled:opacity-40">
+                                </label>
+                                <button type="button" onclick="setBlockColorStyle({ bg: null })" title="Quitar fondo" class="px-1.5 py-0.5 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-400 hover:text-zinc-200 text-[9.5px]">Sin fondo</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Mini-pestaña 2: Espaciado & Caja -->
+                    <div id="tcard-pane-space" class="hidden space-y-2.5">
+                        <div>
+                            <div class="flex justify-between mb-1">
+                                <span class="text-zinc-300">Tracking / Kerning</span>
+                                <span id="lbl-tracking" class="font-mono text-amber-400">0.00 em</span>
+                            </div>
+                            <input type="range" id="rng-tracking" min="-0.08" max="0.15" step="0.005" value="0" oninput="applyTypographySettings()" class="w-full accent-amber-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between mb-1">
+                                <span class="text-zinc-300">Interlineado (Leading)</span>
+                                <span id="lbl-leading" class="font-mono text-amber-400">1.35</span>
+                            </div>
+                            <input type="range" id="rng-leading" min="1.05" max="1.85" step="0.05" value="1.38" oninput="onLeadingInput(this.value)" class="w-full accent-amber-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between mb-1">
+                                <span class="text-zinc-300">Espacio entre palabras (Ríos)</span>
+                                <span id="lbl-wordspace" class="font-mono text-amber-400">0.00 em</span>
+                            </div>
+                            <input type="range" id="rng-wordspace" min="-0.06" max="0.15" step="0.01" value="0" oninput="applyTypographySettings()" class="w-full accent-amber-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer">
+                        </div>
+
+                        <!-- CAJA, RELLENO, RADIO Y BORDE DEL BLOQUE SELECCIONADO -->
+                        <div id="block-color-controls" class="hidden pt-2 border-t border-zinc-800 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10.5px] font-semibold uppercase tracking-wider text-amber-400">Caja &amp; relleno del bloque</span>
+                                <button type="button" onclick="resetBlockColors()" class="text-[10px] text-zinc-400 hover:text-amber-400 underline decoration-dotted">Restablecer</button>
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-1">
+                                    <span class="text-zinc-300">Relleno interior (padding)</span>
+                                    <span id="lbl-block-pad" class="font-mono text-amber-400">0 px</span>
+                                </div>
+                                <input type="range" id="rng-block-pad" min="0" max="24" step="2" value="0" oninput="setBlockColorStyle({ pad: this.value })" class="w-full accent-amber-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer">
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-1">
+                                    <span class="text-zinc-300">Radio de esquinas</span>
+                                    <span id="lbl-block-radius" class="font-mono text-amber-400">0 px</span>
+                                </div>
+                                <input type="range" id="rng-block-radius" min="0" max="16" step="1" value="0" oninput="setBlockTextStyle({ radius: parseInt(this.value, 10) })" class="w-full accent-amber-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer">
+                            </div>
+                            <label class="flex items-center justify-between cursor-pointer text-[10.5px]">
+                                <span class="text-zinc-300">Borde de marco (1.5 px)</span>
+                                <input type="checkbox" id="chk-block-border" onchange="setBlockTextStyle({ border: this.checked })" class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                            </label>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <button type="button" onclick="applyBlockColorPreset('invert')" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-300 text-[10px]">Invertido</button>
+                                <button type="button" onclick="applyBlockColorPreset('accent')" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-300 text-[10px]">Caja acento</button>
+                                <button type="button" onclick="applyBlockColorPreset('subtle')" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-300 text-[10px]">Sutil</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ENCUADRE Y PUNTO FOCAL DE LA FOTO SELECCIONADA -->
+                <div id="photo-crop-controls" class="hidden p-3 rounded-xl bg-zinc-900/70 border border-amber-500/30 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 flex items-center gap-1.5"><i class="fa-solid fa-crop"></i> Encuadre de fotografía</span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="triggerImageUploadForSelected()" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500 hover:text-black border border-amber-500/40 text-amber-300 font-semibold transition-colors">Cambiar foto</button>
+                            <button type="button" onclick="resetBlockCrop()" class="text-[10px] text-zinc-400 hover:text-amber-400 underline decoration-dotted">Centrar (1×)</button>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-1"><span class="text-zinc-300">Punto focal X</span><span id="lbl-crop-x" class="font-mono text-amber-400">50%</span></div>
+                        <input type="range" id="rng-crop-x" min="0" max="100" step="1" value="50" oninput="setBlockCrop('x', this.value)" class="w-full accent-amber-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer">
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-1"><span class="text-zinc-300">Punto focal Y</span><span id="lbl-crop-y" class="font-mono text-amber-400">50%</span></div>
+                        <input type="range" id="rng-crop-y" min="0" max="100" step="1" value="50" oninput="setBlockCrop('y', this.value)" class="w-full accent-amber-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer">
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-1"><span class="text-zinc-300">Zoom de encuadre</span><span id="lbl-crop-zoom" class="font-mono text-amber-400">1×</span></div>
+                        <input type="range" id="rng-crop-zoom" min="1" max="3" step="0.05" value="1" oninput="setBlockCrop('zoom', this.value)" class="w-full accent-amber-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer">
+                    </div>
+                    <div class="grid grid-cols-5 gap-1 pt-0.5 text-[10px]">
+                        <button type="button" onclick="setCropPreset(50, 15)" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-300">Arriba</button>
+                        <button type="button" onclick="setCropPreset(50, 50)" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-300">Centro</button>
+                        <button type="button" onclick="setCropPreset(50, 85)" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-300">Abajo</button>
+                        <button type="button" onclick="setCropPreset(15, 50)" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-300">Izq.</button>
+                        <button type="button" onclick="setCropPreset(85, 50)" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-300">Der.</button>
+                    </div>
+                    <div id="social-bridge-controls" class="hidden pt-2.5 mt-1 border-t border-zinc-800 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span id="lbl-bridge-title" class="text-[10.5px] font-mono uppercase tracking-wider text-cyan-300 font-bold">Foto puente</span>
+                            <button type="button" id="btn-bridge-partner" onclick="socialJumpBridgePartner()" class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/15 hover:bg-cyan-400 hover:text-black border border-cyan-500/40 text-cyan-300 font-mono transition-colors">Ver placa →</button>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1 text-[9.5px]">
+                            <button type="button" onclick="applySelectedBridgePreset(1, 3)" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-cyan-400 text-zinc-300">Arriba 1–3</button>
+                            <button type="button" onclick="applySelectedBridgePreset(2, 3)" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-cyan-400 text-zinc-300">Centro 2–4</button>
+                            <button type="button" onclick="applySelectedBridgePreset(4, 3)" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-cyan-400 text-zinc-300">Abajo 4–6</button>
+                            <button type="button" onclick="applySelectedBridgePreset(1, 6)" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-cyan-400 text-zinc-300">Completa</button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <div class="flex justify-between mb-1 text-[10px]"><span class="text-zinc-300">Fila inicial</span><span id="lbl-bridge-row" class="font-mono text-cyan-300">4</span></div>
+                                <input type="range" id="rng-bridge-row" min="1" max="6" step="1" value="4" oninput="setSelectedBridgeProp('r', this.value)" class="w-full accent-cyan-400 h-1.5 bg-zinc-800 rounded-lg cursor-pointer">
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-1 text-[10px]"><span class="text-zinc-300">Alto (filas)</span><span id="lbl-bridge-rows" class="font-mono text-cyan-300">3</span></div>
+                                <input type="range" id="rng-bridge-rows" min="1" max="6" step="1" value="3" oninput="setSelectedBridgeProp('rs', this.value)" class="w-full accent-cyan-400 h-1.5 bg-zinc-800 rounded-lg cursor-pointer">
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-1 text-[10px]"><span id="lbl-bridge-left-name" class="text-zinc-300">Placa 1</span><span id="lbl-bridge-left-cols" class="font-mono text-cyan-300">2 col</span></div>
+                                <input type="range" id="rng-bridge-left-cols" min="1" max="4" step="1" value="2" oninput="setSelectedBridgeProp('leftCols', this.value)" class="w-full accent-cyan-400 h-1.5 bg-zinc-800 rounded-lg cursor-pointer">
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-1 text-[10px]"><span id="lbl-bridge-right-name" class="text-zinc-300">Placa 2</span><span id="lbl-bridge-right-cols" class="font-mono text-cyan-300">2 col</span></div>
+                                <input type="range" id="rng-bridge-right-cols" min="1" max="4" step="1" value="2" oninput="setSelectedBridgeProp('rightCols', this.value)" class="w-full accent-cyan-400 h-1.5 bg-zinc-800 rounded-lg cursor-pointer">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-1.5 pt-0.5 text-[10px]">
+                            <button type="button" id="btn-bridge-toggle-hide" onclick="toggleSelectedBridgeHidden()" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-cyan-400 text-zinc-300">Ocultar puente</button>
+                            <button type="button" onclick="resetSelectedBridge()" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-400 hover:text-amber-300">Restablecer</button>
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-zinc-500 leading-snug">Un clic selecciona la foto para reencuadrarla; doble clic o el botón «Cambiar» reemplaza el archivo.</p>
+                </div>
+
+                <div class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-3">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 flex items-center gap-1.5" style="color: var(--ed-accent)">
+                        <i class="fa-solid fa-shield-halved"></i> Reglas Editoriales Estrictas
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] uppercase tracking-wider font-mono text-zinc-500">Bandera (0 ríos)</span>
+                            <span class="text-[9px] font-mono text-zinc-500">Sin estirar huecos</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button onclick="setBodyAlignment('left')" id="btn-align-left" class="py-1.5 px-2 rounded-lg border border-amber-500 bg-amber-500/10 text-amber-400 font-medium flex items-center justify-center gap-1 text-[10.5px]" title="Bandera izquierda clásica">
+                                <i class="fa-solid fa-align-left"></i><span>Izq.</span>
+                            </button>
+                            <button onclick="setBodyAlignment('center')" id="btn-align-center" class="py-1.5 px-2 rounded-lg border border-bordercol bg-zinc-900 text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1 text-[10.5px]" title="Centrado simétrico">
+                                <i class="fa-solid fa-align-center"></i><span>Centro</span>
+                            </button>
+                            <button onclick="setBodyAlignment('right')" id="btn-align-right" class="py-1.5 px-2 rounded-lg border border-bordercol bg-zinc-900 text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1 text-[10.5px]" title="Bandera derecha (marginalia)">
+                                <i class="fa-solid fa-align-right"></i><span>Der.</span>
+                            </button>
+                        </div>
+
+                        <div class="flex items-center justify-between pt-1">
+                            <span class="text-[10px] uppercase tracking-wider font-mono text-zinc-500">Justificados editoriales</span>
+                            <span class="text-[9px] font-mono text-zinc-500">Auto-Guardia</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button onclick="setBodyAlignment('justify')" id="btn-align-justify" class="py-1.5 px-2 rounded-lg border border-bordercol bg-zinc-900 text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1 text-[10.5px]" title="Justificado clásico (última línea a la izquierda)">
+                                <i class="fa-solid fa-align-justify"></i><span>Justif. Izq.</span>
+                            </button>
+                            <button onclick="setBodyAlignment('justify-center')" id="btn-align-justify-center" class="py-1.5 px-2 rounded-lg border border-bordercol bg-zinc-900 text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1 text-[10.5px]" title="Justificado con la última línea centrada">
+                                <i class="fa-solid fa-align-justify"></i><span>Justif. Centro</span>
+                            </button>
+                            <button onclick="setBodyAlignment('justify-right')" id="btn-align-justify-right" class="py-1.5 px-2 rounded-lg border border-bordercol bg-zinc-900 text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1 text-[10.5px]" title="Justificado con la última línea a la derecha">
+                                <i class="fa-solid fa-align-justify"></i><span>Justif. Der.</span>
+                            </button>
+                            <button onclick="setBodyAlignment('justify-all')" id="btn-align-justify-all" class="py-1.5 px-2 rounded-lg border border-bordercol bg-zinc-900 text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1 text-[10.5px]" title="Justificado forzado en todas las líneas, incluida la final">
+                                <i class="fa-solid fa-align-justify"></i><span>Justif. Total</span>
+                            </button>
+                        </div>
+                        <p id="align-mode-hint" class="text-[10px] text-zinc-500 leading-snug">Margen derecho libre y espaciado uniforme entre palabras (0 ríos).</p>
+                    </div>
+
+                    <label class="flex items-center justify-between py-1 cursor-pointer">
+                        <span class="text-zinc-300">Enlace Anti-Huérfanas</span>
+                        <input type="checkbox" id="chk-balance" checked onchange="applyTypographySettings()" class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                    </label>
+
+                    <label class="flex items-center justify-between py-1 cursor-pointer">
+                        <span class="text-zinc-300">Silabeo Español RAE (Mín. 2 letras)</span>
+                        <input type="checkbox" id="chk-hyphens" checked onchange="applyTypographySettings()" class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                    </label>
+
+                    <label class="flex items-center justify-between py-1 cursor-pointer">
+                        <span class="text-zinc-300">Letra Capitular (Drop Cap)</span>
+                        <input type="checkbox" id="chk-dropcap" checked onchange="applyTypographySettings()" class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                    </label>
+                </div>
+
+                <!-- CAMALEÓN EDITORIAL (PALETA + TIPOGRAFÍA DESDE FOTO) -->
+                <div id="chameleon-studio-card" class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2.5">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 flex items-center justify-between" style="color: var(--ed-accent)">
+                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-eye-dropper"></i> Camaleón Editorial</span>
+                        <span id="chameleon-wcag-badge" class="font-mono text-[9px] text-zinc-400">WCAG ≥ 4.5</span>
+                    </div>
+                    <p class="text-[10px] text-zinc-400 leading-snug">Extrae de la foto principal papel, tinta WCAG garantizada, tendencia tipográfica y pareja riso.</p>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" id="btn-chameleon-extract" onclick="extractChameleonFromActivePhoto(true)" class="flex-1 py-1.5 px-2.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-bold text-[10.5px]">Analizar Foto</button>
+                        <label class="flex items-center gap-1 text-[10px] text-zinc-300 cursor-pointer" title="Extraer automáticamente al cambiar foto">
+                            <input type="checkbox" id="chk-chameleon-auto" class="w-3.5 h-3.5 accent-amber-500 rounded cursor-pointer"> Auto
+                        </label>
+                    </div>
+                    <div id="chameleon-preview" class="hidden space-y-2 pt-1 border-t border-zinc-800/80"></div>
+                </div>
+
+                <!-- SIMULADOR DE RISOGRAFÍA -->
+                <div id="riso-studio-card" class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-pink-400 flex items-center gap-1.5"><i class="fa-solid fa-fill-drip"></i> Simulador Risografía</span>
+                        <button type="button" id="btn-riso-toggle" onclick="toggleRisoMode()" class="px-2 py-0.5 rounded border border-zinc-700 bg-zinc-900 text-zinc-300 font-mono text-[10px]">OFF</button>
+                    </div>
+                    <div id="riso-controls" class="space-y-2 text-[10.5px]"></div>
+                </div>
+
+                <!-- RITMO Y TENSIÓN (AUDIO / BPM + REELS ANIMADOS) -->
+                <div id="bpm-studio-card" class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5"><i class="fa-solid fa-wave-square"></i> Ritmo BPM &amp; Reel</span>
+                        <span id="beat-led" class="w-2.5 h-2.5 rounded-full bg-zinc-700 transition-colors"></span>
+                    </div>
+                    <div id="bpm-controls" class="space-y-2 text-[10.5px]"></div>
+                </div>
+
+                <!-- AUDITORÍA SOCIAL MEDIA (visible en modo Redes Sociales) -->
+                <div id="social-audit-panel" class="hidden p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2"></div>
+
+                <!-- AUDITORÍA INFOGRÁFICA (visible en modo Infografía) -->
+                <div id="infographic-audit-panel" class="hidden p-3 rounded-xl bg-zinc-900/70 border border-cyan-500/30 space-y-2"></div>
+
+                <!-- INFORME DE CALIDAD (medido sobre el texto maquetado) -->
+                <div class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 flex items-center gap-1.5" style="color: var(--ed-accent)">
+                        <i class="fa-solid fa-microscope"></i> Informe de calidad
+                    </div>
+                    <p class="text-[10px] text-zinc-500 leading-snug">Medido línea a línea sobre el texto real: huérfanas, viudas, ríos, guiones seguidos, línea base y texto cortado.</p>
+                    <div id="quality-report"></div>
+                </div>
+            </div>
+
+            <!-- TAB 2: RETÍCULA, FORMATOS & GUÍAS SUIZAS -->
+            <div id="panel-grid" class="flex-1 overflow-y-auto p-4 space-y-4 text-xs hidden">
+                <!-- FORMATO DE PAPEL -->
+                <div class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2">
+                    <label class="block text-zinc-200 font-semibold text-[11px] uppercase tracking-wider text-amber-400 flex items-center gap-1.5" style="color: var(--ed-accent)">
+                        <i class="fa-solid fa-file-lines"></i> Formato de Hoja / Pliego
+                    </label>
+                    <select id="drawer-select-paper-format" onchange="setPaperFormat(this.value)" class="w-full bg-zinc-950 border border-bordercol rounded-lg p-2 text-zinc-100 outline-none focus:border-amber-500">
+                        <option value="a4" selected>A4 (210 × 297 mm) — Estándar Editorial</option>
+                        <option value="a3">A3 (297 × 420 mm) — Gran Formato / Póster</option>
+                        <option value="a5">A5 (148 × 210 mm) — Libro / Fanzine</option>
+                        <option value="letter">Carta US (216 × 279 mm) — Magazín Americano</option>
+                        <option value="tabloid">Tabloide (279 × 432 mm) — Periódico / Suplemento</option>
+                        <option value="square">Cuadrado (210 × 210 mm) — Catálogo de Arte</option>
+                    </select>
+                </div>
+
+                <!-- SISTEMA DE RETÍCULA EDITORIAL -->
+                <div class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2">
+                    <label class="block text-zinc-200 font-semibold text-[11px] uppercase tracking-wider text-amber-400 flex items-center gap-1.5" style="color: var(--ed-accent)">
+                        <i class="fa-solid fa-layer-group"></i> Sistema de Retícula
+                    </label>
+                    <select id="select-grid-family" onchange="setGridFamily(this.value)" class="w-full bg-zinc-950 border border-bordercol rounded-lg p-2 text-zinc-100 outline-none focus:border-amber-500">
+                        <option value="modular" selected>1. Modular Suiza (proporcional a la hoja)</option>
+                        <option value="vandegraaf">2. Canónica Medieval (Canon de Van de Graaf & Villard)</option>
+                        <option value="asymmetric_column">3. Multicolumna con Marginalia (Vogue / New Yorker)</option>
+                        <option value="constructivist">4. Vanguardia Constructivista / Bauhaus (El Lissitzky)</option>
+                        <option value="brutalist">5. Brutalismo Jerárquico Puro</option>
+                        <option value="brockmann">6. Müller-Brockmann (retícula derivada de la tipografía)</option>
+                        <option value="collage">7. Collage / Zine Papel Rasgado</option>
+                        <option value="streetwear">8. Editorial Streetwear / Índice Urbano</option>
+                        <option value="riot">9. Swiss-Punk / Cartel Riot</option>
+                    </select>
+                    <p id="grid-family-desc" class="text-[10px] text-zinc-400 leading-snug font-mono bg-zinc-950/70 p-2 rounded-lg border border-bordercol/60">
+                        Retícula suiza proporcional al papel y sus márgenes: limpia, ortogonal y muy versátil.
+                    </p>
+                    <div class="pt-1 border-t border-zinc-800/80 space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] uppercase tracking-wider font-mono text-zinc-500">Plantilla de la página</span>
+                            <div id="template-scope-bar" class="hidden inline-flex items-center rounded-md border border-bordercol bg-zinc-950 p-0.5 text-[9.5px] font-mono">
+                                <button type="button" id="btn-tpl-scope-both" onclick="setTemplateScope('both')" title="Aplicar plantilla a ambas hojas del pliego" class="px-1.5 py-0.5 rounded transition-colors">Ambas</button>
+                                <button type="button" id="btn-tpl-scope-left" onclick="setTemplateScope('left')" title="Aplicar plantilla solo a la hoja izquierda" class="px-1.5 py-0.5 rounded transition-colors">Izq.</button>
+                                <button type="button" id="btn-tpl-scope-right" onclick="setTemplateScope('right')" title="Aplicar plantilla solo a la hoja derecha" class="px-1.5 py-0.5 rounded transition-colors">Der.</button>
+                            </div>
+                        </div>
+                        <div id="template-picker" class="grid grid-cols-3 gap-1.5"></div>
+                    </div>
+                </div>
+
+                <!-- DENSIDAD MODULAR (VISIBLE EN RETÍCULA MODULAR) -->
+                <div id="modular-controls-block">
+                    <label class="block text-zinc-300 font-medium mb-2">Densidad de Grilla Modular</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="setGridMatrix(4, 6)" id="mat-4x6" class="p-2.5 rounded-lg border border-amber-500 bg-amber-500/10 text-amber-400 font-mono text-center">
+                            4 × 6 (24 Módulos)
+                        </button>
+                        <button onclick="setGridMatrix(6, 8)" id="mat-6x8" class="p-2.5 rounded-lg border border-bordercol bg-zinc-900 text-zinc-300 font-mono text-center">
+                            6 × 8 (48 Módulos)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- MÜLLER-BROCKMANN: matrices de campos e información derivada -->
+                <div id="brockmann-controls-block" class="hidden space-y-2">
+                    <label class="block text-zinc-300 font-medium">Campos de la retícula</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="setGridMatrix(4, 5)" id="mat-b-4x5" class="p-2 rounded-lg border border-bordercol bg-zinc-900 text-zinc-300 font-mono text-center text-[11px]">4 × 5<br><span class="text-[9px] opacity-70">20 campos</span></button>
+                        <button onclick="setGridMatrix(4, 6)" id="mat-b-4x6" class="p-2 rounded-lg border border-amber-500 bg-amber-500/10 text-amber-400 font-mono text-center text-[11px]">4 × 6<br><span class="text-[9px] opacity-70">24 campos</span></button>
+                        <button onclick="setGridMatrix(4, 8)" id="mat-b-4x8" class="p-2 rounded-lg border border-bordercol bg-zinc-900 text-zinc-300 font-mono text-center text-[11px]">4 × 8<br><span class="text-[9px] opacity-70">32 campos</span></button>
+                    </div>
+                    <div id="brockmann-score" class="p-2.5 rounded-lg border border-bordercol/60 bg-zinc-950/70 empty:hidden"></div>
+                    <button onclick="generateBrockmannLayout()" id="btn-brockmann-generate" class="w-full py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-[11px] flex items-center justify-center gap-1.5" style="background-color: var(--ed-accent)" title="Genera muchas composiciones sobre la retícula, las puntúa con las reglas de Müller-Brockmann y deja la mejor (los módulos bloqueados no se mueven). También con el botón Aleatorio."><i class="fa-solid fa-wand-magic-sparkles"></i> Generar composición</button>
+                    <button onclick="applySwissStyle()" id="btn-swiss-style" class="w-full py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 font-semibold text-[11px] flex items-center justify-center gap-1.5" title="Neogrotesca para todo, bandera izquierda, sin silabeo ni capitular, sin ajustes de espaciado"><i class="fa-solid fa-font"></i> Aplicar estilo tipográfico suizo</button>
+                    <div id="brockmann-info" class="text-[10.5px] text-zinc-300 leading-snug font-mono bg-zinc-950/70 p-2 rounded-lg border border-bordercol/60 space-y-0.5"></div>
+                    <p class="text-[10px] text-zinc-500 leading-snug">El margen exterior es el mínimo: el inferior absorbe lo que sobre para que cada campo mida líneas enteras. El cuerpo de todos los textos se elige de una serie cerrada (6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 60, 72 pt).</p>
+                </div>
+
+                <div>
+                    <div class="flex justify-between mb-1">
+                        <span class="text-zinc-300 font-medium">Canal / Separación (Gap)</span>
+                        <span id="lbl-gap" class="font-mono text-amber-400">10 px</span>
+                    </div>
+                    <input type="range" id="rng-gap" min="0" max="24" step="2" value="10" oninput="applyGridMetrics()" class="w-full accent-amber-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer">
+                </div>
+
+                <div>
+                    <div class="flex justify-between mb-1">
+                        <span class="text-zinc-300 font-medium">Margen Exterior</span>
+                        <span id="lbl-margin" class="font-mono text-amber-400">22 px</span>
+                    </div>
+                    <input type="range" id="rng-margin" min="8" max="44" step="2" value="22" oninput="applyGridMetrics()" class="w-full accent-amber-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer">
+                </div>
+
+                <!-- LÍNEA BASE SUIZA & SUBMALLAS -->
+                <div class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2.5">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 flex items-center justify-between" style="color: var(--ed-accent)">
+                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-ruler-combined"></i> Ritmo Vertical de Línea Base</span>
+                        <span id="drawer-baseline-badge" class="text-[9px] font-mono uppercase bg-zinc-800 px-1.5 py-0.5 rounded text-zinc-300">Off</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button onclick="toggleBaselineGrid()" id="drawer-btn-baseline" class="py-2 px-2.5 rounded-lg border border-bordercol bg-zinc-900 text-zinc-300 hover:text-white flex items-center justify-center gap-1.5 text-xs transition-colors">
+                            <i class="fa-solid fa-grip-lines text-amber-400"></i> Ver Rejilla
+                        </button>
+                        <button onclick="toggleBaselineSubgrid()" id="drawer-btn-subgrid" class="py-2 px-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-400 hover:text-white flex items-center justify-center gap-1.5 text-xs transition-colors">
+                            <i class="fa-solid fa-bars text-[10px]"></i> Submalla 1/2
+                        </button>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-zinc-300">Paso de Línea Base</span>
+                            <span id="lbl-baseline-step" class="font-mono text-amber-400">18 px (9px sub)</span>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1">
+                            <button onclick="setBaselineStep(14)" id="btn-step-14" class="py-1 rounded bg-zinc-800 text-[10px] font-mono text-zinc-300 hover:text-white">14px</button>
+                            <button onclick="setBaselineStep(16)" id="btn-step-16" class="py-1 rounded bg-zinc-800 text-[10px] font-mono text-zinc-300 hover:text-white">16px</button>
+                            <button onclick="setBaselineStep(18)" id="btn-step-18" class="py-1 rounded bg-amber-500/20 text-[10px] font-mono text-amber-400 font-bold border border-amber-500/40">18px</button>
+                            <button onclick="setBaselineStep(20)" id="btn-step-20" class="py-1 rounded bg-zinc-800 text-[10px] font-mono text-zinc-300 hover:text-white">20px</button>
+                        </div>
+                    </div>
+
+                    <label class="flex items-center justify-between py-1 cursor-pointer border-t border-zinc-800 pt-2">
+                        <div>
+                            <span class="text-zinc-200 font-medium block">Asentar Textos a Línea Base</span>
+                            <span class="text-[9.5px] text-zinc-500">Bloqueo estricto estilo InDesign</span>
+                        </div>
+                        <input type="checkbox" id="chk-snap-baseline" checked onchange="toggleBaselineSnap(this.checked)" class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                    </label>
+
+                    <div class="grid grid-cols-2 gap-1.5 pt-1 border-t border-zinc-800">
+                        <button onclick="toggleRulers()" id="drawer-btn-rulers" class="py-2 px-2 rounded-lg border border-bordercol bg-zinc-900 text-zinc-300 hover:text-white flex items-center justify-between text-[11px] transition-colors">
+                            <span class="flex items-center gap-1"><i class="fa-solid fa-ruler text-zinc-400"></i> Reglas mm</span>
+                            <span id="drawer-rulers-badge" class="text-[8.5px] font-mono uppercase bg-zinc-800 px-1 py-0.5 rounded">Off</span>
+                        </button>
+                        <button onclick="toggleSpreadView()" id="drawer-btn-spread" class="py-2 px-2 rounded-lg border border-bordercol bg-zinc-900 text-zinc-300 hover:text-white flex items-center justify-between text-[11px] transition-colors">
+                            <span class="flex items-center gap-1"><i class="fa-solid fa-book-open text-emerald-400"></i> Pliego</span>
+                            <span id="drawer-spread-badge" class="text-[8.5px] font-mono uppercase bg-zinc-800 px-1 py-0.5 rounded">Simple</span>
+                        </button>
+                    </div>
+
+                    <div id="bleed-preview-controls" class="pt-2 border-t border-zinc-800 space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-zinc-300 text-[11px] flex items-center gap-1.5"><i class="fa-solid fa-crop-simple text-rose-400"></i> Sangrado y marcas en pantalla</span>
+                            <span id="drawer-bleed-badge" class="text-[8.5px] font-mono uppercase bg-zinc-800 px-1.5 py-0.5 rounded text-zinc-400">OFF</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5 text-[10.5px] font-mono">
+                            <button type="button" id="btn-bleed-0" onclick="setBleedPreview(0)" class="py-1 rounded border border-amber-500 bg-amber-500/10 text-amber-400 font-semibold">Off</button>
+                            <button type="button" id="btn-bleed-3" onclick="setBleedPreview(3)" class="py-1 rounded border border-bordercol bg-zinc-900 text-zinc-400 hover:text-white">3 mm</button>
+                            <button type="button" id="btn-bleed-5" onclick="setBleedPreview(5)" class="py-1 rounded border border-bordercol bg-zinc-900 text-zinc-400 hover:text-white">5 mm</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: CONTENIDOS, TEMAS & ARCHIVOS -->
+            <div id="panel-content" class="flex-1 overflow-y-auto p-4 space-y-3.5 text-xs hidden">
+                <!-- SELECTOR DE TEMÁTICA EDITORIAL -->
+                <div class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2">
+                    <label class="block text-zinc-200 font-semibold text-[11px] uppercase tracking-wider text-amber-400 flex items-center gap-1.5" style="color: var(--ed-accent)">
+                        <i class="fa-solid fa-newspaper"></i> Temática Editorial
+                    </label>
+                    <select id="select-editorial-theme" onchange="switchEditorialTheme(this.value)" class="w-full bg-zinc-950 border border-bordercol rounded-lg p-2 text-zinc-100 outline-none focus:border-amber-500">
+                        <option value="architecture" selected>🏛️ Arquitectura & Retícula</option>
+                        <option value="fashion">✂️ Moda & Alta Costura</option>
+                        <option value="music">🎧 Música & Cultura Underground</option>
+                        <option value="technology">🤖 Tecnología & Nuevos Medios</option>
+                        <option value="art">🎨 Arte Contemporáneo & Manifiesto</option>
+                    </select>
+                    <button onclick="applyThematicTextsToCurrentLayout()" class="w-full py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg text-[10.5px] font-medium flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-rotate text-amber-400"></i> Aplicar Textos de la Temática
+                    </button>
+                    <button onclick="matchImagesToText()" class="w-full py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg text-[10.5px] font-medium flex items-center justify-center gap-1.5 transition-colors" title="Elige del banco de la temática las fotos que mejor encajan con el texto de cada hoja">
+                        <i class="fa-solid fa-images text-amber-400"></i> Imágenes según el texto
+                    </button>
+                    <p class="text-[9.5px] text-zinc-500 leading-snug">Al cambiar de temática o renovar los textos, las fotos del banco se eligen solas según lo que dice la hoja. Tus fotos y los módulos bloqueados se conservan; este botón sí sustituye también tus fotos (se puede deshacer).</p>
+                </div>
+
+                <!-- BUSCADOR EN VIVO (WIKIPEDIA / COMMONS) -->
+                <div class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 flex items-center justify-between" style="color: var(--ed-accent)">
+                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-magnifying-glass"></i> Buscar fotos por tema</span>
+                        <span class="font-mono text-[9px] text-zinc-500">Wikipedia</span>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <input type="search" id="web-photo-query" placeholder="Lady Gaga, Bauhaus, Tokio…" onkeydown="if(event.key==='Enter'){event.preventDefault();runWebPhotoSearch();}" class="min-w-0 flex-1 bg-zinc-950 border border-bordercol rounded-lg px-2.5 py-1.5 text-[11px] text-zinc-100 outline-none focus:border-amber-500">
+                        <button type="button" id="btn-web-photo-search" onclick="runWebPhotoSearch()" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-[10.5px] shrink-0" style="background-color: var(--ed-accent)">Buscar</button>
+                    </div>
+                    <div class="flex flex-wrap gap-1">
+                        <button type="button" onclick="runWebPhotoSearch('Lady Gaga')" class="px-1.5 py-0.5 rounded bg-zinc-950 border border-bordercol hover:border-amber-500 text-zinc-300 text-[9.5px]">Lady Gaga</button>
+                        <button type="button" onclick="runWebPhotoSearch('Bauhaus')" class="px-1.5 py-0.5 rounded bg-zinc-950 border border-bordercol hover:border-amber-500 text-zinc-300 text-[9.5px]">Bauhaus</button>
+                        <button type="button" onclick="runWebPhotoSearch('Tokio')" class="px-1.5 py-0.5 rounded bg-zinc-950 border border-bordercol hover:border-amber-500 text-zinc-300 text-[9.5px]">Tokio</button>
+                        <button type="button" onclick="runWebPhotoSearch('Daft Punk')" class="px-1.5 py-0.5 rounded bg-zinc-950 border border-bordercol hover:border-amber-500 text-zinc-300 text-[9.5px]">Daft Punk</button>
+                    </div>
+                    <div id="web-photo-status" class="text-[10px] text-zinc-400 leading-snug">Busca un artista, ciudad, movimiento o tema (p. ej. Lady Gaga, Bauhaus, Tokio).</div>
+                    <div id="web-photo-results" class="grid grid-cols-3 gap-1.5"></div>
+                    <button type="button" id="btn-web-apply-all" onclick="applyWebPhotosToAll()" disabled class="w-full py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-[10.5px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed">
+                        <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i> Rellenar todas las hojas
+                    </button>
+                </div>
+
+                <!-- ÁLBUM LOCAL POR LOTE -->
+                <div class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 flex items-center justify-between" style="color: var(--ed-accent)">
+                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-folder-plus"></i> Álbum local (lote)</span>
+                        <span id="album-count" class="font-mono text-[9px] text-zinc-400">0</span>
+                    </div>
+                    <button type="button" id="album-dropzone" onclick="document.getElementById('album-files-input').click()" class="w-full border border-dashed border-zinc-700 hover:border-amber-500 rounded-xl p-3 text-center text-[10.5px] text-zinc-400 hover:text-zinc-200 bg-zinc-950/60 transition-colors cursor-pointer">
+                        <i class="fa-solid fa-cloud-arrow-up text-amber-400 mr-1.5"></i> Arrastra varias fotos aquí o haz clic para elegir
+                    </button>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button type="button" id="btn-album-apply-all" onclick="applyAlbumToAll()" disabled class="col-span-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-[10.5px] font-medium disabled:opacity-40 disabled:cursor-not-allowed">Repartir en hojas</button>
+                        <button type="button" id="btn-album-clear" onclick="clearUserAlbum()" disabled class="py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-bordercol text-zinc-400 text-[10.5px] disabled:opacity-40 disabled:cursor-not-allowed">Vaciar</button>
+                    </div>
+                    <div id="user-album-grid" class="grid grid-cols-3 gap-1.5"></div>
+                </div>
+
+                <!-- CRÉDITOS DE IMÁGENES -->
+                <div class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 flex items-center justify-between" style="color: var(--ed-accent)">
+                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-camera"></i> Créditos de imágenes</span>
+                        <button onclick="copyImageCredits()" class="text-[9.5px] normal-case font-medium px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700">Copiar</button>
+                    </div>
+                    <p class="text-[9.5px] text-zinc-500 leading-snug">Todas son de dominio público o CC0 (no exigen atribución). Se listan por transparencia, con su enlace de origen.</p>
+                    <ul id="image-credits" class="space-y-1 text-[10px] text-zinc-400"></ul>
+                </div>
+
+                <!-- EXPORTACIÓN & PROYECTOS -->
+                <div class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 flex items-center gap-1.5" style="color: var(--ed-accent)">
+                        <i class="fa-solid fa-folder-open"></i> Producción & Archivo
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button onclick="exportPageAsPNG()" class="py-2 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold flex items-center justify-center gap-1 text-[10.5px] transition-colors col-span-2 shadow" style="background-color: var(--ed-accent)">
+                            <i class="fa-solid fa-file-image"></i> Descargar PNG 300 DPI
+                        </button>
+                        <button onclick="openPdfDialog()" class="py-2 px-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 font-bold flex items-center justify-center gap-1 text-[10.5px] transition-colors col-span-2" title="Texto real, tipografías incrustadas, imágenes con su tratamiento; una página por hoja">
+                            <i class="fa-solid fa-file-pdf text-amber-400"></i> PDF vectorial · imprenta…
+                        </button>
+                        <button onclick="exportProjectJSON()" class="py-1.5 px-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 font-medium flex items-center justify-center gap-1 text-[10.5px] transition-colors" title="Guardar todo el pliego en un archivo .json">
+                            <i class="fa-solid fa-download text-zinc-400"></i> Guardar .JSON
+                        </button>
+                        <button onclick="triggerProjectImport()" class="py-1.5 px-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 font-medium flex items-center justify-center gap-1 text-[10.5px] transition-colors" title="Cargar un pliego guardado previamente">
+                            <i class="fa-solid fa-upload text-zinc-400"></i> Cargar .JSON
+                        </button>
+                    </div>
+                </div>
+
+                <!-- EDITOR DE DATOS INFOGRÁFICOS (visible en modo Infografía) -->
+                <div id="infographic-editor-card" class="hidden p-3 rounded-xl bg-zinc-900/70 border border-cyan-500/30 space-y-2.5"></div>
+
+                <!-- CAPA LIBRE OVERPRINT: PEGATINAS, SELLOS, CÓDIGOS DE BARRAS Y QR -->
+                <div id="overprint-studio-card" class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2.5">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-cyan-400 flex items-center justify-between">
+                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-stamp"></i> Overprint (Sellos, QR &amp; Stickers)</span>
+                        <span id="overprint-count" class="font-mono text-[9px] text-zinc-400">0</span>
+                    </div>
+                    <div id="overprint-palette" class="grid grid-cols-3 gap-1"></div>
+                    <div class="flex items-center justify-between gap-2 pt-1 border-t border-zinc-800">
+                        <label class="flex items-center gap-1.5 text-[10.5px] text-zinc-300 cursor-pointer">
+                            <input type="checkbox" id="chk-overprint-magnet" checked onchange="toggleOverprintMagnet(this.checked)" class="w-3.5 h-3.5 accent-amber-500 rounded cursor-pointer"> Imán a esquinas
+                        </label>
+                        <button type="button" onclick="clearOverprints()" class="text-[10px] text-zinc-400 hover:text-rose-400 underline">Vaciar capa</button>
+                    </div>
+                    <div id="overprint-inspector" class="hidden space-y-2 pt-2 border-t border-zinc-800 text-[10.5px]"></div>
+                </div>
+
+                <!-- DISEÑOS FAVORITOS -->
+                <div class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 flex items-center justify-between" style="color: var(--ed-accent)">
+                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-star"></i> Diseños favoritos</span>
+                        <span id="fav-count" class="font-mono text-[9px] text-zinc-400">0</span>
+                    </div>
+                    <p class="text-[10px] text-zinc-500 leading-snug">Guardan tipografía, retícula, plantillas, papel y paleta; no los textos ni las fotos.</p>
+                    <button onclick="saveFavorite()" class="w-full py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 font-medium flex items-center justify-center gap-1.5 text-[11px] transition-colors">
+                        <i class="fa-solid fa-star text-amber-400"></i> Guardar diseño actual
+                    </button>
+                    <div id="favorites-list" class="space-y-2"></div>
+                </div>
+
+                <div class="bg-zinc-900/50 border border-bordercol p-2.5 rounded-xl text-zinc-400 text-[11px] leading-relaxed flex items-center gap-2">
+                    <i class="fa-solid fa-hand-pointer text-amber-500 shrink-0" style="color: var(--ed-accent)"></i>
+                    <span><strong>Mueve</strong> un módulo con su asa <i class="fa-solid fa-up-down-left-right text-[9px]"></i> (o <kbd>Alt</kbd>+arrastrar) y <strong>redimensiónalo</strong> por bordes y esquinas: se ajusta a las columnas. Con <kbd>Mayús</kbd> al soltar sobre otro módulo, se intercambian.</span>
+                </div>
+
+                <div id="modules-inspector-list" class="space-y-2"></div>
+            </div>
+
+            <div class="p-3 border-t border-bordercol bg-black/40 text-[11px] text-zinc-400 flex items-center justify-between">
+                <div class="flex items-center gap-1.5">
+                    <span id="sidebar-format-footer">100% Cobertura · A4</span>
+                    <span class="text-zinc-600">•</span>
+                    <button onclick="resetToDefaultLayout()" class="text-zinc-400 hover:text-amber-400 underline transition-colors cursor-pointer" title="Restablecer pliego original y limpiar guardado local">Restablecer</button>
+                </div>
+                <button onclick="randomizeEditorialLayout()" class="text-amber-400 hover:underline font-medium" style="color: var(--ed-accent)">
+                    <i class="fa-solid fa-dice mr-1"></i>Randomizar
+                </button>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Librerías puras (probadas con Node en /tests) -->
+    <script src="js/lib/text.js"></script>
+    <script src="js/lib/imagematch.js"></script>
+    <script src="js/lib/photosearch.js"></script>
+    <script src="js/lib/project.js"></script>
+    <script src="js/lib/image.js"></script>
+    <script src="js/lib/quality.js"></script>
+    <script src="js/lib/pdf-utils.js"></script>
+    <script src="js/lib/zine.js"></script>
+    <script src="js/lib/magazine.js"></script>
+    <script src="js/lib/social.js"></script>
+    <script src="js/lib/infographic.js"></script>
+    <script src="js/lib/instagram-client.js"></script>
+    <script src="js/lib/brockmann.js"></script>
+    <script src="js/lib/layoutgen.js"></script>
+    <script src="js/lib/aitext.js"></script>
+    <script src="js/lib/zip.js"></script>
+    <script src="js/lib/qr.js"></script>
+    <script src="js/lib/gif.js"></script>
+    <script src="js/lib/chameleon.js"></script>
+    <script src="js/lib/riso.js"></script>
+    <script src="js/lib/overprint.js"></script>
+    <script src="js/lib/studio3d.js"></script>
+    <script src="js/lib/sequencer.js"></script>
+    <!-- Datos -->
+    <script src="js/data/themes.js"></script>
+    <script src="js/data/layouts.js"></script>
+    <script src="js/data/image-bank.js"></script>
+    <!-- Imágenes de la temática por defecto: de forma síncrona, para que el primer dibujo ya las lleve. El resto se carga bajo demanda. -->
+    <script src="js/data/images/architecture.js"></script>
+    <!-- Aplicación -->
+    <script src="js/state.js"></script>
+    <script src="js/palettes.js"></script>
+    <script src="js/images.js"></script>
+    <script src="js/media.js"></script>
+    <script src="js/zine.js"></script>
+    <script src="js/magazine.js"></script>
+    <script src="js/social.js"></script>
+    <script src="js/infographic.js"></script>
+    <script src="js/instagram.js"></script>
+    <script src="js/aitext.js"></script>
+    <script src="js/favorites.js"></script>
+    <script src="js/compare.js"></script>
+    <script src="js/pages.js"></script>
+    <script src="js/stage.js"></script>
+    <script src="js/quality.js"></script>
+    <script src="js/typography.js"></script>
+    <script src="js/render.js"></script>
+    <script src="js/actions.js"></script>
+    <script src="js/layout-edit.js"></script>
+    <script src="js/export.js"></script>
+    <script src="js/pdf.js"></script>
+    <script src="js/pdf-layers.js"></script>
+    <script src="js/report.js"></script>
+    <script src="js/autofix.js"></script>
+    <script src="js/generator.js"></script>
+    <script src="js/export-check.js"></script>
+    <script src="js/presentation.js"></script>
+    <script src="js/chameleon.js"></script>
+    <script src="js/riso.js"></script>
+    <script src="js/overprint.js"></script>
+    <script src="js/studio3d.js"></script>
+    <script src="js/sequencer.js"></script>
+    <script src="js/shortcuts.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "atelier-instagram": {
+      "command": "node",
+      "args": [
+        "D:/TIPOGRAFIA/mcp-instagram/mcp-server.js"
+      ]
+    }
+  }
+}
