@@ -70,6 +70,7 @@
             <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
                 <div id="ai-modal-title" class="flex items-center gap-2 font-bold text-sm text-zinc-100">
                     <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i> Contenido con IA
+                    <span id="ai-scope-badge" class="ml-2 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 font-mono text-[10px] font-semibold"></span>
                 </div>
                 <button onclick="closeAiDialog()" aria-label="Cerrar" class="text-zinc-400 hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
             </div>
@@ -78,7 +79,7 @@
                 <div class="text-[10px] uppercase tracking-wider text-amber-400 font-mono">1 · Tu tema o tu texto</div>
                 <textarea id="ai-topic" rows="3" oninput="aiRefreshPrompt()" placeholder="Escribe el tema o pega tu texto. Ejemplo: historia del jazz en Nueva Orleans, en tono divulgativo" class="w-full bg-zinc-950 border border-bordercol rounded-lg p-2.5 text-zinc-100 outline-none focus:border-amber-500 resize-y"></textarea>
                 <div class="flex items-center justify-between gap-3">
-                    <p class="text-[10.5px] text-zinc-500 leading-snug">El prompt se adapta al modo actual (página, pliego o fanzine) y a los módulos que muestra cada página, con su máximo de caracteres.</p>
+                    <p class="text-[10.5px] text-zinc-500 leading-snug">El prompt se adapta al modo actual (página simple, doble pliego, revista, fanzine, redes o infografía) y a los módulos que muestra cada página, con su máximo de caracteres.</p>
                     <button onclick="aiCopyPrompt()" class="shrink-0 bg-amber-500 hover:bg-amber-400 text-black font-bold px-3 py-2 rounded-lg text-xs flex items-center gap-1.5" style="background-color: var(--ed-accent)"><i class="fa-solid fa-copy"></i> Copiar prompt</button>
                 </div>
                 <details class="text-[11px] text-zinc-400"><summary class="cursor-pointer hover:text-zinc-200">Ver el prompt</summary>

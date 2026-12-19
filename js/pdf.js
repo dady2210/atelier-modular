@@ -517,8 +517,8 @@ function updatePdfSummary() {
     const mm = (pt) => Math.round(ptToMm(pt) * 10) / 10;
     const pages = zineActive()
         ? (readZineDialog().poster ? 2 : 1)
-        : (isMag ? (mo.order === 'booklet' ? saddleStitchSheets(state.magazine.count).length : state.magazine.count) : (isSocial ? state.social.count : (isInfog ? state.infographic.count : (state.viewMode === 'spread' ? 2 : 1))));
-    const techPages = isMag ? state.magazine.count : (isSocial ? state.social.count : (isInfog ? state.infographic.count : pages));
+        : (isMag ? (mo.order === 'booklet' ? saddleStitchSheets(state.magazine.count).length : state.magazine.count) : (isSocial ? state.social.count : (isInfog ? ((typeof infographicIsSpread === 'function' && infographicIsSpread()) ? 2 : state.infographic.count) : (state.viewMode === 'spread' ? 2 : 1))));
+    const techPages = isMag ? state.magazine.count : (isSocial ? state.social.count : (isInfog ? ((typeof infographicIsSpread === 'function' && infographicIsSpread()) ? 2 : state.infographic.count) : pages));
     const plural = pages > 1 ? 's' : '';
     const techPlural = techPages > 1 ? 's' : '';
     const lines = [];

@@ -211,12 +211,13 @@
      *   pages: [{ label, fields: [{ tag, max }] }]  (tag canónico; max = caracteres, o null)
      *   themes: [{ id, name }] para la etiqueta [TEMA] (opcional).
      */
-    function buildAiPrompt({ topic, pages, themes = [], mode = 'editorial' }) {
+    function buildAiPrompt({ topic, pages, themes = [], mode = 'editorial', spread = false }) {
         const lines = [];
         const subject = String(topic || '').trim() || '[ESCRIBE AQUÍ TU TEMA O TU TEXTO]';
         const isInfog = mode === 'infographic';
         if (isInfog) {
-            lines.push('Eres diseñador de información y editor de datos (escuela Tufte, Alberto Cairo e Isabel Meirelles). Escribe en español el contenido estructurado de una INFOGRAFÍA de ' + pages.length + (pages.length === 1 ? ' lámina' : ' placas') + ' sobre lo siguiente:');
+            const scope = spread && pages.length === 2 ? '2 páginas (doble pliego)' : (pages.length + (pages.length === 1 ? ' lámina' : ' placas'));
+            lines.push('Eres diseñador de información y editor de datos (escuela Tufte, Alberto Cairo e Isabel Meirelles). Escribe en español el contenido estructurado de una INFOGRAFÍA de ' + scope + ' sobre lo siguiente:');
         } else {
             lines.push('Eres redactor editorial. Escribe en español el contenido de una publicación maquetada de ' + pages.length + (pages.length === 1 ? ' página' : ' páginas') + ' sobre lo siguiente:');
         }

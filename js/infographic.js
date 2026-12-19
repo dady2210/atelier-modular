@@ -16,9 +16,47 @@ function infographicIndexOfKey(page) {
 
 let infogEditorPage = 'right';
 
+function infographicIsSpread() {
+    if (!infographicActive()) return false;
+    const spec = INFOGRAPHIC_FORMATS[normalizeInfographicFormat(state.infographic.format)];
+    if (!spec || spec.isIg || !spec.supportsSpread) return false;
+    return !!(state.infographic.spread || state.viewMode === 'spread');
+}
+
+function infographicLeftHasContent() {
+    const leftSlots = (state.left && state.left.currentSlots) || {};
+    const hasInfogSlot = !!(leftSlots.kpiStrip || leftSlots.chartPrimary || leftSlots.chartSecondary || leftSlots.dataTimeline);
+    const hasSeries = !!(state.left && state.left.modules && state.left.modules.chartPrimary
+        && Array.isArray(state.left.modules.chartPrimary.series)
+        && state.left.modules.chartPrimary.series.length > 0);
+    return hasInfogSlot && hasSeries;
+}
+
+function ensureInfographicSpreadSync() {
+    if (!infographicActive()) return;
+    const inf = state.infographic;
+    const spec = INFOGRAPHIC_FORMATS[normalizeInfographicFormat(inf.format)];
+    if (!spec || !spec.supportsSpread) {
+        inf.spread = false;
+        state.viewMode = 'single';
+        return;
+    }
+    if (state.viewMode === 'spread' && !inf.spread) inf.spread = true;
+    if (inf.spread && state.viewMode !== 'spread') state.viewMode = 'spread';
+    if (inf.spread && !infographicLeftHasContent()) {
+        const pair = planInfographicDataset(state.currentTheme, { format: inf.format, spread: true });
+        const leftRec = infographicBuildRecord(0, pair[0], null, inf.format, { orientation: inf.orientation, spreadSide: 'left' });
+        infographicLoad(state.left, leftRec);
+        state.left.currentTemplateIndex = 0;
+        state.left.mirrorHorizontal = false;
+        const lTpl = infographicTemplatesList('left')[0];
+        if (lTpl) applyTemplateSlots(lTpl.slots, state.cols, state.rows, 'left');
+    }
+}
+
 function infographicPageKeys() {
     if (!infographicActive()) return [];
-    if (state.infographic.spread && state.viewMode === 'spread') return ['left', 'right'];
+    if (infographicIsSpread()) return ['left', 'right'];
     return Array.from({ length: state.infographic.count }, (_, i) => 'infog-' + i);
 }
 
@@ -33,7 +71,7 @@ function infographicTemplatesList(page = 'right') {
     const inf = infographicActive() ? state.infographic : null;
     const fmt = inf ? inf.format : 'poster_a4';
     const orientation = inf ? normalizeInfographicOrientation(inf.orientation, fmt) : 'portrait';
-    const spreadSide = inf && inf.spread ? (page === 'left' ? 'left' : 'right') : null;
+    const spreadSide = infographicIsSpread() ? (page === 'left' ? 'left' : 'right') : null;
     return infographicTemplatesFor(fmt, { orientation, spreadSide });
 }
 
@@ -43,7 +81,7 @@ function infographicDefaultTemplateIndex(index, total, format) {
 }
 
 function infogEditorTargetPage() {
-    return (infographicActive() && state.infographic.spread && infogEditorPage === 'left') ? 'left' : 'right';
+    return (infographicIsSpread() && infogEditorPage === 'left') ? 'left' : 'right';
 }
 
 function setInfographicEditorPage(page) {
@@ -416,10 +454,8 @@ function toggleInfographicSpread() {
     inf.spread = nextSpread;
     state.viewMode = nextSpread ? 'spread' : 'single';
     if (nextSpread) {
-        const pair = planInfographicDataset(state.currentTheme, { format: inf.format, spread: true });
-        const leftHasInfog = state.left && state.left.modules && state.left.modules.deck && state.left.modules.deck.kicker === 'INFOGRAFÍA & DATOS'
-            && state.left.modules.chartPrimary && Array.isArray(state.left.modules.chartPrimary.series) && state.left.modules.chartPrimary.series.length > 0;
-        if (!leftHasInfog) {
+        if (!infographicLeftHasContent()) {
+            const pair = planInfographicDataset(state.currentTheme, { format: inf.format, spread: true });
             const leftRec = infographicBuildRecord(0, pair[0], null, inf.format, { orientation: inf.orientation, spreadSide: 'left' });
             infographicLoad(state.left, leftRec);
         }
@@ -925,7 +961,7 @@ function infographicWithSlides(fn) {
 }
 
 async function captureInfographicSlidePngBytes() {
-    const isSpread = !!(state.infographic && state.infographic.spread && state.viewMode === 'spread');
+    const isSpread = infographicIsSpread();
     const size = isSpread ? getStageDesignSize() : getSheetDesignSize();
     const spec = INFOGRAPHIC_FORMATS[normalizeInfographicFormat(state.infographic.format)];
     const scale = spec.isIg
@@ -1001,7 +1037,7 @@ async function buildInfographicPdfBytes(opts) {
     const trimMm = { w: fmt.wMm, h: fmt.hMm };
     const ctx = { doc, fonts: new Map(), warnings: new Set(), failedImages: 0 };
 
-    if (inf.spread && state.viewMode === 'spread') {
+    if (infographicIsSpread()) {
         const sheets = ['left', 'right'];
         for (let i = 0; i < sheets.length; i++) {
             const pdfPage = doc.addPage([layout.pageW, layout.pageH]);

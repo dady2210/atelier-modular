@@ -303,3 +303,51 @@ test('infographic: ATLAS NATIVO unidades largas, isotype/bars sin recortes y aud
     assert.match(ovCheck.detail, /Gráfico 1/);
     assert.ok(withOverflow.score < 100);
 });
+
+test('project + aitext: invariantes viewMode↔modo y prompt IA en doble pliego', () => {
+    // Caso legado reportado en captura: viewMode='spread' sin campo spread en infographic
+    const legacy = sanitizeProject({
+        paperFormat: 'a4l',
+        viewMode: 'spread',
+        infographic: { format: 'poster_a4', orientation: 'landscape', style: 'editorial_swiss', dataPalette: 'okabe_ito', count: 1, cur: 0 }
+    }, CTX);
+    assert.equal(legacy.ok, true);
+    assert.equal(legacy.state.infographic.spread, true);
+    assert.equal(legacy.state.viewMode, 'spread');
+
+    // spread explícito en false fuerza viewMode='single'
+    const explicitSingle = sanitizeProject({
+        viewMode: 'spread',
+        infographic: { format: 'poster_a4', spread: false, style: 'editorial_swiss', dataPalette: 'okabe_ito', count: 1, cur: 0 }
+    }, CTX);
+    assert.equal(explicitSingle.state.infographic.spread, false);
+    assert.equal(explicitSingle.state.viewMode, 'single');
+
+    // Modos de placa única siempre fuerzan viewMode='single'
+    const zineForced = sanitizeProject({ viewMode: 'spread', zine: { cur: 0 } }, CTX);
+    assert.equal(zineForced.state.viewMode, 'single');
+    const socialForced = sanitizeProject({ viewMode: 'spread', social: { kind: 'carousel', count: 5, cur: 0 } }, CTX);
+    assert.equal(socialForced.state.viewMode, 'single');
+    for (const igFmt of ['ig_feed', 'ig_carousel', 'ig_story']) {
+        const igRes = sanitizeProject({
+            viewMode: 'spread',
+            infographic: { format: igFmt, spread: true, style: 'editorial_swiss', dataPalette: 'okabe_ito', count: igFmt === 'ig_carousel' ? 5 : 1, cur: 0 }
+        }, CTX);
+        assert.equal(igRes.state.infographic.spread, false);
+        assert.equal(igRes.state.viewMode, 'single');
+    }
+
+    // Prompt de doble pliego infográfico
+    const prompt = buildAiPrompt({
+        topic: 'Fenómeno El Niño',
+        mode: 'infographic',
+        spread: true,
+        pages: [
+            { number: 1, label: 'infografía pág. izquierda', fields: [{ tag: 'TITULAR', max: 60 }, { tag: 'GRAFICO1' }] },
+            { number: 2, label: 'infografía pág. derecha', fields: [{ tag: 'TITULAR', max: 60 }, { tag: 'PASOS' }, { tag: 'FUENTE', max: 200 }] }
+        ]
+    });
+    assert.match(prompt, /2 páginas \(doble pliego\)/);
+    assert.match(prompt, /\[PÁGINA 1\] \(infografía pág\. izquierda\)/);
+    assert.match(prompt, /\[PÁGINA 2\] \(infografía pág\. derecha\)/);
+});

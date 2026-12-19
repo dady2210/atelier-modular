@@ -48,6 +48,14 @@ function applyAllFromState() {
     renderPaletteControls();
     applyBaselineGrid(state.showBaselineGrid, false);
     applyRulers(state.showRulers, false);
+    if (zineActive() || (typeof socialActive === 'function' && socialActive())) {
+        state.viewMode = 'single';
+    } else if (typeof magazineActive === 'function' && magazineActive()) {
+        const s = typeof magCurrentSpread === 'function' ? magCurrentSpread() : null;
+        state.viewMode = (s && s.left !== null) ? 'spread' : 'single';
+    } else if (typeof infographicActive === 'function' && infographicActive() && typeof ensureInfographicSpreadSync === 'function') {
+        ensureInfographicSpreadSync();
+    }
     applySpreadMode(state.viewMode, false, false);
     applyGuidesVisibility();
 

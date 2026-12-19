@@ -684,6 +684,23 @@
             }
         }
 
+        // Invariante entre modo activo y vista simple/doble pliego.
+        if (out.zine) {
+            out.viewMode = 'single';
+        } else if (out.social) {
+            out.viewMode = 'single';
+        } else if (out.infographic) {
+            const isIg = out.infographic.format.startsWith('ig_');
+            if (isIg) {
+                out.infographic.spread = false;
+                out.viewMode = 'single';
+            } else if (out.viewMode === 'spread' && !hasOwn(src.infographic, 'spread')) {
+                out.infographic.spread = true;
+            } else {
+                out.viewMode = out.infographic.spread ? 'spread' : 'single';
+            }
+        }
+
         const recognised = Object.keys(out).length > 0;
         if (!recognised) return fail('El archivo no contiene datos de proyecto reconocibles');
         return { ok: true, state: out, warnings };

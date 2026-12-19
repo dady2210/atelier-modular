@@ -466,8 +466,135 @@ function startMockExternal() {
         assert.equal(await ev('state.viewMode'), 'single');
         await ev('exitInfographic()');
 
+        // 9. Verificación integral del prompt IA y badge de alcance en TODOS los modos + regresión legacy spread
+        const checkAiPrompt = async (label, expectedPages, expectPoster, badgeRe) => {
+            await ev('openAiDialog()');
+            await b.sleep(80);
+            const info = await J(`({
+                prompt: document.getElementById('ai-prompt').value,
+                badge: document.getElementById('ai-scope-badge').textContent,
+                count: aiTargets().length
+            })`);
+            await ev('closeAiDialog()');
+            for (let i = 1; i <= expectedPages; i++) {
+                assert.ok(info.prompt.includes('[PÁGINA ' + i + ']'), `${label}: falta [PÁGINA ${i}] en prompt`);
+            }
+            assert.equal(info.prompt.includes('[PÁGINA ' + (expectedPages + 1) + ']'), false, `${label}: no debe pedir [PÁGINA ${expectedPages + 1}]`);
+            assert.equal(info.prompt.includes('[REVERSO]'), expectPoster, `${label}: [REVERSO] inesperado`);
+            assert.equal(info.count, expectedPages + (expectPoster ? 1 : 0), `${label}: aiTargets().length incorrecto`);
+            assert.match(info.badge, badgeRe, `${label}: badge="${info.badge}"`);
+            return info;
+        };
+
+        // 9.1 Página simple
+        if (await ev('state.viewMode') === 'spread') await ev('toggleSpreadView()');
+        await b.sleep(100);
+        await checkAiPrompt('Normal simple', 1, false, /1 página/);
+
+        // 9.2 Doble pliego normal
+        await ev('toggleSpreadView()');
+        await b.sleep(120);
+        await checkAiPrompt('Normal doble pliego', 2, false, /2 páginas/);
+        await ev('toggleSpreadView()');
+
+        // 9.3 Revista (4 páginas)
+        await ev('enterMagazine(4)');
+        await b.sleep(150);
+        await checkAiPrompt('Revista 4p', 4, false, /4 páginas/);
+        await ev('exitMagazine()');
+
+        // 9.4 Fanzine (8 páginas + reverso)
+        await ev('zineEnter()');
+        await b.sleep(150);
+        await checkAiPrompt('Fanzine', 8, true, /8 páginas \+ reverso/);
+        await ev('zineExit()');
+
+        // 9.5 Redes sociales carrusel (5 placas)
+        await ev("enterSocial('carousel')");
+        await b.sleep(150);
+        await checkAiPrompt('Redes carrusel', 5, false, /5 placas/);
+        await ev('exitSocial()');
+
+        // 9.6 Infografía simple
+        await ev("enterInfographic('poster_a4')");
+        await b.sleep(150);
+        await checkAiPrompt('Infografía simple', 1, false, /1 lámina/);
+
+        // 9.7 Infografía carrusel IG (5 placas)
+        await ev("setInfographicFormat('ig_carousel')");
+        await b.sleep(150);
+        await checkAiPrompt('Infografía carrusel IG', 5, false, /5 placas/);
+
+        // 9.8 Infografía doble página vertical y horizontal (A4L) + aplicación de respuesta de 2 páginas
+        await ev("setInfographicFormat('poster_a4'); toggleInfographicSpread();");
+        await b.sleep(200);
+        const infSpV = await checkAiPrompt('Infografía doble vertical', 2, false, /2 páginas · Infografía \(doble pliego\)/);
+        assert.match(infSpV.prompt, /2 páginas \(doble pliego\)/);
+        await ev('toggleInfographicOrientation()');
+        await b.sleep(200);
+        await checkAiPrompt('Infografía doble horizontal A4L', 2, false, /2 páginas · Infografía \(doble pliego\)/);
+
+        await ev('openAiDialog()');
+        await ev(`(() => {
+            document.getElementById('ai-reply').value = [
+                '[PÁGINA 1]',
+                '[TITULAR]', 'EL NIÑO: ORIGEN EN EL PACÍFICO',
+                '[GRAFICO1]', 'anatomy | Anatomía del evento | % | Vientos=70; Temp=90 | Síntesis izq',
+                '[PÁGINA 2]',
+                '[TITULAR]', 'IMPACTO EN LLUVIAS Y COSECHAS',
+                '[PASOS]', '1 | Calentamiento | Sube temperatura; 2 | Lluvias | Aumenta caudal',
+                '[FUENTE]', 'NOAA y SMN, síntesis ilustrativa 2026.'
+            ].join('\\n');
+            aiUnderstandReply();
+        })()`);
+        await JA('aiApplyReply().then(() => true)');
+        await b.sleep(150);
+        assert.equal(await ev('state.left.modules.headline.text'), 'EL NIÑO: ORIGEN EN EL PACÍFICO');
+        assert.equal(await ev('state.modules.headline.text'), 'IMPACTO EN LLUVIAS Y COSECHAS');
+        assert.match(await ev('state.modules.colophon.text'), /NOAA y SMN/);
+
+        // 9.9 Regresión exacta de la captura: sesión legada con viewMode='spread' sin propiedad spread y página izquierda editorial
+        await ev(`(() => {
+            const payload = buildPayload();
+            payload.viewMode = 'spread';
+            payload.paperFormat = 'a4l';
+            payload.left = {
+                currentTemplateIndex: 0,
+                mirrorHorizontal: false,
+                currentSlots: {
+                    headline: { c: 1, cs: 4, r: 1, rs: 2 },
+                    body1: { c: 1, cs: 4, r: 3, rs: 4 }
+                },
+                modules: {
+                    headline: { text: 'LADY GAGA EDITORIAL VIEJA' },
+                    body1: { text: 'Texto editorial viejo' }
+                }
+            };
+            delete payload.infographic.spread;
+            payload.infographic.format = 'poster_a4';
+            payload.infographic.orientation = 'landscape';
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+            loadStateFromLocalStorage();
+            applyAllFromState();
+        })()`);
+        await b.sleep(250);
+        const reg = await J(`({
+            spread: state.infographic.spread,
+            viewMode: state.viewMode,
+            btnText: document.getElementById('btn-infog-spread')?.textContent?.trim() || '',
+            leftHasChart: !!state.left.currentSlots.chartPrimary || !!state.left.currentSlots.kpiStrip || !!state.left.currentSlots.chartSecondary,
+            leftHeadline: state.left.modules.headline.text
+        })`);
+        assert.equal(reg.spread, true, 'Regresión: legacy viewMode=spread debe promover infographic.spread=true');
+        assert.equal(reg.viewMode, 'spread');
+        assert.match(reg.btnText, /Doble Pág\./);
+        assert.equal(reg.leftHasChart, true, 'Regresión: página izquierda editorial obsoleta debe sembrarse con módulos de infografía');
+        assert.notEqual(reg.leftHeadline, 'LADY GAGA EDITORIAL VIEJA');
+        await checkAiPrompt('Regresión legacy spread captura', 2, false, /2 páginas · Infografía \(doble pliego\)/);
+        await ev('exitInfographic()');
+
         assert.deepEqual(b.errors(), []);
-        console.log('PASS infographic e2e (editor texto en todos los modos, orientación horizontal, doble página, 11 gráficos incl. 4 creativos, preset Creativa, IA, PDF/PNG, IG infografía + fanzine, 0 errores)');
+        console.log('PASS infographic e2e (editor texto en todos los modos, orientación horizontal, doble página, 11 gráficos incl. 4 creativos, preset Creativa, IA en los 9 modos + regresión legacy spread, PDF/PNG, IG infografía + fanzine, 0 errores)');
     } finally {
         await b.close();
         await new Promise(r => bridge.close(r));

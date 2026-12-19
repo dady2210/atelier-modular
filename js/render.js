@@ -45,6 +45,7 @@ function pageTag(page) {
         return String((state.social.cur || 0) + 1);
     }
     if (typeof infographicActive === 'function' && infographicActive()) {
+        if (typeof infographicIsSpread === 'function' && infographicIsSpread()) return page === 'right' ? '2' : '1';
         if (typeof isInfographicPageKey === 'function' && isInfographicPageKey(page)) return String(infographicIndexOfKey(page) + 1);
         return String((state.infographic.cur || 0) + 1);
     }

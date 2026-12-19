@@ -34,9 +34,11 @@ function aiTargets() {
             label: 'placa ' + socialSlideRole(i, state.social.count, state.social.kind)
         }));
     } else if (typeof infographicActive === 'function' && infographicActive()) {
+        if (typeof ensureInfographicSpreadSync === 'function') ensureInfographicSpreadSync();
+        const isInfogSpread = typeof infographicIsSpread === 'function' && infographicIsSpread();
         list = infographicPageKeys().map((key, i) => ({
             key, number: i + 1,
-            label: state.infographic.spread
+            label: isInfogSpread
                 ? (key === 'left' ? 'infografía pág. izquierda' : 'infografía pág. derecha')
                 : (state.infographic.format === 'ig_carousel' ? `lámina infográfica ${i + 1}` : 'infografía principal')
         }));
@@ -115,15 +117,37 @@ function aiThemeList() {
     return Object.keys(EDITORIAL_THEMES).map(id => ({ id, name: EDITORIAL_THEMES[id].name.split(/[\s&]+/)[0], badge: EDITORIAL_THEMES[id].badge }));
 }
 
-function aiGeneratePrompt() {
+function aiScopeLabel(targets) {
+    const n = targets.length;
+    if (zineActive()) {
+        const regular = targets.filter(t => !t.poster).length;
+        const hasPoster = targets.some(t => t.poster);
+        return `${regular} páginas${hasPoster ? ' + reverso' : ''} · Fanzine`;
+    }
+    if (typeof magazineActive === 'function' && magazineActive()) return `${n} página${n === 1 ? '' : 's'} · Revista`;
+    if (typeof socialActive === 'function' && socialActive()) return `${n} placa${n === 1 ? '' : 's'} · Redes sociales`;
+    if (typeof infographicActive === 'function' && infographicActive()) {
+        if (typeof infographicIsSpread === 'function' && infographicIsSpread()) return `${n} páginas · Infografía (doble pliego)`;
+        if (state.infographic.format === 'ig_carousel') return `${n} placas · Infografía (carrusel IG)`;
+        return `${n} lámina · Infografía`;
+    }
+    if (state.viewMode === 'spread') return `${n} páginas · Doble pliego`;
+    return '1 página · Página simple';
+}
+
+function aiGeneratePrompt(targets = aiTargets()) {
     const topic = document.getElementById('ai-topic').value;
     const mode = (typeof infographicActive === 'function' && infographicActive()) ? 'infographic' : 'editorial';
-    return buildAiPrompt({ topic, pages: aiTargets(), themes: aiThemeList(), mode });
+    const spread = typeof infographicIsSpread === 'function' && infographicIsSpread();
+    return buildAiPrompt({ topic, pages: targets, themes: aiThemeList(), mode, spread });
 }
 
 function aiRefreshPrompt() {
+    const targets = aiTargets();
+    const badge = document.getElementById('ai-scope-badge');
+    if (badge) badge.textContent = aiScopeLabel(targets);
     const box = document.getElementById('ai-prompt');
-    if (box) box.value = aiGeneratePrompt();
+    if (box) box.value = aiGeneratePrompt(targets);
 }
 
 async function aiCopyPrompt() {
