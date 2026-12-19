@@ -184,6 +184,23 @@
             const style = sanitizeBlockStyle(input.style, (m) => warn(key + '.' + m));
             if (style) out.style = style;
         }
+        if (hasOwn(input, 'fieldStyles')) {
+            if (isPlainObject(input.fieldStyles)) {
+                const allowed = MODULE_FIELDS[key].filter(f => !['url', 'bankId', 'chartType'].includes(f));
+                const fsOut = {};
+                for (const [f, val] of Object.entries(input.fieldStyles)) {
+                    if (!allowed.includes(f)) {
+                        warn(`${key}.fieldStyles.${f} ignorado: campo no editable`);
+                        continue;
+                    }
+                    const st = sanitizeBlockStyle(val, (m) => warn(`${key}.fieldStyles.${f}.${m}`));
+                    if (st) fsOut[f] = st;
+                }
+                if (Object.keys(fsOut).length) out.fieldStyles = fsOut;
+            } else {
+                warn(`${key}.fieldStyles ignorado: no es un objeto`);
+            }
+        }
         if ((key === 'heroImg' || key === 'secondaryImg') && hasOwn(input, 'crop')) {
             if (isPlainObject(input.crop)) {
                 const { x, y, zoom } = input.crop;

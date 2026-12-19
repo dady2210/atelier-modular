@@ -39,6 +39,19 @@
             .trim();
     }
 
+    // Texto editable multilínea: limpia SHY/NBSP, conserva saltos de línea (máx. 1 línea en blanco consecutiva).
+    function normalizeEditableText(raw) {
+        return String(raw == null ? '' : raw)
+            .replace(/­/g, '')
+            .replace(/ /g, ' ')
+            .replace(/\r\n?/g, '\n')
+            .split('\n')
+            .map(line => line.replace(/[ \t]+/g, ' ').trim())
+            .join('\n')
+            .replace(/\n{3,}/g, '\n\n')
+            .replace(/^\n+|\n+$/g, '');
+    }
+
     const LETTER = 'a-zA-ZáéíóúüñÁÉÍÓÚÜÑ';
     const WORD_RE = new RegExp(`^([^${LETTER}]*)([${LETTER}]+)([^${LETTER}]*)$`);
     const INDIVISIBLE_PAIRS = ['bl', 'br', 'cl', 'cr', 'dr', 'fl', 'fr', 'gl', 'gr', 'pl', 'pr', 'tr', 'ch', 'll', 'rr'];
@@ -100,14 +113,10 @@
     // \b no reconoce letras acentuadas; se usa un lookbehind Unicode.
     const BIND_WORDS_RE = /(?<![\p{L}\p{N}])(de|la|el|en|y|e|o|u|a|un|una|los|las|del|al|por|con|sin|que|su|sus|mi|tu|se|no|ni|es|son|fue|N\.º|FIG\.|VOL\.|PÁG\.)\s+/giu;
 
-    function preventOrphans(rawText, isHeading = false, opts = {}) {
-        if (!rawText) return '';
-        const balance = opts.balance !== false;
-        const hyphens = opts.hyphens !== false;
+    function preventOrphansLine(rawLine, isHeading, balance, hyphens) {
         const finish = (t) => (isHeading ? t : applySpanishSyllabification(t, hyphens));
-
-        let clean = normalizeText(rawText);
-        if (!balance) return finish(clean);
+        let clean = normalizeText(rawLine);
+        if (!clean || !balance) return finish(clean);
 
         clean = clean.replace(BIND_WORDS_RE, '$1' + NBSP);
         const words = clean.split(' ');
@@ -121,6 +130,19 @@
         return finish(clean);
     }
 
+    function preventOrphans(rawText, isHeading = false, opts = {}) {
+        if (!rawText) return '';
+        const balance = opts.balance !== false;
+        const hyphens = opts.hyphens !== false;
+        const s = String(rawText);
+        if (s.includes('\n')) {
+            const multi = normalizeEditableText(s);
+            if (!multi) return '';
+            return multi.split('\n').map(line => (line ? preventOrphansLine(line, isHeading, balance, hyphens) : '')).join('\n');
+        }
+        return preventOrphansLine(s, isHeading, balance, hyphens);
+    }
+
     // Quita comillas angulares/rectas envolventes para que una plantilla pueda añadir las suyas sin duplicarlas.
     function unquote(text) {
         return String(text == null ? '' : text).trim().replace(/^[«"“]+s*/, '').replace(/s*[»"”]+$/, '');
@@ -130,52 +152,66 @@
     function dropCapHtml(text) {
         const s = String(text == null ? '' : text);
         if (!s) return '';
-        const chars = Array.from(s);
+        const trimmedStart = s.replace(/^\n+/, '');
+        if (!trimmedStart) return '';
+        const chars = Array.from(trimmedStart);
         return `<span class="ed-dropcap-char">${escapeHtml(chars[0])}</span>${escapeHtml(chars.slice(1).join(''))}`;
     }
 
     // Transformador de titulares para estilos híbridos. Devuelve HTML con todo el texto escapado.
     function formatExperimentalHeadline(rawText, styleMode, opts = {}) {
         const cleanText = preventOrphans(rawText, true, opts);
-        const tokens = cleanText.split(' ');
         const edition = Number.isFinite(opts.edition) ? opts.edition : 1;
+        const totalTokens = cleanText.split(/[\s\n]+/).filter(Boolean).length;
+        const formatLine = (line, startIdx) => {
+            if (!line) return '';
+            const tokens = line.split(' ');
+            if (styleMode === 'highcontrast') {
+                return tokens.map((token, i) => {
+                    const idx = startIdx + i;
+                    const t = escapeHtml(token);
+                    if (idx % 2 === 1 || token.length > 7) {
+                        return `<span class="hybrid-italic-accent font-normal lowercase">${t}</span>`;
+                    }
+                    return `<span class="hybrid-block-accent">${t}</span>`;
+                }).join(' ');
+            }
+            if (styleMode === 'brutalist_exp') {
+                return tokens.map(token => {
+                    if (token.length >= 5) {
+                        const mid = Math.floor(token.length / 2);
+                        const part1 = escapeHtml(token.slice(0, mid));
+                        const part2 = escapeHtml(token.slice(mid));
+                        return `<span class="font-brutalist font-extrabold uppercase tracking-tighter">${part1}<span class="brutalist-char-mix">${part2}</span></span>`;
+                    }
+                    return `<span class="font-heavyblock uppercase">${escapeHtml(token)}</span>`;
+                }).join(' ');
+            }
+            if (styleMode === 'hybrid_max') {
+                return tokens.map((token, i) => {
+                    const idx = startIdx + i;
+                    const t = escapeHtml(token);
+                    if (idx === 0 && totalTokens > 1) {
+                        return `<span class="font-heavyblock uppercase tracking-tight">${t}</span> <span class="maximalist-pill">ED.0${edition}</span>`;
+                    }
+                    if (idx % 2 === 1) {
+                        return `<span class="hybrid-italic-accent underline decoration-amber-500/70 decoration-1 underline-offset-4">${t}</span>`;
+                    }
+                    return `<span class="font-grotesk font-bold uppercase tracking-tighter">${t}</span>`;
+                }).join(' ');
+            }
+            return escapeHtml(line);
+        };
 
-        if (styleMode === 'highcontrast') {
-            return tokens.map((token, idx) => {
-                const t = escapeHtml(token);
-                if (idx % 2 === 1 || token.length > 7) {
-                    return `<span class="hybrid-italic-accent font-normal lowercase">${t}</span>`;
-                }
-                return `<span class="hybrid-block-accent">${t}</span>`;
-            }).join(' ');
+        if (cleanText.includes('\n')) {
+            let offset = 0;
+            return cleanText.split('\n').map(line => {
+                const out = formatLine(line, offset);
+                if (line) offset += line.split(' ').length;
+                return out;
+            }).join('\n');
         }
-
-        if (styleMode === 'brutalist_exp') {
-            return tokens.map(token => {
-                if (token.length >= 5) {
-                    const mid = Math.floor(token.length / 2);
-                    const part1 = escapeHtml(token.slice(0, mid));
-                    const part2 = escapeHtml(token.slice(mid));
-                    return `<span class="font-brutalist font-extrabold uppercase tracking-tighter">${part1}<span class="brutalist-char-mix">${part2}</span></span>`;
-                }
-                return `<span class="font-heavyblock uppercase">${escapeHtml(token)}</span>`;
-            }).join(' ');
-        }
-
-        if (styleMode === 'hybrid_max') {
-            return tokens.map((token, idx) => {
-                const t = escapeHtml(token);
-                if (idx === 0 && tokens.length > 1) {
-                    return `<span class="font-heavyblock uppercase tracking-tight">${t}</span> <span class="maximalist-pill">ED.0${edition}</span>`;
-                }
-                if (idx % 2 === 1) {
-                    return `<span class="hybrid-italic-accent underline decoration-amber-500/70 decoration-1 underline-offset-4">${t}</span>`;
-                }
-                return `<span class="font-grotesk font-bold uppercase tracking-tighter">${t}</span>`;
-            }).join(' ');
-        }
-
-        return escapeHtml(cleanText);
+        return formatLine(cleanText, 0);
     }
 
     return {
@@ -184,6 +220,7 @@
         safeUrl,
         attrUrl,
         normalizeText,
+        normalizeEditableText,
         syllabifySpanishWord,
         applySpanishSyllabification,
         preventOrphans,

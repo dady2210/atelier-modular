@@ -127,3 +127,43 @@ test('sanitizeProject rechaza magazine simultáneo con zine y valida pageCount d
     assert.equal(badCount.state.magazine.count, 4);
     assert.equal(badCount.state.magazine.spread, 0);
 });
+
+test('sanitizeProject valida fieldStyles por subcampo editable y descarta los inválidos', () => {
+    const r = sanitizeProject({
+        modules: {
+            masthead: {
+                pub: 'PUNTO',
+                meta: 'CRÍTICA\nDOS',
+                fieldStyles: {
+                    meta: { size: 14, fg: '#ef4444', italic: true, align: 'left' },
+                    pub: { weight: 900, font: 'syne' },
+                    url: { size: 12 },
+                    inexistente: { size: 12 }
+                }
+            },
+            headline: {
+                text: 'A\nB',
+                fieldStyles: 'no-es-objeto'
+            },
+            heroImg: {
+                fieldStyles: {
+                    url: { size: 10 },
+                    caption: { size: 11, align: 'center' }
+                }
+            }
+        }
+    }, ctx);
+    assert.equal(r.ok, true);
+    assert.deepEqual(r.state.modules.masthead.fieldStyles, {
+        meta: { size: 14, fg: '#ef4444', italic: true, align: 'left' },
+        pub: { weight: 900, font: 'syne' }
+    });
+    assert.equal(r.state.modules.masthead.meta, 'CRÍTICA\nDOS');
+    assert.equal(r.state.modules.headline.fieldStyles, undefined);
+    assert.deepEqual(r.state.modules.heroImg.fieldStyles, {
+        caption: { size: 11, align: 'center' }
+    });
+    assert.ok(r.warnings.some(w => /masthead\.fieldStyles\.url/.test(w)));
+    assert.ok(r.warnings.some(w => /masthead\.fieldStyles\.inexistente/.test(w)));
+    assert.ok(r.warnings.some(w => /heroImg\.fieldStyles\.url/.test(w)));
+});

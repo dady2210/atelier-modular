@@ -126,6 +126,100 @@ const check = (n, c, x = '') => { (c ? pass++ : fail++); console.log((c ? 'PASS 
         await ev('zineSelect(0)'); await b.sleep(700);
         check('…y al volver a la página, el bloque sigue seleccionado', (await ev('!!selectedTarget()')) === true);
 
+        // ---- Bug de cajas amarillas punteadas: Enter multilínea + estilo real por subcampo en Streetwear A7 ----
+        await ev("setGridFamily('streetwear'); zineSelect(0); switchPanelTab('typo')"); await b.sleep(900);
+        const metaPt = await J(`(() => {
+            const el = document.querySelector('#editorial-grid [data-mod-key="masthead"] [data-field="meta"]');
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5, h: r.height };
+        })()`);
+        check('streetwear A7 muestra el subcampo editable masthead.meta', !!metaPt, JSON.stringify(metaPt));
+        if (metaPt) {
+            await b.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: metaPt.x, y: metaPt.y, button: 'left', clickCount: 1 });
+            await b.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: metaPt.x, y: metaPt.y, button: 'left', clickCount: 1 });
+            await b.sleep(250);
+            const selMeta = await J("({ key: selectedTarget() && selectedTarget().key, field: selectedTarget() && selectedTarget().field })");
+            check('clic en PUBLICACIÓN CRÍTICA selecciona masthead.meta', selMeta.key === 'masthead' && selMeta.field === 'meta', JSON.stringify(selMeta));
+
+            // Posicionar cursor al final, presionar Enter real y escribir una segunda línea
+            await ev(`(() => {
+                const el = document.querySelector('#editorial-grid [data-mod-key="masthead"] [data-field="meta"]');
+                el.focus();
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                range.collapse(false);
+                const sel = window.getSelection();
+                sel.removeAllRanges();
+                sel.addRange(range);
+            })()`);
+            await b.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+            await b.send('Input.dispatchKeyEvent', { type: 'char', text: '\r' });
+            await b.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+            await b.send('Input.insertText', { text: 'LÍNEA DOS' });
+            await b.sleep(200);
+            const hAfter = await ev("document.querySelector('#editorial-grid [data-mod-key=\"masthead\"] [data-field=\"meta\"]').getBoundingClientRect().height");
+            check('Enter dentro de PUBLICACIÓN CRÍTICA estira la caja hacia abajo', hAfter > metaPt.h * 1.4, JSON.stringify({ before: metaPt.h, after: hAfter }));
+            await ev("document.activeElement && document.activeElement.blur()");
+            await b.sleep(300);
+            const savedMeta = await ev("state.modules.masthead.meta");
+            check('el salto de línea y la segunda línea se guardan en el estado', savedMeta.includes('\n') && savedMeta.includes('LÍNEA DOS'), JSON.stringify(savedMeta));
+
+            // Aplicar tamaño, cursiva, subrayado, color, tipografía y alineación solo a meta
+            await ev("setBlockTextStyle({ size: 14 }); toggleBlockTextFlag('italic'); toggleBlockTextFlag('underline'); setBlockColorStyle({ fg: '#ef4444' }); setBlockFont('syne'); setBodyAlignment('left')");
+            await b.sleep(500);
+            const metaCss = await J(`(() => {
+                const m = document.querySelector('#editorial-grid [data-mod-key="masthead"] [data-field="meta"]');
+                const p = document.querySelector('#editorial-grid [data-mod-key="masthead"] [data-field="pub"]');
+                const cm = getComputedStyle(m), cp = getComputedStyle(p);
+                return { size: cm.fontSize, italic: cm.fontStyle, deco: cm.textDecorationLine, color: cm.color, font: cm.fontFamily, align: cm.textAlign, pubSize: cp.fontSize, pubFont: cp.fontFamily, pubAlign: cp.textAlign };
+            })()`);
+            check('los controles de formato cambian realmente masthead.meta sin romper masthead.pub',
+                metaCss.size === '14px' && metaCss.italic === 'italic' && metaCss.deco.includes('underline') && /239,\s*68,\s*68/.test(metaCss.color) && /Syne/.test(metaCss.font) && metaCss.align === 'left' && !/Syne/.test(metaCss.pubFont),
+                JSON.stringify(metaCss));
+
+            await ev("setBodyAlignment('right')");
+            await b.sleep(250);
+            check('alinear a la derecha funciona sobre masthead.meta', (await ev("getComputedStyle(document.querySelector('#editorial-grid [data-mod-key=\"masthead\"] [data-field=\"meta\"]')).textAlign")) === 'right');
+
+            const pdfSub = JSON.parse(await ev(`(async () => { const r = await buildPdfBytes({}); return JSON.stringify({ size: r.bytes.length, magic: String.fromCharCode(...r.bytes.slice(0, 5)), warnings: [...r.ctx.warnings] }); })()`));
+            check('el PDF con texto multilínea y fieldStyles se genera sin errores', pdfSub.magic === '%PDF-' && pdfSub.size > 1000 && pdfSub.warnings.length === 0, JSON.stringify(pdfSub));
+
+            await b.screenshot(path.join(require('node:os').tmpdir(), 'editable-boxes-verified.png'));
+        }
+
+        // Volver a revista para comprobar deck.kicker y heroImg.caption
+        await ev("toggleZineMode(); setGridFamily('modular'); selectTemplate(0)"); await b.sleep(800);
+        const revSub = await J(`(() => {
+            if (state.currentSlots.deck) {
+                selectModule('right', 'deck', { field: 'kicker' });
+                setBlockTextStyle({ size: 15 });
+                setBodyAlignment('center');
+            }
+            if (state.currentSlots.heroImg) {
+                selectModule('right', 'heroImg', { field: 'caption' });
+                setBlockTextStyle({ size: 12 });
+                setBodyAlignment('right');
+                state.modules.heroImg.caption = 'EPÍGRAFE\\nSEGUNDA LÍNEA';
+                renderA4Page();
+            }
+            const k = document.querySelector('#editorial-grid [data-mod-key="deck"] [data-field="kicker"]');
+            const c = document.querySelector('#editorial-grid [data-mod-key="heroImg"] [data-field="caption"]');
+            return {
+                hasDeck: !!k,
+                kSize: k ? getComputedStyle(k).fontSize : null,
+                kAlign: k ? getComputedStyle(k).textAlign : null,
+                hasCap: !!c,
+                cSize: c ? getComputedStyle(c).fontSize : null,
+                cAlign: c ? getComputedStyle(c).textAlign : null,
+                cWrap: c ? getComputedStyle(c).whiteSpace : null
+            };
+        })()`);
+        check('deck.kicker y heroImg.caption responden a tamaño, alineación y multilínea',
+            (!revSub.hasDeck || (revSub.kSize === '15px' && revSub.kAlign === 'center')) &&
+            (!revSub.hasCap || (revSub.cSize === '12px' && revSub.cAlign === 'right' && revSub.cWrap === 'pre-wrap')),
+            JSON.stringify(revSub));
+
         const errs = b.errors().filter(e => !e.includes('blob:null'));
         check('sin errores de consola', errs.length === 0, JSON.stringify(errs));
     } catch (e) { fail++; console.log('FALLO GENERAL', e.stack || e.message, JSON.stringify(b.errors())); }

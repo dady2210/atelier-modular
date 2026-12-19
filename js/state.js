@@ -132,11 +132,19 @@ function projectCtx() {
     };
 }
 
-/** Copia de un módulo para el documento: omite píxeles si es foto del banco (se rehidrata por bankId) y clona crop/style. */
+/** Copia de un módulo para el documento: omite píxeles si es foto del banco (se rehidrata por bankId) y clona crop/style/fieldStyles. */
 function copyModuleForPayload(mod) {
     const copy = Object.assign({}, mod);
     if (mod.crop) copy.crop = Object.assign({}, mod.crop);
     if (mod.style) copy.style = Object.assign({}, mod.style);
+    if (mod.fieldStyles) {
+        const fs = {};
+        Object.keys(mod.fieldStyles).forEach(f => {
+            if (mod.fieldStyles[f] && Object.keys(mod.fieldStyles[f]).length) fs[f] = Object.assign({}, mod.fieldStyles[f]);
+        });
+        if (Object.keys(fs).length) copy.fieldStyles = fs;
+        else delete copy.fieldStyles;
+    }
     if (mod.credit) copy.credit = Object.assign({}, mod.credit);
     if (mod.customSvg) copy.customSvg = Object.assign({}, mod.customSvg);
     if (mod.bankId && copy.url && typeof bankImageOf === 'function' && bankImageOf(mod)) delete copy.url;
@@ -147,6 +155,15 @@ function copyModuleForPayload(mod) {
 function mergeModule(current, saved) {
     const merged = Object.assign({}, current, saved);
     if (saved.style === undefined) delete merged.style;
+    if (saved.fieldStyles === undefined) delete merged.fieldStyles;
+    else {
+        const fs = {};
+        Object.keys(saved.fieldStyles).forEach(f => {
+            if (saved.fieldStyles[f] && Object.keys(saved.fieldStyles[f]).length) fs[f] = Object.assign({}, saved.fieldStyles[f]);
+        });
+        if (Object.keys(fs).length) merged.fieldStyles = fs;
+        else delete merged.fieldStyles;
+    }
     if (saved.crop === undefined) delete merged.crop;
     if (saved.credit === undefined) delete merged.credit;
     else merged.credit = Object.assign({}, saved.credit);

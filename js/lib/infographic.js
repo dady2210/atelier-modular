@@ -1217,44 +1217,46 @@
             const delta = String(it.delta || '').trim().slice(0, 28);
             const longDelta = delta.length > 10;
             const deltaBg = delta.startsWith('−') || delta.startsWith('-') ? rgbaStr(ink, 0.12) : rgbaStr(accent, 0.22);
-            const deltaHtml = delta ? `<span class="infographic-kpi-delta inline-block px-1 py-0.5 rounded font-mono font-bold leading-tight max-w-full break-words" style="background-color:${deltaBg};color:${ink};">${escapeHtml(delta)}</span>` : '';
+            const kd = `onkeydown="if(typeof handleEditableKeyDown==='function')handleEditableKeyDown(event,this)"`;
+            const deltaHtml = delta ? `<span contenteditable="true" ${kd} onblur="if(typeof updateInfographicItemField==='function')updateInfographicItemField('kpiStrip',${idx},'delta',this.innerText,this)" class="ed-editable-field infographic-kpi-delta inline-block px-1 py-0.5 rounded font-mono font-bold leading-tight max-w-full break-words" style="background-color:${deltaBg};color:${ink};">${escapeHtml(delta)}</span>` : '';
             const barW = Math.max(24, 92 - idx * 18);
             const headRow = longDelta
                 ? `<div class="flex flex-col items-start gap-0.5 min-w-0">` +
-                      `<span class="infographic-kpi-val font-black leading-none tracking-tight max-w-full break-words" style="color:${idx === 0 ? accent : ink};">${val}</span>` +
+                      `<span contenteditable="true" ${kd} onblur="if(typeof updateInfographicItemField==='function')updateInfographicItemField('kpiStrip',${idx},'value',this.innerText,this)" class="ed-editable-field infographic-kpi-val font-black leading-none tracking-tight max-w-full break-words" style="color:${idx === 0 ? accent : ink};">${val}</span>` +
                       deltaHtml +
                   `</div>`
                 : `<div class="flex items-start justify-between gap-1 min-w-0 flex-wrap">` +
-                      `<span class="infographic-kpi-val font-black leading-none tracking-tight" style="color:${idx === 0 ? accent : ink};">${val}</span>` +
+                      `<span contenteditable="true" ${kd} onblur="if(typeof updateInfographicItemField==='function')updateInfographicItemField('kpiStrip',${idx},'value',this.innerText,this)" class="ed-editable-field infographic-kpi-val font-black leading-none tracking-tight" style="color:${idx === 0 ? accent : ink};">${val}</span>` +
                       deltaHtml +
                   `</div>`;
             return `<div class="infographic-kpi-card flex flex-col justify-between p-1.5 min-w-0 min-h-0 overflow-hidden" style="${cardStyle}">` +
                 headRow +
-                `<div class="infographic-kpi-label font-mono uppercase tracking-wide leading-tight mt-0.5 break-words" style="color:${muted};">${label}</div>` +
+                `<div contenteditable="true" ${kd} onblur="if(typeof updateInfographicItemField==='function')updateInfographicItemField('kpiStrip',${idx},'label',this.innerText,this)" class="ed-editable-field infographic-kpi-label font-mono uppercase tracking-wide leading-tight mt-0.5 break-words" style="color:${muted};">${label}</div>` +
                 `<div class="w-full h-[2px] mt-1 shrink-0" style="background-color:${rgbaStr(ink, 0.12)};"><div class="h-full" style="width:${barW}%;background-color:${idx === 0 ? accent : rgbaStr(ink, 0.55)};"></div></div>` +
             `</div>`;
         }).join('');
 
-        const title = mod && mod.title ? `<div class="font-mono text-[6.8px] font-bold uppercase tracking-wider mb-1 shrink-0 truncate" style="color:${muted};">${escapeHtml(mod.title)}</div>` : '';
+        const title = mod && mod.title ? `<div data-field="title" contenteditable="true" onkeydown="if(typeof handleEditableKeyDown==='function')handleEditableKeyDown(event,this)" onblur="if(typeof updateModuleField==='function')updateModuleField('kpiStrip','title',this.innerText,this)" class="ed-editable-field w-full font-mono text-[6.8px] font-bold uppercase tracking-wider mb-1 shrink-0 break-words" style="color:${muted};">${escapeHtml(mod.title)}</div>` : '';
         return `<div class="infographic-card flex flex-col w-full h-full min-h-0 overflow-hidden">${title}<div data-fit-role="infog-kpi" class="grid gap-1.5 flex-1 min-h-0 overflow-hidden" style="grid-template-columns:repeat(${cols},minmax(0,1fr));">${cards}</div></div>`;
     }
 
     function renderDataTimelineHtml(mod, { accent = '#f59e0b', ink = '#18181b', muted = '#52525b', style = 'editorial_swiss', slot = {} } = {}) {
         const steps = Array.isArray(mod && mod.steps) && mod.steps.length ? mod.steps.slice(0, 5) : [{ marker: '01', title: 'Hito', detail: '' }];
         const vertical = (slot.rs || 1) >= (slot.cs || 1) * 1.15;
-        const title = mod && mod.title ? `<div class="font-mono text-[6.8px] font-bold uppercase tracking-wider mb-1 shrink-0 flex items-center gap-1.5" style="color:${muted};"><span class="inline-block w-2 h-2 shrink-0" style="background-color:${accent};"></span><span class="truncate">${escapeHtml(mod.title)}</span></div>` : '';
+        const kd = `onkeydown="if(typeof handleEditableKeyDown==='function')handleEditableKeyDown(event,this)"`;
+        const title = mod && mod.title ? `<div class="font-mono text-[6.8px] font-bold uppercase tracking-wider mb-1 shrink-0 flex items-center gap-1.5" style="color:${muted};"><span class="inline-block w-2 h-2 shrink-0" style="background-color:${accent};"></span><span data-field="title" contenteditable="true" ${kd} onblur="if(typeof updateModuleField==='function')updateModuleField('dataTimeline','title',this.innerText,this)" class="ed-editable-field min-w-0 flex-1 break-words">${escapeHtml(mod.title)}</span></div>` : '';
 
         if (vertical) {
             const rows = steps.map((st, idx) => {
                 const isLast = idx === steps.length - 1;
                 return `<div class="flex gap-2 min-w-0 flex-1 min-h-0">` +
                     `<div class="flex flex-col items-center shrink-0 w-9">` +
-                        `<span class="px-1 py-0.5 rounded font-mono text-[6.5px] font-bold leading-none text-center w-full truncate" style="background-color:${idx === 0 ? accent : rgbaStr(ink, 0.12)};color:${idx === 0 ? '#09090b' : ink};">${escapeHtml(String(st.marker || idx + 1).slice(0, 10))}</span>` +
+                        `<span contenteditable="true" ${kd} onblur="if(typeof updateInfographicItemField==='function')updateInfographicItemField('dataTimeline',${idx},'marker',this.innerText,this)" class="ed-editable-field px-1 py-0.5 rounded font-mono text-[6.5px] font-bold leading-none text-center w-full break-words" style="background-color:${idx === 0 ? accent : rgbaStr(ink, 0.12)};color:${idx === 0 ? '#09090b' : ink};">${escapeHtml(String(st.marker || idx + 1).slice(0, 10))}</span>` +
                         (isLast ? '' : `<div class="infographic-timeline-spine w-[1.5px] flex-1 my-0.5" style="background-color:${rgbaStr(ink, 0.22)};"></div>`) +
                     `</div>` +
                     `<div class="min-w-0 flex-1 pb-0.5">` +
-                        `<div class="infographic-tl-title font-bold leading-tight break-words" style="color:${ink};">${escapeHtml(String(st.title || '').slice(0, 60))}</div>` +
-                        (st.detail ? `<div class="infographic-tl-detail leading-snug break-words" style="color:${muted};">${escapeHtml(String(st.detail).slice(0, 140))}</div>` : '') +
+                        `<div contenteditable="true" ${kd} onblur="if(typeof updateInfographicItemField==='function')updateInfographicItemField('dataTimeline',${idx},'title',this.innerText,this)" class="ed-editable-field infographic-tl-title font-bold leading-tight break-words" style="color:${ink};">${escapeHtml(String(st.title || '').slice(0, 60))}</div>` +
+                        (st.detail ? `<div contenteditable="true" ${kd} onblur="if(typeof updateInfographicItemField==='function')updateInfographicItemField('dataTimeline',${idx},'detail',this.innerText,this)" class="ed-editable-field infographic-tl-detail leading-snug break-words" style="color:${muted};">${escapeHtml(String(st.detail).slice(0, 140))}</div>` : '') +
                     `</div>` +
                 `</div>`;
             }).join('');
@@ -1265,11 +1267,11 @@
         const items = steps.map((st, idx) => {
             return `<div class="flex flex-col min-w-0 min-h-0 overflow-hidden relative">` +
                 `<div class="flex items-center gap-1 mb-0.5 shrink-0">` +
-                    `<span class="px-1 py-0.5 rounded font-mono text-[6.3px] font-bold leading-none shrink-0" style="background-color:${idx === 0 ? accent : rgbaStr(ink, 0.12)};color:${idx === 0 ? '#09090b' : ink};">${escapeHtml(String(st.marker || idx + 1).slice(0, 10))}</span>` +
+                    `<span contenteditable="true" ${kd} onblur="if(typeof updateInfographicItemField==='function')updateInfographicItemField('dataTimeline',${idx},'marker',this.innerText,this)" class="ed-editable-field px-1 py-0.5 rounded font-mono text-[6.3px] font-bold leading-none shrink-0 break-words" style="background-color:${idx === 0 ? accent : rgbaStr(ink, 0.12)};color:${idx === 0 ? '#09090b' : ink};">${escapeHtml(String(st.marker || idx + 1).slice(0, 10))}</span>` +
                     (idx < cols - 1 ? `<span class="h-[1.5px] flex-1" style="background-color:${rgbaStr(ink, 0.22)};"></span>` : '') +
                 `</div>` +
-                `<div class="infographic-tl-title font-bold leading-tight break-words" style="color:${ink};">${escapeHtml(String(st.title || '').slice(0, 48))}</div>` +
-                (st.detail ? `<div class="infographic-tl-detail leading-snug break-words mt-0.5" style="color:${muted};">${escapeHtml(String(st.detail).slice(0, 120))}</div>` : '') +
+                `<div contenteditable="true" ${kd} onblur="if(typeof updateInfographicItemField==='function')updateInfographicItemField('dataTimeline',${idx},'title',this.innerText,this)" class="ed-editable-field infographic-tl-title font-bold leading-tight break-words" style="color:${ink};">${escapeHtml(String(st.title || '').slice(0, 48))}</div>` +
+                (st.detail ? `<div contenteditable="true" ${kd} onblur="if(typeof updateInfographicItemField==='function')updateInfographicItemField('dataTimeline',${idx},'detail',this.innerText,this)" class="ed-editable-field infographic-tl-detail leading-snug break-words mt-0.5" style="color:${muted};">${escapeHtml(String(st.detail).slice(0, 120))}</div>` : '') +
             `</div>`;
         }).join('');
         return `<div class="infographic-card flex flex-col w-full h-full min-h-0 overflow-hidden p-1.5" style="border-top:1.5px solid ${rgbaStr(ink, style === 'data_zine' ? 0.85 : 0.25)};">${title}<div data-fit-role="infog-timeline" class="grid gap-1.5 flex-1 min-h-0 overflow-hidden" style="grid-template-columns:repeat(${cols},minmax(0,1fr));">${items}</div></div>`;

@@ -224,6 +224,7 @@ async function drawTextNode(node, g) {
         let str = seg.text;
         if (transform === 'uppercase') str = str.toUpperCase();
         else if (transform === 'lowercase') str = str.toLowerCase();
+        else if (transform === 'capitalize') str = str.replace(/(^|\s|[-–—/])(\p{L})/gu, (_, sep, ch) => sep + ch.toUpperCase());
         if (fallback) str = toWinAnsi(str);
         if (!str) return;
 

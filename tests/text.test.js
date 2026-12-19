@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-    escapeHtml, safeUrl, attrUrl, normalizeText,
+    escapeHtml, safeUrl, attrUrl, normalizeText, normalizeEditableText,
     syllabifySpanishWord, applySpanishSyllabification, preventOrphans, formatExperimentalHeadline, dropCapHtml, unquote
 } = require('../js/lib/text.js');
 
@@ -133,4 +133,26 @@ test('unquote quita comillas envolventes sin tocar las interiores', () => {
     assert.equal(unquote('  "Hola" '), 'Hola');
     assert.equal(unquote('Dijo «hola» ayer'), 'Dijo «hola» ayer');
     assert.equal(unquote(null), '');
+});
+
+test('normalizeEditableText conserva saltos de línea y limpia blancos horizontales y SHY/NBSP', () => {
+    assert.equal(normalizeEditableText(`  ho${SHY}la${NBSP}  mundo \r\n\r\n\r\n  línea   dos  `), 'hola mundo\n\nlínea dos');
+    assert.equal(normalizeEditableText('\n\nprimera\nsegunda\n\n'), 'primera\nsegunda');
+    assert.equal(normalizeEditableText(null), '');
+});
+
+test('preventOrphans, dropCapHtml y formatExperimentalHeadline preservan líneas', () => {
+    const multi = preventOrphans('el diseño gráfico\nuna buena idea', true);
+    assert.equal(multi.split('\n').length, 2);
+    assert.ok(multi.split('\n')[0].includes(`el${NBSP}diseño`));
+    assert.ok(multi.split('\n')[1].includes(`buena${NBSP}idea`));
+
+    assert.equal(dropCapHtml('\nLa casa\nsegunda'), '<span class="ed-dropcap-char">L</span>a casa\nsegunda');
+
+    for (const style of ['highcontrast', 'brutalist_exp', 'hybrid_max', 'swiss']) {
+        const html = formatExperimentalHeadline('uno dos\ntres cuatro', style, { edition: 2 });
+        assert.equal(html.split('\n').length, 2, `${style}: debe conservar el salto de línea`);
+    }
+    const maxHtml = formatExperimentalHeadline('uno dos\ntres cuatro', 'hybrid_max', { edition: 2 });
+    assert.equal((maxHtml.match(/maximalist-pill/g) || []).length, 1, 'ED.02 solo debe aparecer una vez');
 });

@@ -71,7 +71,7 @@
 .snap-baseline-active [data-fit-role="body-copy"] {
     line-height: var(--ed-baseline-grid, 14px) !important;
 }
-.snap-baseline-active [data-fit-role="colophon-copy"] {
+.snap-baseline-active [data-fit-role="colophon-copy"]:not([data-compact-lh="1"]) {
     line-height: var(--ed-baseline-grid, 14px) !important;
 }
 
@@ -258,9 +258,28 @@
     background-color: rgba(6, 182, 212, 0.02);
 }
 
+.ed-editable-field {
+    white-space: pre-wrap;
+    min-width: 1ch;
+}
+.ed-editable-field:not(.ed-no-break-words) {
+    overflow-wrap: break-word;
+}
 [contenteditable="true"]:focus {
-    outline: 1px dashed #f59e0b;
+    outline: 1.5px dashed #f59e0b;
     outline-offset: 2px;
+    min-height: 1.2em;
+}
+.ed-editable-field.is-active-field:not(:focus) {
+    outline: 1px dashed rgba(245, 158, 11, 0.72);
+    outline-offset: 1px;
+}
+.module-cell:has(.ed-editable-field:focus) {
+    z-index: 35;
+}
+@media print {
+    .ed-editable-field.is-active-field,
+    [contenteditable="true"]:focus { outline: none !important; }
 }
 
 @page {
@@ -646,13 +665,13 @@ body.presenting #zine-strip { display: none !important; }
 body.presenting #zoom-controls { display: none !important; }
 
 /* Ajustes propios de un bloque: solo afectan al texto de ese módulo */
-.module-cell[data-tracking] :is(h1, h2, p, blockquote, cite, [data-fit-role]) { letter-spacing: var(--mod-tracking) !important; }
-.module-cell[data-wordspacing] :is(h1, h2, p, blockquote, cite, [data-fit-role]) { word-spacing: var(--mod-wordspacing) !important; }
+.module-cell[data-tracking] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field) { letter-spacing: var(--mod-tracking) !important; }
+.module-cell[data-wordspacing] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field) { word-spacing: var(--mod-wordspacing) !important; }
 /* Tipografías personalizadas por tendencia (menor prioridad que un bloque individual con data-font) */
 [data-trend-display] :is(h1, h2, [data-fit-role="headline"], .ed-masthead-pub, .street-vertical-pub) { font-family: var(--trend-font-display); }
 [data-trend-body] :is([data-fit-role="body-copy"], .ed-text-flow) { font-family: var(--trend-font-body); }
 [data-trend-deck] :is([data-fit-role="deck-copy"], [data-fit-role="quote-copy"]) { font-family: var(--trend-font-deck); }
-.module-cell[data-font] :is(h1, h2, p, blockquote, cite, [data-fit-role]):not([data-fit-role="deck-kicker"]) { font-family: var(--mod-font) !important; }
+.module-cell[data-font] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field) { font-family: var(--mod-font) !important; }
 /* Placa automática legible cuando un módulo de texto cae sobre una fotografía o foto puente */
 .module-cell.is-over-photo {
     z-index: 6;
@@ -666,29 +685,61 @@ body.presenting #zoom-controls { display: none !important; }
 }
 .module-cell[data-bg] { background-color: var(--mod-bg) !important; }
 .module-cell[data-fg],
-.module-cell[data-fg] :is(h1, h2, p, blockquote, cite, span, div, [data-fit-role]):not(.lock-btn-overlay):not(.module-grip):not(.module-tag):not(.img-upload-btn):not(.lock-btn-overlay *):not(.module-grip *):not(.module-tag *):not(.img-upload-btn *) { color: var(--mod-fg) !important; }
+.module-cell[data-fg] :is(h1, h2, p, blockquote, cite, span, div, [data-fit-role], .ed-editable-field):not(.lock-btn-overlay):not(.module-grip):not(.module-tag):not(.img-upload-btn):not(.lock-btn-overlay *):not(.module-grip *):not(.module-tag *):not(.img-upload-btn *) { color: var(--mod-fg) !important; }
 .module-cell[data-fg] :is(.border-b, .border-b-2, .border-t, .border-l-2) { border-color: var(--mod-fg) !important; }
 .module-cell[data-pad] { padding: var(--mod-pad) !important; }
 .module-cell[data-radius] { border-radius: var(--mod-radius) !important; }
 .module-cell.collage-cell[data-radius] .collage-scrap { border-radius: var(--mod-radius) !important; }
 .module-cell[data-border="1"] { border: 1.5px solid var(--mod-fg, currentColor) !important; }
-.module-cell[data-size] :is(h1, h2, p, blockquote, cite, [data-fit-role="headline"], [data-fit-role="deck-copy"], [data-fit-role="body-copy"], [data-fit-role="quote-copy"], [data-fit-role="colophon-copy"]) { font-size: var(--mod-size) !important; }
-.module-cell[data-lh] :is(h1, h2, p, blockquote, cite, [data-fit-role]):not(.lock-btn-overlay):not(.module-grip):not(.module-tag):not(.img-upload-btn):not(.lock-btn-overlay *):not(.module-grip *):not(.module-tag *):not(.img-upload-btn *) { line-height: var(--mod-lh) !important; }
+.module-cell[data-size] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field) { font-size: var(--mod-size) !important; }
+.module-cell[data-lh] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field):not(.lock-btn-overlay):not(.module-grip):not(.module-tag):not(.img-upload-btn):not(.lock-btn-overlay *):not(.module-grip *):not(.module-tag *):not(.img-upload-btn *) { line-height: var(--mod-lh) !important; }
 .snap-baseline-active .module-cell[data-lh] :is([data-fit-role="body-copy"], [data-fit-role="colophon-copy"]) { line-height: var(--mod-lh) !important; }
-.module-cell[data-weight] :is(h1, h2, p, blockquote, cite, [data-fit-role]):not([data-fit-role="deck-kicker"]) { font-weight: var(--mod-weight) !important; }
-.module-cell[data-italic="1"] :is(h1, h2, p, blockquote, cite, [data-fit-role]):not([data-fit-role="deck-kicker"]) { font-style: italic !important; }
-.module-cell[data-italic="0"] :is(h1, h2, p, blockquote, cite, [data-fit-role]):not([data-fit-role="deck-kicker"]) { font-style: normal !important; }
-.module-cell[data-underline="1"] :is(h1, h2, p, blockquote, cite, [data-fit-role]):not([data-fit-role="deck-kicker"]) { text-decoration-line: underline !important; }
-.module-cell[data-strike="1"] :is(h1, h2, p, blockquote, cite, [data-fit-role]):not([data-fit-role="deck-kicker"]) { text-decoration-line: line-through !important; }
-.module-cell[data-underline="1"][data-strike="1"] :is(h1, h2, p, blockquote, cite, [data-fit-role]):not([data-fit-role="deck-kicker"]) { text-decoration-line: underline line-through !important; }
-.module-cell[data-transform] :is(h1, h2, p, blockquote, cite, [data-fit-role]):not([data-fit-role="deck-kicker"]) { text-transform: var(--mod-transform) !important; }
-.module-cell[data-align="left"] :is(h1, h2, p, blockquote, cite, [data-fit-role]) { text-align: left !important; text-align-last: left !important; }
-.module-cell[data-align="center"] :is(h1, h2, p, blockquote, cite, [data-fit-role]) { text-align: center !important; text-align-last: center !important; }
-.module-cell[data-align="right"] :is(h1, h2, p, blockquote, cite, [data-fit-role]) { text-align: right !important; text-align-last: right !important; }
-.module-cell[data-align="justify"] :is(h1, h2, p, blockquote, cite, [data-fit-role]) { text-align: justify !important; text-align-last: left !important; }
-.module-cell[data-align="justify-center"] :is(h1, h2, p, blockquote, cite, [data-fit-role]) { text-align: justify !important; text-align-last: center !important; }
-.module-cell[data-align="justify-right"] :is(h1, h2, p, blockquote, cite, [data-fit-role]) { text-align: justify !important; text-align-last: right !important; }
-.module-cell[data-align="justify-all"] :is(h1, h2, p, blockquote, cite, [data-fit-role]) { text-align: justify !important; text-align-last: justify !important; }
+.module-cell[data-weight] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field) { font-weight: var(--mod-weight) !important; }
+.module-cell[data-italic="1"] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field) { font-style: italic !important; }
+.module-cell[data-italic="0"] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field) { font-style: normal !important; }
+.module-cell[data-underline="1"] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field) { text-decoration-line: underline !important; }
+.module-cell[data-strike="1"] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field) { text-decoration-line: line-through !important; }
+.module-cell[data-underline="1"][data-strike="1"] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field) { text-decoration-line: underline line-through !important; }
+.module-cell[data-transform] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field) { text-transform: var(--mod-transform) !important; }
+.module-cell[data-align] .flex.items-baseline.justify-between > .ed-editable-field { flex: 1 1 auto; }
+.module-cell[data-align="left"] .street-vertical-rail { align-items: flex-start; }
+.module-cell[data-align="center"] .street-vertical-rail { align-items: center; }
+.module-cell[data-align="right"] .street-vertical-rail { align-items: flex-end; }
+.module-cell[data-align="left"] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field, .ed-quote-author-row) { text-align: left !important; text-align-last: left !important; }
+.module-cell[data-align="center"] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field, .ed-quote-author-row) { text-align: center !important; text-align-last: center !important; }
+.module-cell[data-align="right"] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field, .ed-quote-author-row) { text-align: right !important; text-align-last: right !important; }
+.module-cell[data-align="justify"] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field, .ed-quote-author-row) { text-align: justify !important; text-align-last: left !important; }
+.module-cell[data-align="justify-center"] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field, .ed-quote-author-row) { text-align: justify !important; text-align-last: center !important; }
+.module-cell[data-align="justify-right"] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field, .ed-quote-author-row) { text-align: justify !important; text-align-last: right !important; }
+.module-cell[data-align="justify-all"] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field, .ed-quote-author-row) { text-align: justify !important; text-align-last: justify !important; }
+
+/* Ajustes propios por subcampo (tienen prioridad sobre el estilo del bloque completo) */
+.module-cell .ed-editable-field[data-field-tracking] { letter-spacing: var(--field-tracking) !important; }
+.module-cell .ed-editable-field[data-field-wordspacing] { word-spacing: var(--field-wordspacing) !important; }
+.module-cell .ed-editable-field[data-field-font] { font-family: var(--field-font) !important; }
+.module-cell .ed-editable-field[data-field-size] { font-size: var(--field-size) !important; }
+.module-cell .ed-editable-field[data-field-lh] { line-height: var(--field-lh) !important; }
+.module-cell .ed-editable-field[data-field-weight] { font-weight: var(--field-weight) !important; }
+.module-cell .ed-editable-field[data-field-italic="1"] { font-style: italic !important; }
+.module-cell .ed-editable-field[data-field-italic="0"] { font-style: normal !important; }
+.module-cell .ed-editable-field[data-field-underline="1"] { text-decoration-line: underline !important; }
+.module-cell .ed-editable-field[data-field-strike="1"] { text-decoration-line: line-through !important; }
+.module-cell .ed-editable-field[data-field-underline="1"][data-field-strike="1"] { text-decoration-line: underline line-through !important; }
+.module-cell .ed-editable-field[data-field-transform] { text-transform: var(--field-transform) !important; }
+.module-cell .ed-editable-field[data-field-fg] { color: var(--field-fg) !important; }
+.module-cell .ed-editable-field[data-field-bg] { background-color: var(--field-bg) !important; }
+.module-cell .ed-editable-field[data-field-pad] { padding: var(--field-pad) !important; }
+.module-cell .ed-editable-field[data-field-radius] { border-radius: var(--field-radius) !important; }
+.module-cell .ed-editable-field[data-field-border="1"] { border: 1.5px solid var(--field-fg, currentColor) !important; }
+.module-cell .flex.items-baseline.justify-between > .ed-editable-field[data-field-align] { flex: 1 1 auto; }
+.module-cell :is(cite, span).ed-editable-field[data-field-align] { display: block; width: 100%; }
+.module-cell .ed-editable-field[data-field-align="left"] { text-align: left !important; text-align-last: left !important; }
+.module-cell .ed-editable-field[data-field-align="center"] { text-align: center !important; text-align-last: center !important; }
+.module-cell .ed-editable-field[data-field-align="right"] { text-align: right !important; text-align-last: right !important; }
+.module-cell .ed-editable-field[data-field-align="justify"] { text-align: justify !important; text-align-last: left !important; }
+.module-cell .ed-editable-field[data-field-align="justify-center"] { text-align: justify !important; text-align-last: center !important; }
+.module-cell .ed-editable-field[data-field-align="justify-right"] { text-align: justify !important; text-align-last: right !important; }
+.module-cell .ed-editable-field[data-field-align="justify-all"] { text-align: justify !important; text-align-last: justify !important; }
 .module-cell[data-custom] .module-tag::after { content: ' ✎'; }
 .module-cell.is-selected { outline: calc(2px * var(--ui-scale, 1)) solid var(--ed-accent); outline-offset: calc(-2px * var(--ui-scale, 1)); }
 .module-cell.is-selected .module-tag { opacity: 1; }

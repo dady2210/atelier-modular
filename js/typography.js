@@ -206,10 +206,10 @@ function applyTypographySettings() {
     const balance = document.getElementById('chk-balance').checked;
 
     const target = blockScopeActive() ? selectedTarget() : null;
-    if (target) {
-        // Solo el bloque seleccionado: se guarda únicamente lo que el usuario ha cambiado, el resto sigue al documento.
+    if (target && !target.isBridge) {
+        // Solo el bloque (o subcampo) seleccionado: se guarda únicamente lo que el usuario ha cambiado.
         const eff = effectiveMicro();
-        const st = target.mod.style || (target.mod.style = {});
+        const st = activeStyleBucket(target, true);
         if (Math.abs(tracking - eff.tracking) > 1e-6) st.tracking = tracking;
         if (Math.abs(wordSpacing - eff.wordSpacing) > 1e-6) st.wordSpacing = wordSpacing;
         if (hyphens !== eff.hyphens) st.hyphens = hyphens;
@@ -244,8 +244,8 @@ function setBodyAlignment(align) {
     const allowed = typeof TEXT_ALIGNS !== 'undefined' ? TEXT_ALIGNS : ['left', 'center', 'right', 'justify', 'justify-center', 'justify-right', 'justify-all'];
     const value = allowed.includes(align) ? align : 'left';
     const target = blockScopeActive() ? selectedTarget() : null;
-    if (target) {
-        const st = target.mod.style || (target.mod.style = {});
+    if (target && !target.isBridge) {
+        const st = activeStyleBucket(target, true);
         st.align = value;
         pruneBlockStyle(target.mod);
     } else {
@@ -332,16 +332,19 @@ function fitSheet(page) {
         if (baseline !== null) el.style.paddingTop = baselineShift(baseline, stepUnit, origin).toFixed(2) + 'px';
     };
     const innerHeight = (box) => box.clientHeight - (parseFloat(getComputedStyle(box).paddingBottom) || 0);
-    const modStyleOf = (key) => {
+    const modStyleOf = (key, field = null) => {
         const m = pageData(page).modules[key];
-        return (m && m.style) || {};
+        if (!m) return {};
+        const base = m.style || {};
+        const sub = (field && m.fieldStyles && m.fieldStyles[field]) || {};
+        return Object.assign({}, base, sub);
     };
 
     // 1. Titular principal (sin desborde horizontal ni vertical)
     const headlineEl = sheet.querySelector('[data-fit-role="headline"]');
     if (headlineEl && headlineEl.parentElement) {
         const container = headlineEl.parentElement;
-        const st = modStyleOf('headline');
+        const st = modStyleOf('headline', 'text');
         const hasSize = st.size !== undefined;
         const hasLh = st.lineHeight !== undefined;
         if (hasSize) {
@@ -363,7 +366,7 @@ function fitSheet(page) {
     const deckEl = sheet.querySelector('[data-fit-role="deck-copy"]');
     if (deckEl && deckEl.parentElement) {
         const container = deckEl.parentElement;
-        const st = modStyleOf('deck');
+        const st = modStyleOf('deck', 'text');
         const hasSize = st.size !== undefined;
         const hasLh = st.lineHeight !== undefined;
         if (hasSize) {
@@ -381,6 +384,15 @@ function fitSheet(page) {
                     deckEl.style.lineHeight = hasLh ? String(st.lineHeight) : (snapActive ? Math.max(bl, Math.ceil((s * 1.15) / subBl) * subBl) + 'px' : '1.24');
                 },
                 () => { if (!hasLh) settle(deckEl, subBl); return !(deckEl.scrollHeight > availHeight || deckEl.scrollWidth > container.clientWidth + 1); });
+            if (typeof infographicActive === 'function' && infographicActive() && !hasLh && deckEl.scrollHeight > availHeight + 0.5) {
+                deckEl.style.paddingTop = '';
+                fitDescending(7.5, 6.2, 0.2,
+                    (s) => {
+                        deckEl.style.fontSize = s + 'px';
+                        deckEl.style.lineHeight = '1.18';
+                    },
+                    () => !(deckEl.scrollHeight > availHeight + 0.5 || deckEl.scrollWidth > container.clientWidth + 1));
+            }
         }
     }
 
@@ -388,7 +400,7 @@ function fitSheet(page) {
     const quoteEl = sheet.querySelector('[data-fit-role="quote-copy"]');
     if (quoteEl && quoteEl.parentElement) {
         const container = quoteEl.parentElement;
-        const st = modStyleOf('quote');
+        const st = modStyleOf('quote', 'text');
         const hasSize = st.size !== undefined;
         const hasLh = st.lineHeight !== undefined;
         if (hasSize) {
@@ -413,11 +425,12 @@ function fitSheet(page) {
     const colophonEl = sheet.querySelector('[data-fit-role="colophon-copy"]');
     if (colophonEl && colophonEl.parentElement) {
         const container = colophonEl.parentElement;
-        const st = modStyleOf('colophon');
+        const st = modStyleOf('colophon', 'text');
         const hasSize = st.size !== undefined;
         const hasLh = st.lineHeight !== undefined;
         const isInfog = typeof infographicActive === 'function' && infographicActive();
         const colStep = isInfog ? subBl : bl;
+        colophonEl.removeAttribute('data-compact-lh');
         if (hasSize) {
             colophonEl.style.fontSize = st.size + 'px';
             colophonEl.style.lineHeight = hasLh ? String(st.lineHeight) : (snapActive ? colStep + 'px' : '1.18');
@@ -437,6 +450,7 @@ function fitSheet(page) {
                 // Respaldo compacto: si el interlineado de rejilla no alcanza para las fuentes, reducir interlineado sin recortar texto
                 colophonEl.style.paddingTop = '';
                 colophonEl.removeAttribute('data-infog-snapped');
+                colophonEl.setAttribute('data-compact-lh', '1');
                 fitDescending(start, 4.8, 0.15,
                     (s) => {
                         colophonEl.style.fontSize = s + 'px';
@@ -458,7 +472,7 @@ function fitSheet(page) {
             bodyEl.style.columnCount = canUseTwoCols ? '2' : '1';
             bodyEl.style.columnGap = canUseTwoCols ? '14px' : '0px';
 
-            const st = modStyleOf('body1');
+            const st = modStyleOf('body1', 'text');
             const hasSize = st.size !== undefined;
             const hasLh = st.lineHeight !== undefined;
             if (hasSize) {
@@ -478,14 +492,20 @@ function fitSheet(page) {
         }
     }
 
-    // 6. Cabecera en carril vertical (Editorial Streetwear): escala al ancho/alto del carril sin desbordes.
+    // 6. Cabecera en carril vertical (Editorial Streetwear): escala al ancho/alto del carril sin desbordes salvo tamaño manual.
     const vpubEl = sheet.querySelector('[data-fit-role="vertical-pub"]');
     if (vpubEl && vpubEl.parentElement) {
-        const container = vpubEl.parentElement;
-        const maxFont = Math.min(34, Math.max(10, Math.floor(container.clientWidth * 0.72)));
-        fitDescending(maxFont, 6, 0.5,
-            (s) => { vpubEl.style.fontSize = s + 'px'; },
-            () => !(vpubEl.scrollHeight > vpubEl.clientHeight + 1 || vpubEl.scrollHeight > container.clientHeight + 1 || vpubEl.scrollWidth > container.clientWidth + 1 || vpubEl.offsetWidth > container.clientWidth + 1));
+        const st = modStyleOf('masthead', 'pub');
+        if (st.size !== undefined) {
+            vpubEl.style.fontSize = st.size + 'px';
+            if (st.lineHeight !== undefined) vpubEl.style.lineHeight = String(st.lineHeight);
+        } else {
+            const container = vpubEl.parentElement;
+            const maxFont = Math.min(34, Math.max(10, Math.floor(container.clientWidth * 0.72)));
+            fitDescending(maxFont, 6, 0.5,
+                (s) => { vpubEl.style.fontSize = s + 'px'; },
+                () => !(vpubEl.scrollHeight > vpubEl.clientHeight + 1 || vpubEl.scrollHeight > container.clientHeight + 1 || vpubEl.scrollWidth > container.clientWidth + 1 || vpubEl.offsetWidth > container.clientWidth + 1));
+        }
     }
 
     // 7. Módulos de infografía (KPIs, cronología, títulos y notas de gráfico): autoajuste sin recortes.
@@ -528,8 +548,10 @@ function fitInfographicModules(sheet) {
         }
     });
 
-    // Títulos de gráfico y notas al pie
+    // Títulos de gráfico y notas al pie (respetan tamaño manual de bloque o subcampo)
     sheet.querySelectorAll('[data-fit-role="infog-chart-title"]').forEach(el => {
+        const cell = el.closest('.module-cell');
+        if (el.hasAttribute('data-field-size') || (cell && cell.hasAttribute('data-size'))) return;
         const card = el.closest('.infographic-card');
         if (!card || !card.clientHeight) return;
         const maxH = Math.max(18, card.clientHeight * 0.24);
@@ -541,6 +563,8 @@ function fitInfographicModules(sheet) {
         }
     });
     sheet.querySelectorAll('[data-fit-role="infog-note"]').forEach(el => {
+        const cell = el.closest('.module-cell');
+        if (el.hasAttribute('data-field-size') || (cell && cell.hasAttribute('data-size'))) return;
         const card = el.closest('.infographic-card');
         if (!card || !card.clientHeight) return;
         const maxH = Math.max(12, card.clientHeight * 0.16);
@@ -585,9 +609,10 @@ function alignModuleTextsToBaseline() {
             const el = sheet.querySelector(selector);
             if (!el) return;
             const cell = el.closest('.module-cell');
-            if (cell && cell.hasAttribute('data-lh')) { el.style.paddingTop = ''; return; }
-            // No volver a desplazar el colofón si fitSheet usó el respaldo compacto (no cabría en rejilla)
+            if ((cell && cell.hasAttribute('data-lh')) || el.hasAttribute('data-field-lh')) { el.style.paddingTop = ''; return; }
+            // No volver a desplazar el colofón ni la bajada si fitSheet usó el respaldo compacto (no cabría en rejilla)
             if (selector === '[data-fit-role="colophon-copy"]' && el.style.lineHeight === '1.16') return;
+            if (selector === '[data-fit-role="deck-copy"]' && el.style.lineHeight === '1.18') return;
             el.style.paddingTop = '';
             if (!state.snapToBaseline) return;
 
@@ -600,7 +625,7 @@ function alignModuleTextsToBaseline() {
             settle();
 
             // Guiones consecutivos limitados a 2 y, si el texto crece, se reduce el cuerpo hasta que vuelva a caber.
-            if (selector.includes('body-copy') && !(cell && cell.hasAttribute('data-size'))) {
+            if (selector.includes('body-copy') && !((cell && cell.hasAttribute('data-size')) || el.hasAttribute('data-field-size'))) {
                 limitHyphenLadders(el, sheetRect);
                 settle();
                 let guard = 0;
@@ -620,7 +645,39 @@ function alignModuleTextsToBaseline() {
 // Al pulsar un bloque de la hoja se selecciona; los ajustes de espaciado, silabeo, equilibrado, alineación y tipografía
 // afectan solo a ese bloque (module.style). «Todo el documento» devuelve el comportamiento general.
 
-/** Bloque seleccionado en las hojas visibles: { page, key, mod, isBridge?, bridge? } o null. */
+function isMultiFieldModule(key) {
+    return (BLOCK_TEXT_FIELD_META[key] || []).length > 1;
+}
+
+function fieldLabelOf(key, field) {
+    const meta = (BLOCK_TEXT_FIELD_META[key] || []).find(f => f.field === field);
+    return meta ? meta.label : field;
+}
+
+/** Devuelve el objeto mutable donde se guardan los estilos activos (subcampo o bloque completo). */
+function activeStyleBucket(target, create = false) {
+    if (!target || target.isBridge) return null;
+    if (target.field && isMultiFieldModule(target.key)) {
+        if (!create) return (target.mod.fieldStyles && target.mod.fieldStyles[target.field]) || null;
+        if (!target.mod.fieldStyles) target.mod.fieldStyles = {};
+        if (!target.mod.fieldStyles[target.field]) target.mod.fieldStyles[target.field] = {};
+        return target.mod.fieldStyles[target.field];
+    }
+    if (!create) return target.mod.style || null;
+    if (!target.mod.style) target.mod.style = {};
+    return target.mod.style;
+}
+
+/** Vista combinada para controles: hereda estilo del bloque y superpone el del subcampo activo. */
+function activeStyleView(target) {
+    if (!target || target.isBridge) return {};
+    const base = target.mod.style || {};
+    const sub = activeStyleBucket(target, false);
+    if (!sub || sub === base) return Object.assign({}, base);
+    return Object.assign({}, base, sub);
+}
+
+/** Bloque seleccionado en las hojas visibles: { page, key, mod, field?, isBridge?, bridge? } o null. */
 function selectedTarget() {
     const sel = ui.selected;
     if (!sel) return null;
@@ -629,7 +686,7 @@ function selectedTarget() {
         if (b && (b.fromSlide === state.social.cur || b.toSlide === state.social.cur)) {
             const rec = pageData(sel.page);
             const mod = rec && rec.modules ? rec.modules[sel.key] : null;
-            if (mod) return { page: sel.page, key: sel.key, mod, isBridge: true, bridge: b };
+            if (mod) return { page: sel.page, key: sel.key, mod, field: null, isBridge: true, bridge: b };
         }
         return null;
     }
@@ -644,16 +701,20 @@ function selectedTarget() {
     }
     if (!activePages().includes(sel.page)) return null;
     const mod = pageData(sel.page).modules[sel.key];
-    return mod ? { page: sel.page, key: sel.key, mod } : null;
+    if (!mod) return null;
+    const validField = (sel.field && isMultiFieldModule(sel.key) && (BLOCK_TEXT_FIELD_META[sel.key] || []).some(f => f.field === sel.field))
+        ? sel.field
+        : null;
+    return { page: sel.page, key: sel.key, mod, field: validField };
 }
 
 function blockScopeActive() {
     return ui.typoScope !== 'doc' && !!selectedTarget();
 }
 
-/** Valores en vigor para los controles: los propios del bloque seleccionado (si el alcance es el bloque) o los del documento. */
+/** Valores en vigor para los controles: los propios del bloque/subcampo seleccionado o los del documento. */
 function effectiveMicro() {
-    const st = blockScopeActive() ? (selectedTarget().mod.style || {}) : {};
+    const st = blockScopeActive() ? activeStyleView(selectedTarget()) : {};
     return {
         tracking: st.tracking !== undefined ? st.tracking : state.tracking,
         wordSpacing: st.wordSpacing !== undefined ? st.wordSpacing : state.wordSpacing,
@@ -664,13 +725,19 @@ function effectiveMicro() {
     };
 }
 
-/** Quita el estilo propio de un módulo si ya no tiene ningún ajuste. */
+/** Quita el estilo propio de un módulo o de sus subcampos si ya no tiene ningún ajuste. */
 function pruneBlockStyle(mod) {
     if (mod.style && !Object.keys(mod.style).length) delete mod.style;
+    if (mod.fieldStyles) {
+        Object.keys(mod.fieldStyles).forEach(f => {
+            if (!mod.fieldStyles[f] || !Object.keys(mod.fieldStyles[f]).length) delete mod.fieldStyles[f];
+        });
+        if (!Object.keys(mod.fieldStyles).length) delete mod.fieldStyles;
+    }
 }
 
-function blockStyleSummary(mod) {
-    const st = mod.style || {};
+function describeStyleObject(st) {
+    if (!st) return [];
     const parts = [];
     if (st.font) { const f = BLOCK_FONT_CHOICES.find(x => x.id === st.font); parts.push('tipografía ' + (f ? f.name : st.font)); }
     else if (st.fontFamily) { parts.push('tipografía ' + st.fontFamily + (st.fontSource === 'system' ? ' (sistema)' : ' (GF)')); }
@@ -692,6 +759,17 @@ function blockStyleSummary(mod) {
     if (st.pad !== undefined && st.pad > 0) parts.push('relleno ' + st.pad + 'px');
     if (st.radius !== undefined && st.radius > 0) parts.push('radio ' + st.radius + 'px');
     if (st.border) parts.push('borde');
+    return parts;
+}
+
+function blockStyleSummary(mod, modKey = null) {
+    const parts = describeStyleObject(mod && mod.style);
+    if (mod && mod.fieldStyles) {
+        Object.keys(mod.fieldStyles).forEach(f => {
+            const subParts = describeStyleObject(mod.fieldStyles[f]);
+            if (subParts.length) parts.push(`${modKey ? fieldLabelOf(modKey, f) : f}: ${subParts.join(', ')}`);
+        });
+    }
     return parts;
 }
 
@@ -730,29 +808,40 @@ function syncTypoControls() {
     if (btnBlock) {
         btnBlock.disabled = !target;
         btnBlock.className = block ? CLS_SCOPE_ON : CLS_SCOPE_OFF;
-        btnBlock.textContent = target ? 'Solo ' + moduleTag(target.key, target.page) : 'Solo un bloque';
+        btnBlock.textContent = target
+            ? ('Solo ' + moduleTag(target.key, target.page) + (target.field ? ' · ' + fieldLabelOf(target.key, target.field) : ''))
+            : 'Solo un bloque';
     }
     if (btnDoc) btnDoc.className = block ? CLS_SCOPE_OFF : CLS_SCOPE_ON;
     const hint = document.getElementById('scope-hint');
     if (hint) {
         if (!target) hint.textContent = 'Haz clic en un bloque o elígelo arriba para editar su texto, tamaño, color y estilo.';
         else if (block) {
-            const own = blockStyleSummary(target.mod);
-            hint.textContent = own.length ? 'Ajustes propios: ' + own.join(' · ') + '.' : 'Sin ajustes propios: sigue al documento. Lo que cambies aquí solo afecta a este bloque.';
+            if (target.field) {
+                const subOwn = describeStyleObject(activeStyleBucket(target, false));
+                const fld = fieldLabelOf(target.key, target.field);
+                hint.textContent = subOwn.length
+                    ? `Ajustes propios de «${fld}»: ${subOwn.join(' · ')}.`
+                    : `Editando subcampo «${fld}» (sigue al bloque/documento). Lo que cambies aquí solo afecta a esta caja.`;
+            } else {
+                const own = blockStyleSummary(target.mod, target.key);
+                hint.textContent = own.length ? 'Ajustes propios: ' + own.join(' · ') + '.' : 'Sin ajustes propios: sigue al documento. Lo que cambies aquí solo afecta a este bloque.';
+            }
         } else hint.textContent = 'Los cambios afectan a todos los bloques que no tengan ajustes propios.';
     }
+    const hasOwnStyle = !!(target && (target.mod.style || target.mod.fieldStyles || (target.mod.crop && (target.mod.crop.x !== 50 || target.mod.crop.y !== 50 || target.mod.crop.zoom !== 1))));
     const reset = document.getElementById('scope-reset');
-    if (reset) reset.classList.toggle('hidden', !(block && (target.mod.style || (target.mod.crop && (target.mod.crop.x !== 50 || target.mod.crop.y !== 50 || target.mod.crop.zoom !== 1)))));
+    if (reset) reset.classList.toggle('hidden', !(block && hasOwnStyle));
     const clear = document.getElementById('scope-clear');
     if (clear) clear.classList.toggle('hidden', !target);
 
     const isBridge = !!(target && target.isBridge && target.bridge);
-    const st = (block && target && !isBridge && target.mod.style) ? target.mod.style : {};
+    const st = (block && target && !isBridge) ? activeStyleView(target) : {};
     const canStyleText = !!(block && target && !isBridge);
     const paper = typeof paperTone === 'function' ? paperTone() : { bg: '#ffffff', fg: '#18181b' };
 
     // Controles de texto extendido (tamaño, interlineado propio, peso, flags, transform, alineación rápida, colores rápidos)
-    const measuredSize = target && !isBridge ? measuredBlockFontSize(target.page, target.key) : 14;
+    const measuredSize = target && !isBridge ? measuredBlockFontSize(target.page, target.key, target.field) : 14;
     set('rng-block-size', 'value', st.size !== undefined ? st.size : Math.max(6, Math.min(96, Math.round(measuredSize * 2) / 2)));
     set('rng-block-size', 'disabled', !canStyleText);
     set('lbl-block-size', 'textContent', st.size !== undefined ? `${st.size} pt` : `Auto (${Math.round(measuredSize)} pt)`);
@@ -855,7 +944,11 @@ function syncTypoControls() {
 function markSelectedCell() {
     const target = selectedTarget();
     document.querySelectorAll('.module-cell').forEach(cell => {
-        cell.classList.toggle('is-selected', !!(target && !target.isBridge && pageOfElement(cell) === target.page && cell.getAttribute('data-mod-key') === target.key));
+        const isCellSel = !!(target && !target.isBridge && pageOfElement(cell) === target.page && cell.getAttribute('data-mod-key') === target.key);
+        cell.classList.toggle('is-selected', isCellSel);
+        cell.querySelectorAll('.ed-editable-field[data-field]').forEach(el => {
+            el.classList.toggle('is-active-field', isCellSel && !!target.field && el.getAttribute('data-field') === target.field);
+        });
     });
     document.querySelectorAll('#social-continuity-layer .social-bridge-frame').forEach(el => {
         el.classList.toggle('is-selected', !!(target && target.isBridge && target.bridge && el.getAttribute('data-bridge-id') === target.bridge.id));
@@ -864,6 +957,9 @@ function markSelectedCell() {
 
 function selectModule(page, key, extra = {}) {
     const bridgeId = extra && extra.bridgeId ? extra.bridgeId : null;
+    const field = (extra && extra.field && isMultiFieldModule(key) && (BLOCK_TEXT_FIELD_META[key] || []).some(f => f.field === extra.field))
+        ? extra.field
+        : null;
     const panel = zineActive()
         ? `zine:${state.zine.cur}`
         : (typeof socialActive === 'function' && socialActive()
@@ -872,8 +968,19 @@ function selectModule(page, key, extra = {}) {
                 ? `infog:${state.infographic.cur}`
                 : null));
     const same = ui.selected && ui.selected.page === page && ui.selected.key === key && (ui.selected.bridgeId || null) === bridgeId && selectedTarget();
-    ui.selected = { page, key, panel, bridgeId };
+    ui.selected = { page, key, panel, bridgeId, field };
     if (!same) ui.typoScope = 'block';
+    markSelectedCell();
+    syncTypoControls();
+}
+
+function selectModuleField(field) {
+    if (!ui.selected || ui.selected.bridgeId) return;
+    const valid = (field && isMultiFieldModule(ui.selected.key) && (BLOCK_TEXT_FIELD_META[ui.selected.key] || []).some(f => f.field === field))
+        ? field
+        : null;
+    ui.selected.field = valid;
+    ui.typoScope = 'block';
     markSelectedCell();
     syncTypoControls();
 }
@@ -900,31 +1007,46 @@ function setBlockFont(fontId) {
         return;
     }
     const target = blockScopeActive() ? selectedTarget() : null;
-    if (!target) return;
+    if (!target || target.isBridge) return;
+    const bucket = activeStyleBucket(target, false);
+    const label = target.field ? `${moduleTag(target.key, target.page)} · ${fieldLabelOf(target.key, target.field)}` : moduleTag(target.key, target.page);
     if (fontId && BLOCK_FONT_CHOICES.some(f => f.id === fontId)) {
-        const st = target.mod.style || (target.mod.style = {});
+        const st = activeStyleBucket(target, true);
         st.font = fontId;
         delete st.fontFamily;
         delete st.fontSource;
         delete st.fontFallback;
-    } else if (target.mod.style) {
-        delete target.mod.style.font;
-        delete target.mod.style.fontFamily;
-        delete target.mod.style.fontSource;
-        delete target.mod.style.fontFallback;
+    } else if (bucket) {
+        delete bucket.font;
+        delete bucket.fontFamily;
+        delete bucket.fontSource;
+        delete bucket.fontFallback;
         pruneBlockStyle(target.mod);
     }
     syncTypoControls();
     saveStateToLocalStorage();
     renderA4Page();
     renderInspectorList();
-    showToast(fontId ? `${moduleTag(target.key, target.page)}: ${BLOCK_FONT_CHOICES.find(f => f.id === fontId).name}` : `${moduleTag(target.key, target.page)}: tipografía del estilo general`);
+    showToast(fontId ? `${label}: ${BLOCK_FONT_CHOICES.find(f => f.id === fontId).name}` : `${label}: tipografía del estilo general`);
 }
 
 function resetBlockStyle() {
     const target = selectedTarget();
-    if (!target || (!target.mod.style && !target.mod.crop)) return;
+    if (!target || target.isBridge) return;
+    if (target.field && target.mod.fieldStyles && target.mod.fieldStyles[target.field]) {
+        const fld = fieldLabelOf(target.key, target.field);
+        delete target.mod.fieldStyles[target.field];
+        pruneBlockStyle(target.mod);
+        syncTypoControls();
+        saveStateToLocalStorage();
+        renderA4Page();
+        renderInspectorList();
+        showToast(`${moduleTag(target.key, target.page)} · ${fld}: vuelve al estilo del bloque`);
+        return;
+    }
+    if (!target.mod.style && !target.mod.fieldStyles && !target.mod.crop) return;
     delete target.mod.style;
+    delete target.mod.fieldStyles;
     delete target.mod.crop;
     syncTypoControls();
     saveStateToLocalStorage();
@@ -979,8 +1101,8 @@ function resetBlockCrop() {
 
 function setBlockColorStyle(patch) {
     const target = blockScopeActive() ? selectedTarget() : null;
-    if (!target) return;
-    const st = target.mod.style || (target.mod.style = {});
+    if (!target || target.isBridge) return;
+    const st = activeStyleBucket(target, true);
     if (patch.bg !== undefined) {
         if (patch.bg === null) delete st.bg;
         else { const hex = normalizeHex(patch.bg); if (hex) st.bg = hex; }
@@ -1004,16 +1126,19 @@ function setBlockColorStyle(patch) {
 
 function resetBlockColors() {
     const target = blockScopeActive() ? selectedTarget() : null;
-    if (!target || !target.mod.style) return;
-    delete target.mod.style.bg;
-    delete target.mod.style.fg;
-    delete target.mod.style.pad;
+    if (!target || target.isBridge) return;
+    const bucket = activeStyleBucket(target, false);
+    if (!bucket) return;
+    delete bucket.bg;
+    delete bucket.fg;
+    delete bucket.pad;
     pruneBlockStyle(target.mod);
     syncTypoControls();
     saveStateToLocalStorage();
     renderA4Page();
     renderInspectorList();
-    showToast(`${moduleTag(target.key, target.page)}: color y relleno restablecidos`);
+    const label = target.field ? `${moduleTag(target.key, target.page)} · ${fieldLabelOf(target.key, target.field)}` : moduleTag(target.key, target.page);
+    showToast(`${label}: color y relleno restablecidos`);
 }
 
 function applyBlockColorPreset(preset) {
@@ -1098,21 +1223,40 @@ function selectModuleFromPicker(value) {
     if (typeof locateModule === 'function') locateModule(key, page);
 }
 
-function measuredBlockFontSize(page, key) {
+function measuredBlockFontSize(page, key, field = null) {
     const sheet = pageEl(page, 'sheet');
     if (!sheet) return 14;
     const cell = sheet.querySelector(`.module-cell[data-mod-key="${key}"]`);
     if (!cell) return 14;
-    const sel = TEXT_ROLE_SELECTOR[key];
-    const node = (sel && cell.querySelector(sel)) || cell;
+    let node = field ? cell.querySelector(`.ed-editable-field[data-field="${field}"]`) : null;
+    if (!node && key === 'masthead') node = cell.querySelector('[data-fit-role="vertical-pub"]') || cell.querySelector('.ed-masthead-pub');
+    if (!node && (key === 'heroImg' || key === 'secondaryImg')) node = cell.querySelector('[data-field="caption"]');
+    if (!node && ['chartPrimary', 'chartSecondary', 'kpiStrip', 'dataTimeline'].includes(key)) node = cell.querySelector('[data-field="title"]');
+    if (!node) {
+        const sel = TEXT_ROLE_SELECTOR[key];
+        node = (sel && cell.querySelector(sel)) || cell;
+    }
     return parseFloat(getComputedStyle(node).fontSize) || 14;
+}
+
+const PILL_ON = 'px-2 py-0.5 rounded-full border border-amber-500 bg-amber-500/20 text-amber-300 text-[9.5px] font-semibold whitespace-nowrap';
+const PILL_OFF = 'px-2 py-0.5 rounded-full border border-bordercol bg-zinc-900 text-zinc-400 hover:text-zinc-200 text-[9.5px] font-medium whitespace-nowrap';
+
+function syncEditorScopePills(host, target) {
+    host.querySelectorAll('[data-field-pill]').forEach(btn => {
+        const pillField = btn.getAttribute('data-field-pill') || null;
+        const active = (target.field || null) === pillField;
+        btn.className = active ? PILL_ON : PILL_OFF;
+    });
 }
 
 function renderBlockTextEditor(target) {
     const host = document.getElementById('block-text-editor');
     if (!host) return;
-    if (host.contains(document.activeElement) && document.activeElement.getAttribute('data-edit-target') === (target ? `${target.page}:${target.key}` : '')) {
-        return; // no sobreescribir el input mientras la persona escribe
+    const targetId = target ? `${target.page}:${target.key}` : '';
+    if (host.contains(document.activeElement) && document.activeElement.getAttribute('data-edit-target') === targetId) {
+        if (target && !target.isBridge) syncEditorScopePills(host, target);
+        return; // no sobreescribir el textarea mientras la persona escribe
     }
     if (!target || target.isBridge) {
         const chips = visibleEditableBlocks().filter(b => !['heroImg', 'secondaryImg'].includes(b.key)).slice(0, 6);
@@ -1123,26 +1267,35 @@ function renderBlockTextEditor(target) {
         return;
     }
     const fields = BLOCK_TEXT_FIELD_META[target.key] || [];
-    const targetId = `${target.page}:${target.key}`;
+    const multi = isMultiFieldModule(target.key);
     const isInfogDataMod = ['kpiStrip', 'chartPrimary', 'chartSecondary', 'dataTimeline'].includes(target.key);
+    const scopeBar = multi
+        ? `<div class="flex flex-wrap items-center gap-1 pb-1 border-b border-zinc-800/80 mb-1">` +
+          `<button type="button" data-field-pill="" onclick="selectModuleField(null)" class="${!target.field ? PILL_ON : PILL_OFF}">Todo el bloque</button>` +
+          fields.map(f => {
+              const hasSub = !!(target.mod.fieldStyles && target.mod.fieldStyles[f.field] && Object.keys(target.mod.fieldStyles[f.field]).length);
+              return `<button type="button" data-field-pill="${f.field}" onclick="selectModuleField('${f.field}')" class="${target.field === f.field ? PILL_ON : PILL_OFF}">${escapeHtml(f.label)}${hasSub ? ' •' : ''}</button>`;
+          }).join('') +
+          `</div>`
+        : '';
     const inputs = fields.map(f => {
         const val = target.mod[f.field] || '';
-        const common = `data-edit-target="${targetId}" oninput="onSidebarTextInput('${target.page}','${target.key}','${f.field}',this.value)" class="w-full bg-zinc-950 border border-bordercol rounded-md px-2 py-1 text-[11px] text-zinc-100 outline-none focus:border-amber-500"`;
-        return `<label class="block space-y-0.5"><span class="text-[9.5px] font-mono uppercase tracking-wide text-zinc-400">${escapeHtml(f.label)}</span>${f.multi
-            ? `<textarea rows="${f.rows || 2}" ${common}>${escapeHtml(val)}</textarea>`
-            : `<input type="text" value="${escapeHtml(val)}" ${common}>`}</label>`;
+        const rows = f.rows || (val.includes('\n') ? Math.min(4, val.split('\n').length + 1) : 1);
+        const focusAttr = multi ? ` onfocus="if(selectedTarget() && selectedTarget().field !== '${f.field}') selectModuleField('${f.field}')"` : '';
+        const common = `data-edit-target="${targetId}" data-edit-field="${f.field}"${focusAttr} oninput="onSidebarTextInput('${target.page}','${target.key}','${f.field}',this.value)" class="w-full bg-zinc-950 border border-bordercol rounded-md px-2 py-1 text-[11px] text-zinc-100 outline-none focus:border-amber-500 resize-y leading-snug"`;
+        return `<label class="block space-y-0.5"><span class="text-[9.5px] font-mono uppercase tracking-wide text-zinc-400">${escapeHtml(f.label)}</span><textarea rows="${rows}" ${common}>${escapeHtml(val)}</textarea></label>`;
     }).join('');
     const dataBtn = isInfogDataMod
         ? `<button type="button" onclick="focusInfographicDataEditor()" class="w-full py-1 rounded-md border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 text-[10px] font-semibold"><i class="fa-solid fa-table-list mr-1"></i>Editar datos y series del gráfico</button>`
         : '';
-    host.innerHTML = inputs + dataBtn;
+    host.innerHTML = scopeBar + inputs + dataBtn;
 }
 
 function onSidebarTextInput(page, key, field, value) {
     const rec = pageData(page);
     const mod = rec && rec.modules ? rec.modules[key] : null;
     if (!mod) return;
-    mod[field] = normalizeText(value).slice(0, 20000);
+    mod[field] = normalizeEditableText(value).slice(0, 20000);
     mod.customEdited = true;
     saveStateToLocalStorage();
     renderA4Page();
@@ -1152,7 +1305,7 @@ function onSidebarTextInput(page, key, field, value) {
 function setBlockTextStyle(patch) {
     const target = blockScopeActive() ? selectedTarget() : null;
     if (!target || target.isBridge) return;
-    const st = target.mod.style || (target.mod.style = {});
+    const st = activeStyleBucket(target, true);
     const assign = (k, val, clearIf) => {
         if (!(k in patch)) return;
         if (val === null || val === undefined || clearIf) delete st[k];
@@ -1192,16 +1345,17 @@ function setBlockTextStyle(patch) {
 function nudgeBlockFontSize(delta) {
     const target = blockScopeActive() ? selectedTarget() : null;
     if (!target || target.isBridge) return;
-    const base = target.mod.style && target.mod.style.size !== undefined
-        ? target.mod.style.size
-        : Math.round(measuredBlockFontSize(target.page, target.key));
+    const view = activeStyleView(target);
+    const base = view.size !== undefined
+        ? view.size
+        : Math.round(measuredBlockFontSize(target.page, target.key, target.field));
     setBlockTextStyle({ size: Math.max(6, Math.min(96, base + delta)) });
 }
 
 function toggleBlockTextFlag(flag) {
     const target = blockScopeActive() ? selectedTarget() : null;
     if (!target || target.isBridge) return;
-    const st = target.mod.style || {};
+    const st = activeStyleView(target);
     if (flag === 'bold') {
         const isBold = st.weight !== undefined && st.weight >= 700;
         setBlockTextStyle({ weight: isBold ? 400 : 700 });
@@ -1217,7 +1371,7 @@ function toggleBlockTextFlag(flag) {
 function toggleBlockTransform(mode) {
     const target = blockScopeActive() ? selectedTarget() : null;
     if (!target || target.isBridge) return;
-    const cur = target.mod.style && target.mod.style.transform;
+    const cur = activeStyleView(target).transform;
     setBlockTextStyle({ transform: cur === mode ? null : mode });
 }
 
@@ -1227,12 +1381,25 @@ function setupBlockSelection() {
         if (typeof populateBlockFontSelect === 'function') populateBlockFontSelect();
         else fontSelect.innerHTML = '<option value="">Del estilo general</option>' + BLOCK_FONT_CHOICES.map(f => `<option value="${f.id}">${f.name} · ${f.kind}</option>`).join('');
     }
-    // Clic en un bloque: se selecciona. Clic en el fondo de la hoja o del escenario: se quita la selección.
+    const selectFromEl = (el) => {
+        if (!el || !el.closest) return false;
+        const cell = el.closest('.module-cell');
+        if (cell && cell.closest('#a4-sheet, #spread-left-page')) {
+            const key = cell.getAttribute('data-mod-key');
+            const fieldEl = el.closest('.ed-editable-field[data-field]');
+            const field = (fieldEl && cell.contains(fieldEl) && isMultiFieldModule(key))
+                ? fieldEl.getAttribute('data-field')
+                : null;
+            selectModule(pageOfElement(cell), key, { field });
+            return true;
+        }
+        return false;
+    };
+    // Clic en un bloque o subcampo: se selecciona sin re-renderizar (conserva foco y cursor).
     document.addEventListener('pointerdown', (e) => {
         const el = e.target;
         if (!el || !el.closest) return;
-        const cell = el.closest('.module-cell');
-        if (cell && cell.closest('#a4-sheet, #spread-left-page')) { selectModule(pageOfElement(cell), cell.getAttribute('data-mod-key')); return; }
+        if (selectFromEl(el)) return;
         const bridge = el.closest('.social-bridge-frame');
         if (bridge && bridge.closest('#a4-sheet')) {
             selectModule(bridge.getAttribute('data-bridge-page'), bridge.getAttribute('data-bridge-key'), { bridgeId: bridge.getAttribute('data-bridge-id') });
@@ -1240,4 +1407,9 @@ function setupBlockSelection() {
         }
         if (el.closest('#stage-scroll')) clearSelection();
     }, true);
+    document.addEventListener('focusin', (e) => {
+        const el = e.target;
+        if (!el || !el.closest || !el.matches || !el.matches('.ed-editable-field[data-field]')) return;
+        selectFromEl(el);
+    });
 }

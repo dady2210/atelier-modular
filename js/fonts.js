@@ -202,7 +202,10 @@ function setBlockCustomFont(name, source = null) {
         if (typeof showToast === 'function') showToast('Selecciona primero un bloque de la hoja');
         return;
     }
-    const st = target.mod.style || (target.mod.style = {});
+    const st = typeof activeStyleBucket === 'function' ? activeStyleBucket(target, true) : (target.mod.style || (target.mod.style = {}));
+    const label = target.field && typeof fieldLabelOf === 'function'
+        ? `${moduleTag(target.key, target.page)} · ${fieldLabelOf(target.key, target.field)}`
+        : moduleTag(target.key, target.page);
     if (!name) {
         delete st.font;
         delete st.fontFamily;
@@ -242,7 +245,7 @@ function setBlockCustomFont(name, source = null) {
     renderA4Page();
     renderInspectorList();
     if (typeof showToast === 'function') {
-        showToast(`${moduleTag(target.key, target.page)}: ${builtIn ? builtIn.name : st.fontFamily}`);
+        showToast(`${label}: ${builtIn ? builtIn.name : st.fontFamily}`);
     }
 }
 
