@@ -5,19 +5,21 @@
     const api = factory(
         isNode ? require('./text.js') : root,
         isNode ? require('./svg-library.js') : root,
-        isNode ? require('./fonts.js') : root
+        isNode ? require('./fonts.js') : root,
+        isNode ? require('./richtext.js') : root
     );
     if (isNode) {
         module.exports = api;
     } else {
         Object.assign(root, api);
     }
-})(typeof self !== 'undefined' ? self : globalThis, function (textLib, svgLib, fontsLib) {
+})(typeof self !== 'undefined' ? self : globalThis, function (textLib, svgLib, fontsLib, richLib) {
     const { safeUrl } = textLib;
     const sanitizeSvgMarkup = svgLib && svgLib.sanitizeSvgMarkup;
     const isValidFontFamilyName = fontsLib && fontsLib.isValidFontFamilyName;
     const normalizeFontFamilyName = fontsLib && fontsLib.normalizeFontFamilyName;
     const OFFLINE_FALLBACK_KEYS = (fontsLib && Array.isArray(fontsLib.OFFLINE_FALLBACK_KEYS)) ? fontsLib.OFFLINE_FALLBACK_KEYS : [];
+    const sanitizeRichRuns = richLib && richLib.sanitizeRichRuns;
 
     const MODULE_KEYS = ['masthead', 'headline', 'deck', 'heroImg', 'secondaryImg', 'body1', 'quote', 'colophon'];
     const INFOGRAPHIC_MODULE_KEYS = ['kpiStrip', 'chartPrimary', 'chartSecondary', 'dataTimeline'];
@@ -44,6 +46,7 @@
     };
 
     const FONT_PAIRS = ['highcontrast', 'brutalist_exp', 'hybrid_max', 'classic', 'swiss', 'brutalist', 'avant', 'editorial'];
+    const DROP_CAP_STYLE_VALUES = ['auto', 'none', '2line', '3line', 'box', 'leadin'];
     const GRID_MATRICES = [[4, 6], [6, 8], [4, 5], [4, 8]]; // las dos últimas son de la familia Müller-Brockmann
     const MAX_TEXT_LENGTH = 20000;
     const MAX_URL_LENGTH = 12 * 1024 * 1024;
@@ -199,6 +202,25 @@
                 if (Object.keys(fsOut).length) out.fieldStyles = fsOut;
             } else {
                 warn(`${key}.fieldStyles ignorado: no es un objeto`);
+            }
+        }
+        if (hasOwn(input, 'rich') && sanitizeRichRuns) {
+            if (isPlainObject(input.rich)) {
+                const allowed = MODULE_FIELDS[key].filter(f => !['url', 'bankId', 'chartType'].includes(f));
+                const richOut = {};
+                for (const [f, arr] of Object.entries(input.rich)) {
+                    if (!allowed.includes(f)) {
+                        warn(`${key}.rich.${f} ignorado: campo no editable`);
+                        continue;
+                    }
+                    const refText = typeof out[f] === 'string' ? out[f] : (typeof input[f] === 'string' ? input[f] : '');
+                    const maxLen = refText.length || MAX_TEXT_LENGTH;
+                    const cleanRuns = sanitizeRichRuns(arr, maxLen);
+                    if (cleanRuns.length) richOut[f] = cleanRuns;
+                }
+                if (Object.keys(richOut).length) out.rich = richOut;
+            } else {
+                warn(`${key}.rich ignorado: no es un objeto`);
             }
         }
         if ((key === 'heroImg' || key === 'secondaryImg') && hasOwn(input, 'crop')) {
@@ -704,6 +726,7 @@
             paperTheme: ctx.paperTones,
             fontPair: FONT_PAIRS,
             bodyAlign: TEXT_ALIGNS,
+            dropCapStyle: DROP_CAP_STYLE_VALUES,
             imageFilter: ['normal', 'bw', 'duotone'],
             viewMode: ['single', 'spread'],
             paperFormat: ctx.paperFormats,
@@ -976,7 +999,7 @@
     // No incluye textos ni fotos: se puede aplicar a cualquier contenido.
     const DESIGN_KEYS = [
         'cols', 'rows', 'gap', 'margin', 'paperTheme', 'fontPair', 'tracking', 'leading', 'wordSpacing',
-        'bodyAlign', 'hyphens', 'balance', 'dropCap', 'accentColor', 'accentName', 'imageFilter',
+        'bodyAlign', 'hyphens', 'balance', 'dropCap', 'dropCapStyle', 'accentColor', 'accentName', 'imageFilter',
         'paperFormat', 'baselineStep', 'showBaselineSubgrid', 'snapToBaseline', 'gridFamily',
         'currentTemplateIndex', 'mirrorHorizontal'
     ];

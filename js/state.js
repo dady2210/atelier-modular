@@ -1,6 +1,8 @@
 // Estado de la aplicación, persistencia (con debounce) e historial de deshacer/rehacer.
 
 const STORAGE_KEY = 'atelier_modular_state_v1';
+const STORAGE_TS_KEY = 'atelier_modular_state_ts';
+const LS_SOFT_LIMIT = 4 * 1024 * 1024;
 const SAVE_DEBOUNCE_MS = 350;
 const HISTORY_LIMIT = 60;
 
@@ -12,7 +14,8 @@ const ui = {
     selected: null,   // bloque seleccionado: { page, key, panel }
     typoScope: 'block', // 'block' | 'doc': a qué afectan los ajustes tipográficos
     templateScope: 'both', // 'both' | 'left' | 'right': a qué hoja se aplica la plantilla en doble pliego
-    bleedPreview: 0   // 0 | 3 | 5 mm: vista de sangrado y marcas de corte en pantalla
+    bleedPreview: 0,   // 0 | 3 | 5 mm: vista de sangrado y marcas de corte en pantalla
+    inlineSel: null    // selección inline activa: { page, key, field, start, end, rect }
 };
 
 // Fotos de partida: las que mejor encajan con el texto de partida entre las de la temática por defecto
@@ -40,6 +43,7 @@ let state = {
     hyphens: true,
     balance: true,
     dropCap: true,
+    dropCapStyle: 'auto',
     currentTemplateIndex: 0,
     mirrorHorizontal: false,
 
@@ -93,7 +97,7 @@ const MODULES_SKELETON = JSON.parse(JSON.stringify(state.modules));
 // Claves escalares que forman parte del documento (todo lo demás es transitorio).
 const PERSIST_KEYS = [
     'cols', 'rows', 'gap', 'margin', 'paperTheme', 'showGridGuides', 'lockModeActive', 'fontPair',
-    'tracking', 'leading', 'wordSpacing', 'bodyAlign', 'hyphens', 'balance', 'dropCap',
+    'tracking', 'leading', 'wordSpacing', 'bodyAlign', 'hyphens', 'balance', 'dropCap', 'dropCapStyle',
     'currentTemplateIndex', 'mirrorHorizontal', 'currentTheme', 'accentColor', 'accentName',
     'imageFilter', 'showBaselineGrid', 'showRulers', 'viewMode', 'paperFormat', 'baselineStep',
     'showBaselineSubgrid', 'snapToBaseline', 'gridFamily', 'customPaperBg'
@@ -145,6 +149,14 @@ function copyModuleForPayload(mod) {
         if (Object.keys(fs).length) copy.fieldStyles = fs;
         else delete copy.fieldStyles;
     }
+    if (mod.rich) {
+        const rich = {};
+        Object.keys(mod.rich).forEach(f => {
+            if (Array.isArray(mod.rich[f]) && mod.rich[f].length) rich[f] = mod.rich[f].map(r => Object.assign({}, r));
+        });
+        if (Object.keys(rich).length) copy.rich = rich;
+        else delete copy.rich;
+    }
     if (mod.credit) copy.credit = Object.assign({}, mod.credit);
     if (mod.customSvg) copy.customSvg = Object.assign({}, mod.customSvg);
     if (mod.bankId && copy.url && typeof bankImageOf === 'function' && bankImageOf(mod)) delete copy.url;
@@ -163,6 +175,15 @@ function mergeModule(current, saved) {
         });
         if (Object.keys(fs).length) merged.fieldStyles = fs;
         else delete merged.fieldStyles;
+    }
+    if (saved.rich === undefined) delete merged.rich;
+    else {
+        const rich = {};
+        Object.keys(saved.rich).forEach(f => {
+            if (Array.isArray(saved.rich[f]) && saved.rich[f].length) rich[f] = saved.rich[f].map(r => Object.assign({}, r));
+        });
+        if (Object.keys(rich).length) merged.rich = rich;
+        else delete merged.rich;
     }
     if (saved.crop === undefined) delete merged.crop;
     if (saved.credit === undefined) delete merged.credit;
@@ -254,7 +275,7 @@ function updateHistoryButtons() {
     if (redoBtn) redoBtn.disabled = !docHistory.canRedo();
 }
 
-/** Guarda ya: registra una entrada de historial si el documento cambió y lo persiste en localStorage. */
+/** Guarda ya: registra una entrada de historial si el documento cambió y lo persiste en IndexedDB + localStorage (si cabe). */
 function saveNow() {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
     const payload = buildPayload();
@@ -270,16 +291,32 @@ function saveNow() {
         lastCommittedJson = json;
         updateHistoryButtons();
     }
-    try {
-        localStorage.setItem(STORAGE_KEY, json);
-        quotaWarned = false;
-    } catch (e) {
-        console.warn('Error al guardar en localStorage:', e);
-        if (!quotaWarned) {
-            quotaWarned = true;
-            showToast('Almacenamiento local lleno: exporta el proyecto en .JSON');
+    const now = Date.now();
+    const hasIdb = typeof idbAvailable === 'function' && idbAvailable();
+    if (hasIdb && typeof idbSaveAutosave === 'function') {
+        idbSaveAutosave(payload, now, json.length).then(ok => {
+            if (!ok && !quotaWarned) {
+                quotaWarned = true;
+                showToast('Almacenamiento local lleno: exporta el proyecto en .JSON');
+            }
+        });
+    }
+    if (json.length < LS_SOFT_LIMIT) {
+        try {
+            localStorage.setItem(STORAGE_KEY, json);
+            localStorage.setItem(STORAGE_TS_KEY, String(now));
+            quotaWarned = false;
+        } catch (e) {
+            if (!hasIdb) {
+                console.warn('Error al guardar en localStorage:', e);
+                if (!quotaWarned) {
+                    quotaWarned = true;
+                    showToast('Almacenamiento local lleno: exporta el proyecto en .JSON');
+                }
+            }
         }
     }
+    if (typeof syncProjectStorageBadge === 'function') syncProjectStorageBadge(json.length);
 }
 
 /** Todas las mutaciones llaman a esta función; agrupa ráfagas (sliders, escritura) en un único guardado. */
@@ -294,11 +331,20 @@ function flushSave() {
 
 function restoreSnapshot(snap) {
     mergeIntoState(JSON.parse(JSON.stringify(snap)));
-    lastCommittedJson = JSON.stringify(buildPayload());
-    try { localStorage.setItem(STORAGE_KEY, lastCommittedJson); } catch (e) { /* cuota: se ignora */ }
+    const payload = buildPayload();
+    lastCommittedJson = JSON.stringify(payload);
+    const now = Date.now();
+    if (typeof idbSaveAutosave === 'function') idbSaveAutosave(payload, now, lastCommittedJson.length);
+    if (lastCommittedJson.length < LS_SOFT_LIMIT) {
+        try {
+            localStorage.setItem(STORAGE_KEY, lastCommittedJson);
+            localStorage.setItem(STORAGE_TS_KEY, String(now));
+        } catch (e) { /* cuota: IndexedDB respalda el estado */ }
+    }
     applyAllFromState();
     updateHistoryButtons();
     if (typeof hydrateDocumentImages === 'function') hydrateDocumentImages();
+    if (typeof syncProjectStorageBadge === 'function') syncProjectStorageBadge(lastCommittedJson.length);
 }
 
 function undo() {
@@ -334,9 +380,13 @@ function loadStateFromLocalStorage() {
 
 function resetToDefaultLayout() {
     if (confirm("¿Deseas restablecer el pliego al diseño y configuración originales? Se perderán las modificaciones locales.")) {
-        try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignorar */ }
+        try {
+            localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem(STORAGE_TS_KEY);
+        } catch (e) { /* ignorar */ }
         if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
-        location.reload();
+        const clear = typeof idbClearAutosave === 'function' ? idbClearAutosave() : Promise.resolve();
+        clear.finally(() => location.reload());
     }
 }
 

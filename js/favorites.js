@@ -17,13 +17,20 @@ function loadFavorites() {
 }
 
 function persistFavorites() {
+    const hasIdb = typeof idbAvailable === 'function' && idbAvailable() && typeof idbSetKv === 'function';
+    if (hasIdb) {
+        idbSetKv('favorites', { items: favorites, updatedAt: Date.now() });
+    }
     try {
         localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites));
         return true;
     } catch (err) {
-        console.warn('No se pudieron guardar los favoritos:', err);
-        showToast('Almacenamiento lleno: borra algún favorito');
-        return false;
+        if (!hasIdb) {
+            console.warn('No se pudieron guardar los favoritos:', err);
+            showToast('Almacenamiento lleno: borra algún favorito');
+            return false;
+        }
+        return true;
     }
 }
 
@@ -34,7 +41,7 @@ function currentDesign() {
 const FAVORITE_STYLE_KEYS = [
     'fontPair', 'gridFamily', 'paperTheme', 'customPaperBg', 'accentColor', 'accentName',
     'imageFilter', 'tracking', 'leading', 'wordSpacing', 'bodyAlign', 'hyphens', 'balance',
-    'dropCap', 'showBaselineSubgrid', 'snapToBaseline'
+    'dropCap', 'dropCapStyle', 'showBaselineSubgrid', 'snapToBaseline'
 ];
 
 function favoriteDefaultName() {

@@ -3,6 +3,44 @@
 
 const po = (text, isHeading = false) => preventOrphans(text, isHeading, { balance: state.balance, hyphens: state.hyphens });
 const pe = (text, isHeading = false) => escapeHtml(po(text, isHeading));
+function currentEditorialMode() {
+    if (typeof zineActive === 'function' && zineActive()) return 'zine';
+    if (typeof socialActive === 'function' && socialActive()) return 'social';
+    if (typeof infographicActive === 'function' && infographicActive()) return 'infographic';
+    if (typeof magazineActive === 'function' && magazineActive()) return 'magazine';
+    return 'editorial';
+}
+
+function activeDropCapResolution() {
+    const args = {
+        dropCap: state.dropCap,
+        dropCapStyle: state.dropCapStyle || 'auto',
+        fontPair: state.fontPair,
+        gridFamily: state.gridFamily,
+        paperFormat: state.paperFormat,
+        mode: currentEditorialMode()
+    };
+    if (typeof resolveDropCapStyle === 'function') return resolveDropCapStyle(args);
+    return { effective: state.dropCap ? '2line' : 'none', reason: '' };
+}
+
+const peRich = (mod, field, isHeading = false, opts = {}) => {
+    const raw = (mod && typeof mod[field] === 'string') ? mod[field] : '';
+    const runs = mod && mod.rich && Array.isArray(mod.rich[field]) ? mod.rich[field] : null;
+    if (runs && runs.length && typeof renderRichTextHtml === 'function') {
+        return renderRichTextHtml(raw, runs, {
+            isHeading,
+            balance: state.balance,
+            hyphens: state.hyphens,
+            dropCap: !!opts.dropCap,
+            dropCapStyle: opts.dropCapStyle || null
+        });
+    }
+    if (opts.dropCapStyle) {
+        return opts.dropCapStyle === 'none' ? pe(raw, isHeading) : dropCapHtml(po(raw, isHeading), opts.dropCapStyle);
+    }
+    return opts.dropCap ? dropCapHtml(po(raw, isHeading)) : pe(raw, isHeading);
+};
 
 const FONT_STACKS = {
     highcontrast: { display: 'font-heavyblock', body: 'font-sans', deck: 'font-luxuryitalic italic' },
@@ -199,23 +237,26 @@ function renderLockButton(key, page) {
 // Un renderer por módulo: recibe el módulo y el contexto tipográfico común y devuelve el HTML interno de la celda.
 // Los manejadores en línea resuelven la página con pageOfElement(this).
 const MODULE_RENDERERS = {
-    masthead: (mod, c) => `<div class="w-full h-full flex flex-col justify-between border-b-2 ${c.ruleColor} pb-1"><div class="flex items-baseline justify-between gap-2 ${c.metaFont} ed-meta uppercase ${c.mutedText}"><span data-field="issue" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('masthead','issue',this.innerText,this)" class="ed-editable-field inline-block">${escapeHtml(mod.issue)}</span><span data-field="date" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('masthead','date',this.innerText,this)" class="ed-editable-field inline-block">${escapeHtml(mod.date)}</span></div><div class="my-auto flex items-baseline justify-between gap-2"><h2 data-field="pub" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('masthead','pub',this.innerText,this)" class="ed-editable-field ${c.displayFont} font-black uppercase tracking-tighter leading-none ed-masthead-pub">${pe(mod.pub, true)}</h2><span data-field="meta" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('masthead','meta',this.innerText,this)" class="ed-editable-field ${c.metaFont} ed-meta-sm uppercase ${c.mutedText} inline-block shrink-0">${escapeHtml(mod.meta)}</span></div></div>`,
+    masthead: (mod, c) => `<div class="w-full h-full flex flex-col justify-between border-b-2 ${c.ruleColor} pb-1"><div class="flex items-baseline justify-between gap-2 ${c.metaFont} ed-meta uppercase ${c.mutedText}"><span data-field="issue" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('masthead','issue',this.innerText,this)" class="ed-editable-field inline-block">${peRich(mod, 'issue', true)}</span><span data-field="date" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('masthead','date',this.innerText,this)" class="ed-editable-field inline-block">${peRich(mod, 'date', true)}</span></div><div class="my-auto flex items-baseline justify-between gap-2"><h2 data-field="pub" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('masthead','pub',this.innerText,this)" class="ed-editable-field ${c.displayFont} font-black uppercase tracking-tighter leading-none ed-masthead-pub">${peRich(mod, 'pub', true)}</h2><span data-field="meta" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('masthead','meta',this.innerText,this)" class="ed-editable-field ${c.metaFont} ed-meta-sm uppercase ${c.mutedText} inline-block shrink-0">${peRich(mod, 'meta', true)}</span></div></div>`,
 
     headline: (mod, c) => {
-        const html = formatExperimentalHeadline(mod.text, state.fontPair, { balance: state.balance, hyphens: state.hyphens, edition: c.edition });
+        const hasRich = !!(mod.rich && Array.isArray(mod.rich.text) && mod.rich.text.length);
+        const html = hasRich
+            ? peRich(mod, 'text', true)
+            : formatExperimentalHeadline(mod.text, state.fontPair, { balance: state.balance, hyphens: state.hyphens, edition: c.edition });
         return `<div class="w-full h-full flex flex-col ${state.snapToBaseline ? 'justify-start' : 'justify-center'} border-b ${c.subtleRuleColor} pb-1 overflow-hidden"><h1 data-field="text" data-fit-role="headline" contenteditable="true" onfocus="handleHeadlineFocus(this)" onblur="handleHeadlineBlur(this)" onkeydown="handleHeadlineKeyDown(event, this)" class="ed-editable-field ${c.displayFont} font-extrabold uppercase tracking-tight leading-[0.96] ed-no-break-words ${c.balanceClass}">${html}</h1></div>`;
     },
 
-    deck: (mod, c) => `<div class="w-full h-full flex flex-col justify-start overflow-hidden py-0.5"><div data-field="kicker" data-fit-role="deck-kicker" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('deck','kicker',this.innerText,this)" class="ed-editable-field w-full ${c.metaFont} ed-meta font-bold uppercase text-amber-500 shrink-0 mb-0.5">${pe(mod.kicker, true)}</div><p data-field="text" data-fit-role="deck-copy" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('deck','text',this.innerText,this)" class="ed-editable-field w-full ${c.deckFont} font-medium ${state.snapToBaseline ? 'mt-0.5' : 'my-auto'} ed-no-break-words ${c.balanceClass}">${pe(mod.text, true)}</p></div>`,
+    deck: (mod, c) => `<div class="w-full h-full flex flex-col justify-start overflow-hidden py-0.5"><div data-field="kicker" data-fit-role="deck-kicker" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('deck','kicker',this.innerText,this)" class="ed-editable-field w-full ${c.metaFont} ed-meta font-bold uppercase text-amber-500 shrink-0 mb-0.5">${peRich(mod, 'kicker', true)}</div><p data-field="text" data-fit-role="deck-copy" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('deck','text',this.innerText,this)" class="ed-editable-field w-full ${c.deckFont} font-medium ${state.snapToBaseline ? 'mt-0.5' : 'my-auto'} ed-no-break-words ${c.balanceClass}">${peRich(mod, 'text', true)}</p></div>`,
 
     heroImg: (mod, c) => imageModule('heroImg', mod, c, 'pt-1'),
     secondaryImg: (mod, c) => imageModule('secondaryImg', mod, c, 'pt-0.5'),
 
-    body1: (mod, c) => `<div class="w-full h-full overflow-hidden"><div data-field="text" data-fit-role="body-copy" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('body1','text',this.innerText,this)" class="ed-editable-field ${c.bodyFont} ed-text-flow ${c.alignClass} ${c.hyphensClass} w-full h-full">${c.dropCap ? dropCapHtml(po(mod.text, false)) : pe(mod.text, false)}</div></div>`,
+    body1: (mod, c) => `<div class="w-full h-full overflow-hidden"><div data-field="text" data-fit-role="body-copy" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('body1','text',this.innerText,this)" class="ed-editable-field ${c.bodyFont} ed-text-flow ${c.alignClass} ${c.hyphensClass} w-full h-full">${peRich(mod, 'text', false, { dropCap: c.dropCap, dropCapStyle: c.dropCapStyle })}</div></div>`,
 
-    quote: (mod, c) => `<div class="w-full h-full flex flex-col ${state.snapToBaseline ? 'justify-start pt-1' : 'justify-center'} border-l-2 ${c.ruleColor} pl-2.5 overflow-hidden"><blockquote data-field="text" data-fit-role="quote-copy" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('quote','text',this.innerText,this)" class="ed-editable-field w-full ${c.deckFont} font-semibold leading-tight ed-no-break-words ${c.balanceClass} mb-1">${pe(mod.text, true)}</blockquote><div class="ed-quote-author-row ${c.metaFont} not-italic ed-meta uppercase ${c.mutedText} shrink-0">— <cite data-field="author" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('quote','author',this.innerText,this)" class="ed-editable-field inline-block not-italic">${pe(mod.author, true)}</cite></div></div>`,
+    quote: (mod, c) => `<div class="w-full h-full flex flex-col ${state.snapToBaseline ? 'justify-start pt-1' : 'justify-center'} border-l-2 ${c.ruleColor} pl-2.5 overflow-hidden"><blockquote data-field="text" data-fit-role="quote-copy" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('quote','text',this.innerText,this)" class="ed-editable-field w-full ${c.deckFont} font-semibold leading-tight ed-no-break-words ${c.balanceClass} mb-1">${peRich(mod, 'text', true)}</blockquote><div class="ed-quote-author-row ${c.metaFont} not-italic ed-meta uppercase ${c.mutedText} shrink-0">— <cite data-field="author" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('quote','author',this.innerText,this)" class="ed-editable-field inline-block not-italic">${peRich(mod, 'author', true)}</cite></div></div>`,
 
-    colophon: (mod, c) => `<div class="w-full h-full flex flex-col justify-start border-t ${c.ruleColor} pt-1 overflow-hidden"><div data-field="title" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('colophon','title',this.innerText,this)" class="ed-editable-field w-full ${c.metaFont} ed-meta font-bold uppercase shrink-0 mb-0.5">${pe(mod.title, true)}</div><p data-field="text" data-fit-role="colophon-copy" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('colophon','text',this.innerText,this)" class="ed-editable-field w-full ${c.metaFont} ed-meta ${c.mutedText} ${state.snapToBaseline ? 'mt-0.5' : 'my-auto'} leading-normal">${pe(mod.text, true)}</p></div>`,
+    colophon: (mod, c) => `<div class="w-full h-full flex flex-col justify-start border-t ${c.ruleColor} pt-1 overflow-hidden"><div data-field="title" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('colophon','title',this.innerText,this)" class="ed-editable-field w-full ${c.metaFont} ed-meta font-bold uppercase shrink-0 mb-0.5">${peRich(mod, 'title', true)}</div><p data-field="text" data-fit-role="colophon-copy" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('colophon','text',this.innerText,this)" class="ed-editable-field w-full ${c.metaFont} ed-meta ${c.mutedText} ${state.snapToBaseline ? 'mt-0.5' : 'my-auto'} leading-normal">${peRich(mod, 'text', true)}</p></div>`,
 
     kpiStrip: (mod, c) => {
         const ctx = typeof infographicRenderContext === 'function' ? infographicRenderContext() : { accent: state.accentColor || '#f59e0b', ink: paperColors().ink, paper: paperColors().paper, muted: '#52525b', style: 'editorial_swiss' };
@@ -239,12 +280,12 @@ function renderInfographicChartModule(mod, c, modKey = 'chartPrimary') {
     const autoSub = (!mod.subtitle && mod.unit && typeof isCompactUnit === 'function' && !isCompactUnit(mod.unit))
         ? `Unidad: ${mod.unit}`
         : (mod.subtitle || '');
-    const sub = autoSub ? `<div data-field="subtitle" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('${modKey}','subtitle',this.innerText,this)" class="ed-editable-field w-full font-mono text-[6.3px] uppercase tracking-wider leading-tight break-words" style="color:${ctx.muted};">${escapeHtml(autoSub)}</div>` : '';
-    const note = mod.note ? `<div data-field="note" data-fit-role="infog-note" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('${modKey}','note',this.innerText,this)" class="ed-editable-field w-full infographic-note font-mono text-[5.9px] leading-tight mt-0.5 shrink-0 break-words" style="color:${ctx.muted};">${escapeHtml(mod.note)}</div>` : '';
+    const sub = autoSub ? `<div data-field="subtitle" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('${modKey}','subtitle',this.innerText,this)" class="ed-editable-field w-full font-mono text-[6.3px] uppercase tracking-wider leading-tight break-words" style="color:${ctx.muted};">${mod.subtitle ? peRich(mod, 'subtitle', true) : escapeHtml(autoSub)}</div>` : '';
+    const note = mod.note ? `<div data-field="note" data-fit-role="infog-note" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('${modKey}','note',this.innerText,this)" class="ed-editable-field w-full infographic-note font-mono text-[5.9px] leading-tight mt-0.5 shrink-0 break-words" style="color:${ctx.muted};">${peRich(mod, 'note', true)}</div>` : '';
     const svg = renderInfographicChartSvg(mod, ctx);
     return `<div class="infographic-card w-full h-full flex flex-col min-h-0 overflow-hidden ${borderCls}">` +
         `<div class="shrink-0 mb-0.5 min-w-0">` +
-            `<div data-field="title" data-fit-role="infog-chart-title" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('${modKey}','title',this.innerText,this)" class="ed-editable-field w-full infographic-chart-title text-[8.2px] font-bold uppercase tracking-tight leading-tight break-words" style="color:${ctx.ink};">${escapeHtml(mod.title || 'Gráfico')}</div>` +
+            `<div data-field="title" data-fit-role="infog-chart-title" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('${modKey}','title',this.innerText,this)" class="ed-editable-field w-full infographic-chart-title text-[8.2px] font-bold uppercase tracking-tight leading-tight break-words" style="color:${ctx.ink};">${mod.title ? peRich(mod, 'title', true) : 'Gráfico'}</div>` +
             sub +
         `</div>` +
         `<div class="flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden">${svg}</div>` +
@@ -259,13 +300,14 @@ function imageModule(key, mod, c, captionPad) {
     const zoom = crop.zoom !== undefined ? crop.zoom : 1;
     const hoverCls = zoom > 1 ? '' : 'transition-transform duration-500 group-hover/img:scale-105';
     const cropStyle = `object-position:${fx}% ${fy}%;${zoom > 1 ? `transform:scale(${zoom});transform-origin:${fx}% ${fy}%;` : ''}`;
-    return `<div class="w-full h-full flex flex-col min-h-0"><div ondblclick="triggerImageUpload('${key}', pageOfElement(this))" class="img-frame relative flex-1 min-h-0 w-full overflow-hidden cursor-pointer group/img ${c.imgFilterClass}"><img src="${attrUrl(mod.url)}" crossorigin="anonymous" alt="" data-focal-x="${fx / 100}" data-focal-y="${fy / 100}" data-zoom="${zoom}" style="${cropStyle}" class="w-full h-full object-cover ${hoverCls}"><button type="button" onclick="event.stopPropagation(); triggerImageUpload('${key}', pageOfElement(this))" title="Cambiar foto (o doble clic)" class="img-upload-btn bg-black/75 hover:bg-amber-500 hover:text-black text-white font-mono flex items-center"><i class="fa-solid fa-camera"></i>Cambiar</button></div><div data-field="caption" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('${key}','caption',this.innerText,this)" class="ed-editable-field w-full ${c.metaFont} ed-meta ${c.mutedText} ${captionPad} shrink-0 break-words leading-tight">${pe(mod.caption, true)}</div></div>`;
+    return `<div class="w-full h-full flex flex-col min-h-0"><div ondblclick="triggerImageUpload('${key}', pageOfElement(this))" class="img-frame relative flex-1 min-h-0 w-full overflow-hidden cursor-pointer group/img ${c.imgFilterClass}"><img src="${attrUrl(mod.url)}" crossorigin="anonymous" alt="" data-focal-x="${fx / 100}" data-focal-y="${fy / 100}" data-zoom="${zoom}" style="${cropStyle}" class="w-full h-full object-cover ${hoverCls}"><button type="button" onclick="event.stopPropagation(); triggerImageUpload('${key}', pageOfElement(this))" title="Cambiar foto (o doble clic)" class="img-upload-btn bg-black/75 hover:bg-amber-500 hover:text-black text-white font-mono flex items-center"><i class="fa-solid fa-camera"></i>Cambiar</button></div><div data-field="caption" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('${key}','caption',this.innerText,this)" class="ed-editable-field w-full ${c.metaFont} ed-meta ${c.mutedText} ${captionPad} shrink-0 break-words leading-tight">${peRich(mod, 'caption', true)}</div></div>`;
 }
 
 function buildRenderContext(page) {
     const stack = FONT_STACKS[state.fontPair] || DEFAULT_FONT_STACK;
     const isWhite = paperIsLight();
     const align = (typeof TEXT_ALIGNS !== 'undefined' && TEXT_ALIGNS.includes(state.bodyAlign)) ? state.bodyAlign : 'left';
+    const dc = activeDropCapResolution();
     return {
         displayFont: stack.display,
         bodyFont: stack.body,
@@ -277,7 +319,8 @@ function buildRenderContext(page) {
         hyphensClass: state.hyphens ? 'ed-hyphens' : '',
         balanceClass: state.balance ? 'ed-balance' : '',
         alignClass: 'ed-align-' + align,
-        dropCap: state.dropCap,
+        dropCap: dc.effective !== 'none',
+        dropCapStyle: dc.effective,
         imgFilterClass: imageFilterClass(),
         edition: pageData(page).currentTemplateIndex + 1
     };
@@ -293,13 +336,13 @@ function paperColors() {
 function renderStreetwearRailMasthead(mod, c, railOnLeft) {
     const borderCls = railOnLeft ? 'border-r-2 pr-1.5' : 'border-l-2 pl-1.5';
     return `<div class="street-vertical-rail w-full h-full flex flex-col items-center justify-between py-1 ${borderCls} ${c.ruleColor} overflow-hidden">` +
-        `<div data-field="issue" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('masthead','issue',this.innerText,this)" class="ed-editable-field w-full ${c.metaFont} ed-meta-sm uppercase ${c.mutedText} text-center leading-tight shrink-0">${escapeHtml(mod.issue)}</div>` +
+        `<div data-field="issue" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('masthead','issue',this.innerText,this)" class="ed-editable-field w-full ${c.metaFont} ed-meta-sm uppercase ${c.mutedText} text-center leading-tight shrink-0">${peRich(mod, 'issue', true)}</div>` +
         `<div class="flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden my-1">` +
-            `<h2 data-field="pub" data-fit-role="vertical-pub" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('masthead','pub',this.innerText,this)" class="ed-editable-field ${c.displayFont} street-vertical-pub">${pe(mod.pub, true)}</h2>` +
+            `<h2 data-field="pub" data-fit-role="vertical-pub" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('masthead','pub',this.innerText,this)" class="ed-editable-field ${c.displayFont} street-vertical-pub">${peRich(mod, 'pub', true)}</h2>` +
         `</div>` +
         `<div class="shrink-0 w-full flex flex-col items-stretch gap-0.5 text-center">` +
-            `<div data-field="date" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('masthead','date',this.innerText,this)" class="ed-editable-field w-full ${c.metaFont} ed-meta-sm uppercase ${c.mutedText} leading-tight">${escapeHtml(mod.date)}</div>` +
-            `<div data-field="meta" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('masthead','meta',this.innerText,this)" class="ed-editable-field w-full ${c.metaFont} ed-meta-sm font-bold uppercase leading-tight">${escapeHtml(mod.meta)}</div>` +
+            `<div data-field="date" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('masthead','date',this.innerText,this)" class="ed-editable-field w-full ${c.metaFont} ed-meta-sm uppercase ${c.mutedText} leading-tight">${peRich(mod, 'date', true)}</div>` +
+            `<div data-field="meta" contenteditable="true" onkeydown="handleEditableKeyDown(event, this)" onblur="updateModuleField('masthead','meta',this.innerText,this)" class="ed-editable-field w-full ${c.metaFont} ed-meta-sm font-bold uppercase leading-tight">${peRich(mod, 'meta', true)}</div>` +
         `</div>` +
     `</div>`;
 }
@@ -465,12 +508,138 @@ function renderA4Page(firstRects = null) {
     // Las páginas ocultas no conservan DOM antiguo (ni compiten en selectores ni se miden).
     PAGES.filter(p => !activePages().includes(p)).forEach(p => { const g = pageEl(p, 'grid'); if (g) g.innerHTML = ''; });
     fitAllTextModules();
+    if (typeof syncDropCapUI === 'function') syncDropCapUI();
     updateQualityInspector();
     if (firstRects) playFlipTransition(firstRects);
 }
 
 // ---- Edición en línea ---------------------------------------------------------------------------
+function extractInlineStyleFromEl(el, inherited) {
+    const st = Object.assign({}, inherited || {});
+    if (!el || el.nodeType !== 1) return st;
+    const tag = el.tagName;
+    if (el.hasAttribute('data-rt-b') || tag === 'B' || tag === 'STRONG') st.b = true;
+    if (el.hasAttribute('data-rt-i') || tag === 'I' || tag === 'EM') st.i = true;
+    if (el.hasAttribute('data-rt-u') || tag === 'U') st.u = true;
+    if (el.hasAttribute('data-rt-s') || tag === 'S' || tag === 'DEL' || tag === 'STRIKE') st.strike = true;
+    const fgVar = el.style && el.style.getPropertyValue('--rt-fg');
+    if (fgVar) st.fg = fgVar.trim();
+    const bgVar = el.style && el.style.getPropertyValue('--rt-bg');
+    if (bgVar) st.bg = bgVar.trim();
+    else if (tag === 'MARK' && !st.bg) st.bg = '#fde047';
+    return st;
+}
+
+/** Extrae texto plano limpio + tramos `runs` de formato inline desde un elemento contenteditable. */
+function extractPlainAndRunsFromElement(root) {
+    const chars = [];
+    const pushChar = (ch, st) => {
+        if (ch === '\u00ad') return;
+        if (ch === '\u00a0') ch = ' ';
+        chars.push({ ch, st: st && Object.keys(st).length ? st : null });
+    };
+    const walk = (node, inherited, isRoot) => {
+        if (node.nodeType === 3) {
+            const raw = node.nodeValue || '';
+            for (let i = 0; i < raw.length; i++) {
+                const ch = raw[i];
+                if (ch === '\r') {
+                    if (raw[i + 1] === '\n') i++;
+                    pushChar('\n', null);
+                } else {
+                    pushChar(ch, inherited);
+                }
+            }
+            return;
+        }
+        if (node.nodeType !== 1) return;
+        if (node.tagName === 'BR') {
+            pushChar('\n', null);
+            return;
+        }
+        const isBlock = !isRoot && /^(DIV|P|LI)$/.test(node.tagName);
+        if (isBlock && chars.length && chars[chars.length - 1].ch !== '\n') pushChar('\n', null);
+        const st = isRoot ? {} : extractInlineStyleFromEl(node, inherited);
+        for (const child of Array.from(node.childNodes)) walk(child, st, false);
+        if (isBlock && chars.length && chars[chars.length - 1].ch !== '\n') pushChar('\n', null);
+    };
+    walk(root, {}, true);
+
+    // Normalizar espacios horizontales por línea conservando correspondencia exacta de estilo por carácter
+    const lines = [];
+    let cur = [];
+    chars.forEach(c => {
+        if (c.ch === '\n') { lines.push(cur); cur = []; }
+        else cur.push(c);
+    });
+    lines.push(cur);
+
+    const normLines = lines.map(line => {
+        const tmp = [];
+        for (const c of line) {
+            const isWs = c.ch === ' ' || c.ch === '\t';
+            if (isWs) {
+                if (tmp.length && tmp[tmp.length - 1].ch !== ' ') tmp.push({ ch: ' ', st: c.st });
+            } else {
+                tmp.push(c);
+            }
+        }
+        while (tmp.length && tmp[0].ch === ' ') tmp.shift();
+        while (tmp.length && tmp[tmp.length - 1].ch === ' ') tmp.pop();
+        return tmp;
+    });
+
+    // Colapsar >= 3 saltos de línea y recortar líneas vacías al inicio/final
+    while (normLines.length && normLines[0].length === 0) normLines.shift();
+    while (normLines.length && normLines[normLines.length - 1].length === 0) normLines.pop();
+    const finalChars = [];
+    let emptyStreak = 0;
+    normLines.forEach((line, idx) => {
+        if (line.length === 0) {
+            emptyStreak++;
+            if (emptyStreak > 1) return;
+        } else {
+            emptyStreak = 0;
+        }
+        if (idx > 0) finalChars.push({ ch: '\n', st: null });
+        line.forEach(c => finalChars.push(c));
+    });
+
+    const text = finalChars.map(c => c.ch).join('').slice(0, 20000);
+    const rawRuns = [];
+    let curRun = null;
+    for (let i = 0; i < text.length; i++) {
+        const st = finalChars[i].st;
+        if (!st) {
+            if (curRun) { rawRuns.push(curRun); curRun = null; }
+            continue;
+        }
+        if (curRun && JSON.stringify(curRun.st) === JSON.stringify(st)) {
+            curRun.end = i + 1;
+        } else {
+            if (curRun) rawRuns.push(curRun);
+            curRun = { start: i, end: i + 1, st };
+        }
+    }
+    if (curRun) rawRuns.push(curRun);
+    const runs = typeof normalizeRichRuns === 'function'
+        ? normalizeRichRuns(rawRuns.map(r => Object.assign({ start: r.start, end: r.end }, r.st)), text.length)
+        : [];
+    return { text, runs };
+}
+
 function handleEditableKeyDown(event, el) {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+        const k = String(event.key || '').toLowerCase();
+        if ((k === 'b' || k === 'i' || k === 'u') && typeof captureInlineSelectionForElement === 'function' && typeof applyInlineSelectionFormat === 'function') {
+            const info = captureInlineSelectionForElement(el);
+            if (info && info.end > info.start) {
+                event.preventDefault();
+                applyInlineSelectionFormat({ [k]: 'toggle' }, info);
+                return;
+            }
+        }
+    }
     if (event.key === 'Escape') {
         event.preventDefault();
         el.blur();
@@ -514,7 +683,8 @@ function handleEditableKeyDown(event, el) {
 function handleHeadlineFocus(el) {
     const mod = pageData(pageOfElement(el)).modules.headline;
     const isHybrid = ['highcontrast', 'brutalist_exp', 'hybrid_max'].includes(state.fontPair);
-    if (isHybrid && mod) el.innerText = mod.text;
+    const hasRich = !!(mod && mod.rich && Array.isArray(mod.rich.text) && mod.rich.text.length);
+    if (isHybrid && mod && !hasRich) el.innerText = mod.text;
 }
 
 function handleHeadlineKeyDown(event, el) {
@@ -522,16 +692,39 @@ function handleHeadlineKeyDown(event, el) {
 }
 
 function handleHeadlineBlur(el) {
-    const cleanText = normalizeEditableText(el.innerText);
-    if (cleanText) updateModuleField('headline', 'text', cleanText, el);
+    const extracted = extractPlainAndRunsFromElement(el);
+    if (extracted.text) updateModuleField('headline', 'text', extracted.text, el);
     renderA4Page();
 }
 
-/** Guarda el texto limpio (sin guiones blandos ni espacios duros, conservando saltos de línea); el formato se aplica solo al renderizar. */
+/** Guarda el texto limpio (sin guiones blandos ni espacios duros, conservando saltos de línea y formato inline). */
 function updateModuleField(modKey, field, value, source) {
     const mod = pageData(source ? pageOfElement(source) : 'right').modules[modKey];
     if (!mod) return;
-    mod[field] = normalizeEditableText(value).slice(0, 20000);
+    const oldText = typeof mod[field] === 'string' ? mod[field] : '';
+    const isEditableDom = !!(source && source.nodeType === 1 && source.isContentEditable && source.matches && source.matches('.ed-editable-field'));
+    if (isEditableDom) {
+        const extracted = extractPlainAndRunsFromElement(source);
+        mod[field] = extracted.text;
+        if (extracted.runs.length) {
+            mod.rich = mod.rich || {};
+            mod.rich[field] = extracted.runs;
+        } else if (mod.rich && mod.rich[field]) {
+            delete mod.rich[field];
+            if (!Object.keys(mod.rich).length) delete mod.rich;
+        }
+    } else {
+        const nextText = normalizeEditableText(value).slice(0, 20000);
+        if (mod.rich && Array.isArray(mod.rich[field]) && mod.rich[field].length && typeof rebaseRichRuns === 'function') {
+            const rebased = rebaseRichRuns(oldText, nextText, mod.rich[field]);
+            if (rebased.length) mod.rich[field] = rebased;
+            else {
+                delete mod.rich[field];
+                if (!Object.keys(mod.rich).length) delete mod.rich;
+            }
+        }
+        mod[field] = nextText;
+    }
     mod.customEdited = true;
     saveStateToLocalStorage();
     updateQualityInspector();

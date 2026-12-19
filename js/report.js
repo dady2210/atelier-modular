@@ -350,7 +350,9 @@ async function buildReportPdfBytes(pdfOptions, zineOptions) {
     w.kv('Línea base', `${state.baselineStep} pt${state.showBaselineSubgrid ? ` (submalla de ${state.baselineStep / 2} pt)` : ' (sin submalla)'} · asentamiento a la línea base ${state.snapToBaseline ? 'activo' : 'libre'}`);
     w.kv('Interlineado de cuerpo', `${fmtPt(state.leading, 2)}× sobre el cuerpo base de ${fmtPt(getBodyFontBase())} pt`);
     w.kv('Estilo tipográfico', `${fontPairLabel(state.fontPair)} (${state.fontPair})`);
-    w.kv('Ajustes de texto', `track ${fmtPt(state.tracking * 1000, 0)}/1000 em · espacio entre palabras ${fmtPt(state.wordSpacing * 1000, 0)}/1000 em · alineación ${(typeof ALIGN_LABELS !== 'undefined' && ALIGN_LABELS[state.bodyAlign]) || state.bodyAlign} · silabeo ${state.hyphens ? 'sí (RAE, mín. 2 letras)' : 'no'} · equilibrado ${state.balance ? 'sí' : 'no'} · capitular ${state.dropCap ? 'sí' : 'no'}`);
+    const dcRes = typeof activeDropCapResolution === 'function' ? activeDropCapResolution() : { effective: state.dropCap ? '2line' : 'none' };
+    const dcDesc = (typeof DROP_CAP_LABELS !== 'undefined' && DROP_CAP_LABELS[dcRes.effective]) ? DROP_CAP_LABELS[dcRes.effective] : (state.dropCap ? 'sí' : 'no');
+    w.kv('Ajustes de texto', `track ${fmtPt(state.tracking * 1000, 0)}/1000 em · espacio entre palabras ${fmtPt(state.wordSpacing * 1000, 0)}/1000 em · alineación ${(typeof ALIGN_LABELS !== 'undefined' && ALIGN_LABELS[state.bodyAlign]) || state.bodyAlign} · silabeo ${state.hyphens ? 'sí (RAE, mín. 2 letras)' : 'no'} · equilibrado ${state.balance ? 'sí' : 'no'} · arranque ${dcDesc}${state.dropCapStyle === 'auto' ? ' (auto)' : ''}`);
 
     // fuentes realmente usadas
     const used = new Map();

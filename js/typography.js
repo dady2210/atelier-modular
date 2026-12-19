@@ -196,10 +196,49 @@ function syncTypographyLabels() {
     root.setProperty('--ed-word-spacing', `${state.wordSpacing}em`);
 }
 
+function syncDropCapUI() {
+    const chk = document.getElementById('chk-dropcap');
+    const sel = document.getElementById('select-dropcap-style');
+    const hint = document.getElementById('dropcap-auto-hint');
+    const rawStyle = (typeof DROP_CAP_STYLES !== 'undefined' && DROP_CAP_STYLES.includes(state.dropCapStyle))
+        ? state.dropCapStyle
+        : 'auto';
+    if (chk) chk.checked = !!state.dropCap;
+    if (sel) sel.value = state.dropCap ? rawStyle : 'none';
+    if (hint) {
+        const res = typeof activeDropCapResolution === 'function'
+            ? activeDropCapResolution()
+            : { effective: state.dropCap ? '2line' : 'none', reason: '' };
+        const labels = typeof DROP_CAP_LABELS !== 'undefined' ? DROP_CAP_LABELS : {};
+        const effLabel = labels[res.effective] || res.effective;
+        if (!state.dropCap || rawStyle === 'none') {
+            hint.textContent = 'Desactivada: el párrafo arranca normal.';
+        } else if (rawStyle === 'auto') {
+            hint.textContent = `Auto ahora: ${effLabel}${res.reason ? ' (' + res.reason + ')' : ''}.`;
+        } else {
+            hint.textContent = `Manual: ${effLabel}.`;
+        }
+    }
+}
+
+function onDropCapStyleChange(val) {
+    const allowed = typeof DROP_CAP_STYLES !== 'undefined'
+        ? DROP_CAP_STYLES
+        : ['auto', 'none', '2line', '3line', 'box', 'leadin'];
+    const next = allowed.includes(val) ? val : 'auto';
+    state.dropCapStyle = next;
+    state.dropCap = next !== 'none';
+    syncDropCapUI();
+    saveStateToLocalStorage();
+    renderA4Page();
+    renderInspectorList();
+}
+
 /** Lee los controles tipográficos. El interlineado NO se lee aquí: lo gobierna el ritmo vertical. */
 function applyTypographySettings() {
     state.fontPair = document.getElementById('select-font-pair').value;
     state.dropCap = document.getElementById('chk-dropcap').checked;
+    if (state.dropCap && state.dropCapStyle === 'none') state.dropCapStyle = 'auto';
     const tracking = parseFloat(document.getElementById('rng-tracking').value);
     const wordSpacing = parseFloat(document.getElementById('rng-wordspace').value);
     const hyphens = document.getElementById('chk-hyphens').checked;
@@ -223,6 +262,7 @@ function applyTypographySettings() {
     }
 
     if (typeof populateBlockFontSelect === 'function') populateBlockFontSelect();
+    syncDropCapUI();
     syncTypoControls();
     saveStateToLocalStorage();
     renderA4Page();
@@ -472,20 +512,41 @@ function fitSheet(page) {
             bodyEl.style.columnCount = canUseTwoCols ? '2' : '1';
             bodyEl.style.columnGap = canUseTwoCols ? '14px' : '0px';
 
+            const applyDropCapMetrics = (el, bodyPx, lhPx) => {
+                const safeBody = Math.max(6, Number(bodyPx) || 10);
+                const safeLh = Math.max(safeBody * 1.05, Number(lhPx) || safeBody * 1.38);
+                const dc2Fs = Math.min(safeBody * 2.25, Math.max(safeBody * 1.85, safeLh * 1.22 + safeBody * 0.35));
+                const dc2Lh = Math.min(safeLh * 1.75, Math.max(dc2Fs * 0.86, safeLh * 1.15));
+                const dc3Fs = Math.min(safeBody * 3.15, Math.max(safeBody * 2.65, safeLh * 1.95 + safeBody * 0.35));
+                const dc3Lh = Math.min(safeLh * 2.65, Math.max(dc3Fs * 0.84, safeLh * 2.05));
+                const dcBoxH = Math.min(safeBody * 2.2, Math.max(safeBody * 1.75, safeLh * 1.25));
+                const dcBoxFs = dcBoxH * 0.66;
+                el.style.setProperty('--dc-2-fs', dc2Fs.toFixed(2) + 'px');
+                el.style.setProperty('--dc-2-lh', dc2Lh.toFixed(2) + 'px');
+                el.style.setProperty('--dc-3-fs', dc3Fs.toFixed(2) + 'px');
+                el.style.setProperty('--dc-3-lh', dc3Lh.toFixed(2) + 'px');
+                el.style.setProperty('--dc-box-h', dcBoxH.toFixed(2) + 'px');
+                el.style.setProperty('--dc-box-fs', dcBoxFs.toFixed(2) + 'px');
+            };
+
             const st = modStyleOf('body1', 'text');
             const hasSize = st.size !== undefined;
             const hasLh = st.lineHeight !== undefined;
             if (hasSize) {
+                const lhPx = hasLh ? st.size * Number(st.lineHeight) : (snapActive ? bl : st.size * state.leading);
                 bodyEl.style.fontSize = st.size + 'px';
                 bodyEl.style.lineHeight = hasLh ? String(st.lineHeight) : (snapActive ? `${bl}px` : String(state.leading));
+                applyDropCapMetrics(bodyEl, st.size, lhPx);
                 if (!hasLh) settle(bodyEl, bl);
             } else {
                 let start = getBodyFontBase();
                 if (snapActive && !hasLh) start = Math.max(7, Math.min(start, bl / MIN_SNAPPED_LEADING));
                 fitDescending(start, 7, 0.2,
                     (s) => {
+                        const lhPx = hasLh ? s * Number(st.lineHeight) : (snapActive ? bl : s * state.leading);
                         bodyEl.style.fontSize = s + 'px';
                         bodyEl.style.lineHeight = hasLh ? String(st.lineHeight) : (snapActive ? `${bl}px` : String(state.leading));
+                        applyDropCapMetrics(bodyEl, s, lhPx);
                     },
                     () => { if (!hasLh) settle(bodyEl, bl); return !(bodyEl.scrollHeight > box.clientHeight || bodyEl.scrollWidth > box.clientWidth + 2); });
             }
@@ -1100,6 +1161,12 @@ function resetBlockCrop() {
 }
 
 function setBlockColorStyle(patch) {
+    if (ui.inlineSel && ui.inlineSel.end > ui.inlineSel.start && patch.pad === undefined && (patch.fg !== undefined || patch.bg !== undefined)) {
+        const inlinePatch = {};
+        if (patch.fg !== undefined) inlinePatch.fg = patch.fg;
+        if (patch.bg !== undefined) inlinePatch.bg = patch.bg;
+        if (applyInlineSelectionFormat(inlinePatch, ui.inlineSel)) return;
+    }
     const target = blockScopeActive() ? selectedTarget() : null;
     if (!target || target.isBridge) return;
     const st = activeStyleBucket(target, true);
@@ -1295,7 +1362,17 @@ function onSidebarTextInput(page, key, field, value) {
     const rec = pageData(page);
     const mod = rec && rec.modules ? rec.modules[key] : null;
     if (!mod) return;
-    mod[field] = normalizeEditableText(value).slice(0, 20000);
+    const oldText = typeof mod[field] === 'string' ? mod[field] : '';
+    const nextText = normalizeEditableText(value).slice(0, 20000);
+    if (mod.rich && Array.isArray(mod.rich[field]) && mod.rich[field].length && typeof rebaseRichRuns === 'function') {
+        const rebased = rebaseRichRuns(oldText, nextText, mod.rich[field]);
+        if (rebased.length) mod.rich[field] = rebased;
+        else {
+            delete mod.rich[field];
+            if (!Object.keys(mod.rich).length) delete mod.rich;
+        }
+    }
+    mod[field] = nextText;
     mod.customEdited = true;
     saveStateToLocalStorage();
     renderA4Page();
@@ -1353,6 +1430,11 @@ function nudgeBlockFontSize(delta) {
 }
 
 function toggleBlockTextFlag(flag) {
+    if (ui.inlineSel && ui.inlineSel.end > ui.inlineSel.start && ['bold', 'italic', 'underline', 'strike'].includes(flag)) {
+        const map = { bold: 'b', italic: 'i', underline: 'u', strike: 'strike' };
+        applyInlineSelectionFormat({ [map[flag]]: 'toggle' }, ui.inlineSel);
+        return;
+    }
     const target = blockScopeActive() ? selectedTarget() : null;
     if (!target || target.isBridge) return;
     const st = activeStyleView(target);
@@ -1366,6 +1448,204 @@ function toggleBlockTextFlag(flag) {
     } else if (flag === 'strike') {
         setBlockTextStyle({ strike: !st.strike });
     }
+}
+
+// ---- Formato inline por selección de texto (mini-barra flotante #inline-format-toolbar) --------
+function plainOffsetBeforePoint(root, container, offset) {
+    const range = document.createRange();
+    range.setStart(root, 0);
+    try {
+        range.setEnd(container, offset);
+    } catch (e) {
+        return 0;
+    }
+    let count = 0;
+    const walk = (node) => {
+        if (!range.intersectsNode(node)) return false;
+        if (node.nodeType === 3) {
+            const raw = node.nodeValue || '';
+            const end = node === container ? offset : raw.length;
+            for (let i = 0; i < end; i++) {
+                const ch = raw[i];
+                if (ch === '\u00ad') continue;
+                count++;
+            }
+            return node === container;
+        }
+        if (node.nodeType !== 1) return false;
+        if (node.tagName === 'BR') {
+            if (node === container) return true;
+            count++;
+            return false;
+        }
+        if (node === container) {
+            const children = Array.from(node.childNodes).slice(0, offset);
+            for (const ch of children) walk(ch);
+            return true;
+        }
+        for (const ch of Array.from(node.childNodes)) {
+            if (walk(ch)) return true;
+        }
+        return false;
+    };
+    walk(root);
+    return count;
+}
+
+function captureInlineSelectionForElement(el) {
+    if (!el || !el.closest || !el.hasAttribute || !el.hasAttribute('data-field')) return null;
+    const cell = el.closest('.module-cell');
+    if (!cell || !cell.closest('#a4-sheet, #spread-left-page')) return null;
+    const sel = window.getSelection && window.getSelection();
+    if (!sel || !sel.rangeCount || sel.isCollapsed) return null;
+    const range = sel.getRangeAt(0);
+    if (!el.contains(range.startContainer) || !el.contains(range.endContainer)) return null;
+    const rawStart = plainOffsetBeforePoint(el, range.startContainer, range.startOffset);
+    const rawEnd = plainOffsetBeforePoint(el, range.endContainer, range.endOffset);
+    const start = Math.min(rawStart, rawEnd);
+    const end = Math.max(rawStart, rawEnd);
+    if (end <= start) return null;
+    const rect = range.getBoundingClientRect();
+    return {
+        page: pageOfElement(cell),
+        key: cell.getAttribute('data-mod-key'),
+        field: el.getAttribute('data-field'),
+        start,
+        end,
+        rect
+    };
+}
+
+function restorePlainSelection(root, start, end) {
+    if (!root || typeof document.createRange !== 'function') return null;
+    let pos = 0;
+    let sNode = null, sOff = 0, eNode = null, eOff = 0;
+    const walk = (node) => {
+        if (eNode) return;
+        if (node.nodeType === 3) {
+            const raw = node.nodeValue || '';
+            for (let i = 0; i < raw.length; i++) {
+                const ch = raw[i];
+                if (ch === '\u00ad') continue;
+                if (!sNode && pos === start) { sNode = node; sOff = i; }
+                pos++;
+                if (!eNode && pos === end) { eNode = node; eOff = i + 1; return; }
+            }
+            return;
+        }
+        if (node.nodeType !== 1) return;
+        if (node.tagName === 'BR') {
+            if (!sNode && pos === start && node.parentNode) {
+                sNode = node.parentNode;
+                sOff = Array.prototype.indexOf.call(node.parentNode.childNodes, node);
+            }
+            pos++;
+            if (!eNode && pos === end && node.parentNode) {
+                eNode = node.parentNode;
+                eOff = Array.prototype.indexOf.call(node.parentNode.childNodes, node) + 1;
+            }
+            return;
+        }
+        for (const ch of Array.from(node.childNodes)) {
+            walk(ch);
+            if (eNode) return;
+        }
+    };
+    walk(root);
+    if (!sNode || !eNode) return null;
+    try {
+        const range = document.createRange();
+        range.setStart(sNode, sOff);
+        range.setEnd(eNode, eOff);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        return range;
+    } catch (e) {
+        return null;
+    }
+}
+
+function hideInlineFormatToolbar() {
+    const bar = document.getElementById('inline-format-toolbar');
+    if (bar) bar.classList.add('hidden');
+}
+
+function showInlineFormatToolbar(info) {
+    const bar = document.getElementById('inline-format-toolbar');
+    if (!bar || !info || !info.rect) return;
+    bar.classList.remove('hidden');
+    const r = info.rect;
+    const bw = bar.offsetWidth || 260;
+    const bh = bar.offsetHeight || 34;
+    const left = Math.max(8, Math.min(window.innerWidth - bw - 8, r.left + r.width / 2 - bw / 2));
+    const top = r.top - bh - 8 >= 8 ? r.top - bh - 8 : Math.min(window.innerHeight - bh - 8, r.bottom + 8);
+    bar.style.left = Math.round(left) + 'px';
+    bar.style.top = Math.round(top) + 'px';
+}
+
+function updateInlineFormatToolbar() {
+    const sel = window.getSelection && window.getSelection();
+    if (!sel || !sel.rangeCount || sel.isCollapsed) {
+        ui.inlineSel = null;
+        hideInlineFormatToolbar();
+        return;
+    }
+    const anchor = sel.anchorNode && sel.anchorNode.nodeType === 1 ? sel.anchorNode : (sel.anchorNode && sel.anchorNode.parentElement);
+    const el = anchor && anchor.closest ? anchor.closest('.ed-editable-field[data-field]') : null;
+    if (!el || !el.closest('#a4-sheet, #spread-left-page')) {
+        ui.inlineSel = null;
+        hideInlineFormatToolbar();
+        return;
+    }
+    const info = captureInlineSelectionForElement(el);
+    if (!info) {
+        ui.inlineSel = null;
+        hideInlineFormatToolbar();
+        return;
+    }
+    ui.inlineSel = info;
+    showInlineFormatToolbar(info);
+}
+
+function applyInlineSelectionFormat(patch, explicitInfo = null) {
+    const info = explicitInfo || ui.inlineSel;
+    if (!info || info.end <= info.start) return false;
+    const sheet = pageEl(info.page, 'sheet');
+    const el = sheet && sheet.querySelector(`.module-cell[data-mod-key="${info.key}"] .ed-editable-field[data-field="${info.field}"]`);
+    const mod = pageData(info.page).modules[info.key];
+    if (!el || !mod || typeof applyInlineFormatToRuns !== 'function') return false;
+
+    const extracted = extractPlainAndRunsFromElement(el);
+    const nextRuns = applyInlineFormatToRuns(extracted.runs, extracted.text.length, info.start, info.end, patch);
+    mod[info.field] = extracted.text;
+    if (nextRuns.length) {
+        mod.rich = mod.rich || {};
+        mod.rich[info.field] = nextRuns;
+    } else if (mod.rich && mod.rich[info.field]) {
+        delete mod.rich[info.field];
+        if (!Object.keys(mod.rich).length) delete mod.rich;
+    }
+    mod.customEdited = true;
+    saveStateToLocalStorage();
+    renderA4Page();
+    renderInspectorList();
+
+    const newSheet = pageEl(info.page, 'sheet');
+    const newEl = newSheet && newSheet.querySelector(`.module-cell[data-mod-key="${info.key}"] .ed-editable-field[data-field="${info.field}"]`);
+    if (newEl) {
+        newEl.focus({ preventScroll: true });
+        const restored = restorePlainSelection(newEl, info.start, Math.min(extracted.text.length, info.end));
+        if (restored) {
+            const nextInfo = Object.assign({}, info, { rect: restored.getBoundingClientRect() });
+            ui.inlineSel = nextInfo;
+            showInlineFormatToolbar(nextInfo);
+            return true;
+        }
+    }
+    ui.inlineSel = null;
+    hideInlineFormatToolbar();
+    return true;
 }
 
 function toggleBlockTransform(mode) {
@@ -1411,5 +1691,17 @@ function setupBlockSelection() {
         const el = e.target;
         if (!el || !el.closest || !el.matches || !el.matches('.ed-editable-field[data-field]')) return;
         selectFromEl(el);
+    });
+    document.addEventListener('selectionchange', () => {
+        if (window.__inlineSelTimer) clearTimeout(window.__inlineSelTimer);
+        window.__inlineSelTimer = setTimeout(updateInlineFormatToolbar, 40);
+    });
+    document.addEventListener('pointerdown', (e) => {
+        const t = e.target;
+        if (t && t.closest && t.closest('#inline-format-toolbar')) return;
+        if (!t || !t.closest || !t.closest('.ed-editable-field[data-field]')) {
+            ui.inlineSel = null;
+            hideInlineFormatToolbar();
+        }
     });
 }

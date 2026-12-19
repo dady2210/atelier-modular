@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#09090b"/>
+  <rect x="44" y="44" width="424" height="424" rx="68" fill="none" stroke="#27272a" stroke-width="10"/>
+  <!-- Retícula modular estilizada -->
+  <rect x="96" y="96" width="192" height="112" rx="14" fill="#f59e0b"/>
+  <rect x="312" y="96" width="104" height="224" rx="14" fill="#fafafa"/>
+  <rect x="96" y="232" width="192" height="184" rx="14" fill="#18181b" stroke="#f59e0b" stroke-width="8"/>
+  <rect x="312" y="344" width="104" height="72" rx="14" fill="#f59e0b" fill-opacity="0.35"/>
+  <!-- Monograma A -->
+  <path d="M150 382 L192 268 L234 382 M166 346 H218" fill="none" stroke="#fafafa" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

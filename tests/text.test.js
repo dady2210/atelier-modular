@@ -2,7 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
     escapeHtml, safeUrl, attrUrl, normalizeText, normalizeEditableText,
-    syllabifySpanishWord, applySpanishSyllabification, preventOrphans, formatExperimentalHeadline, dropCapHtml, unquote
+    syllabifySpanishWord, applySpanishSyllabification, preventOrphans, formatExperimentalHeadline,
+    DROP_CAP_STYLES, resolveDropCapStyle, findLeadInEnd, dropCapHtml, unquote
 } = require('../js/lib/text.js');
 
 const SHY = '­';
@@ -155,4 +156,43 @@ test('preventOrphans, dropCapHtml y formatExperimentalHeadline preservan líneas
     }
     const maxHtml = formatExperimentalHeadline('uno dos\ntres cuatro', 'hybrid_max', { edition: 2 });
     assert.equal((maxHtml.match(/maximalist-pill/g) || []).length, 1, 'ED.02 solo debe aparecer una vez');
+});
+
+test('resolveDropCapStyle aplica criterio editorial automático y respeta selección manual', () => {
+    assert.ok(DROP_CAP_STYLES.includes('auto') && DROP_CAP_STYLES.includes('leadin'));
+    // Desactivado / manual
+    assert.equal(resolveDropCapStyle({ dropCap: false, fontPair: 'classic' }).effective, 'none');
+    assert.equal(resolveDropCapStyle({ dropCap: true, dropCapStyle: 'none', fontPair: 'classic' }).effective, 'none');
+    assert.equal(resolveDropCapStyle({ dropCap: true, dropCapStyle: 'box', gridFamily: 'riot' }).effective, 'box');
+    assert.equal(resolveDropCapStyle({ dropCap: true, dropCapStyle: 'leadin', fontPair: 'swiss' }).effective, 'leadin');
+    // Automático por modo/formato
+    assert.equal(resolveDropCapStyle({ dropCapStyle: 'auto', mode: 'social', fontPair: 'classic' }).effective, 'none');
+    assert.equal(resolveDropCapStyle({ dropCapStyle: 'auto', mode: 'infographic', fontPair: 'classic' }).effective, 'none');
+    assert.equal(resolveDropCapStyle({ dropCapStyle: 'auto', mode: 'zine', fontPair: 'classic' }).effective, 'none');
+    assert.equal(resolveDropCapStyle({ dropCapStyle: 'auto', paperFormat: 'a7', fontPair: 'classic' }).effective, 'none');
+    // Automático por retícula y estilo
+    assert.equal(resolveDropCapStyle({ dropCapStyle: 'auto', gridFamily: 'riot', fontPair: 'classic' }).effective, 'none');
+    assert.equal(resolveDropCapStyle({ dropCapStyle: 'auto', gridFamily: 'brockmann', fontPair: 'classic' }).effective, 'none');
+    assert.equal(resolveDropCapStyle({ dropCapStyle: 'auto', gridFamily: 'vandegraaf', fontPair: 'swiss' }).effective, '3line');
+    assert.equal(resolveDropCapStyle({ dropCapStyle: 'auto', gridFamily: 'asymmetric_column', fontPair: 'swiss' }).effective, 'leadin');
+    assert.equal(resolveDropCapStyle({ dropCapStyle: 'auto', gridFamily: 'asymmetric_column', fontPair: 'classic' }).effective, '2line');
+    assert.equal(resolveDropCapStyle({ dropCapStyle: 'auto', gridFamily: 'modular', fontPair: 'classic' }).effective, '2line');
+    assert.equal(resolveDropCapStyle({ dropCapStyle: 'auto', gridFamily: 'modular', fontPair: 'swiss' }).effective, 'none');
+    assert.equal(resolveDropCapStyle({ dropCapStyle: 'auto', gridFamily: 'modular', fontPair: 'highcontrast' }).effective, 'none');
+});
+
+test('findLeadInEnd y dropCapHtml soportan variantes 2line, 3line, box, leadin y none', () => {
+    assert.equal('La casa azul grande'.slice(0, findLeadInEnd('La casa azul grande')), 'La casa azul');
+    assert.equal('Hola. Mundo editorial'.slice(0, findLeadInEnd('Hola. Mundo editorial')), 'Hola.');
+    assert.equal('Dos palabras\nsegunda'.slice(0, findLeadInEnd('Dos palabras\nsegunda')), 'Dos palabras');
+    assert.equal(dropCapHtml('La casa', 'none'), 'La casa');
+    assert.equal(dropCapHtml('La casa', '2line'), '<span class="ed-dropcap-char ed-dc-2line">L</span>a casa');
+    assert.equal(dropCapHtml('La casa', '3line'), '<span class="ed-dropcap-char ed-dc-3line">L</span>a casa');
+    assert.equal(dropCapHtml('La casa', 'box'), '<span class="ed-dropcap-char ed-dc-box">L</span>a casa');
+    assert.equal(dropCapHtml('La casa azul verde', 'leadin'), '<span class="ed-leadin-words">La casa azul</span> verde');
+    assert.equal(dropCapHtml('<b>Uno dos</b> tres cuatro', 'leadin'), '<span class="ed-leadin-words">&lt;b&gt;Uno dos&lt;/b&gt; tres</span> cuatro');
+    const longFirst = 'Electroencefalografista editorial moderno';
+    assert.equal(longFirst.slice(0, findLeadInEnd(longFirst)), 'Electroencefalografista');
+    const withShy = `La${SHY}bor${SHY}atorio editorial hoy`;
+    assert.ok(findLeadInEnd(withShy) > 10, 'no debe contar SHY en el largo visible');
 });

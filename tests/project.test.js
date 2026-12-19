@@ -507,12 +507,17 @@ test('sanitizeFavorites respeta el límite y tolera entradas que no son listas',
 test('DESIGN_KEYS solo contiene claves que el proyecto sabe validar', () => {
     const r = sanitizeProject(Object.fromEntries([
         ['cols', 4], ['rows', 6], ['gap', 10], ['margin', 22], ['paperTheme', 'white'], ['fontPair', 'swiss'], ['tracking', 0], ['leading', 1.4],
-        ['wordSpacing', 0], ['bodyAlign', 'left'], ['hyphens', true], ['balance', true], ['dropCap', true], ['accentColor', '#112233'], ['accentName', 'x'],
+        ['wordSpacing', 0], ['bodyAlign', 'left'], ['hyphens', true], ['balance', true], ['dropCap', true], ['dropCapStyle', 'auto'], ['accentColor', '#112233'], ['accentName', 'x'],
         ['imageFilter', 'bw'], ['paperFormat', 'a4'], ['baselineStep', 18], ['showBaselineSubgrid', true], ['snapToBaseline', true],
         ['gridFamily', 'modular'], ['currentTemplateIndex', 0], ['mirrorHorizontal', false]
     ]), CTX);
     assert.deepEqual(r.warnings, []);
     for (const k of DESIGN_KEYS) assert.ok(k in r.state, k + ' no se valida ni se conserva');
+
+    const bad = sanitizeProject({ cols: 4, rows: 6, dropCapStyle: 'gigante' }, CTX);
+    assert.equal(bad.ok, true);
+    assert.equal(bad.state.dropCapStyle, undefined);
+    assert.ok(bad.warnings.some(w => /dropCapStyle/.test(w)));
 });
 
 // ---- Edición libre: geometría de la retícula ----------------------------------------------------------------------

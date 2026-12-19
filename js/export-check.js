@@ -5,11 +5,29 @@
 // Cada aviso tiene un enlace que lleva al módulo (cambia a esa página y lo resalta).
 
 const EXPORT_MIN_PPI = 150;
+const EXPORT_PRINT_PPI = 300;
 const EXPORT_EDGE_TOLERANCE = 0.75; // pt de diseño
 let exportChecks = { issues: [], running: false, token: 0 };
 
+function effectiveBackgroundColor(el, sheet) {
+    let cur = el;
+    const layers = [];
+    while (cur && cur.nodeType === 1) {
+        const bg = parseCssColor(getComputedStyle(cur).backgroundColor);
+        if (bg.a > 0) layers.push(bg);
+        if (cur === sheet || bg.a >= 0.99) break;
+        cur = cur.parentElement;
+    }
+    const base = parseCssColor((typeof paperTone === 'function' ? paperTone().bg : '#ffffff') || '#ffffff');
+    let out = { r: base.r, g: base.g, b: base.b, a: 1 };
+    for (let i = layers.length - 1; i >= 0; i--) {
+        out = compositeRgbaOver(layers[i], out);
+    }
+    return out;
+}
+
 /** Avisos de la hoja que está dibujada ahora (pageKey: 'left' | 'right'). panel: índice del panel del fanzine o null. */
-function checkSheetForExport(pageKey, pageLabel, panel, qualityReportOpt = null) {
+function checkSheetForExport(pageKey, pageLabel, panel, qualityReportOpt = null, opts = {}) {
     const issues = [];
     const sheet = pageEl(pageKey, 'sheet');
     if (!sheet) return issues;
@@ -18,6 +36,8 @@ function checkSheetForExport(pageKey, pageLabel, panel, qualityReportOpt = null)
     const size = getSheetDesignSize();
     const insets = getContentInsets(pageKey);
     const data = pageData(pageKey);
+    const printMode = !!opts.printMode;
+    const seenFontsWarned = new Set();
     const add = (kind, key, text, extra = {}) => issues.push(Object.assign({ kind, key, pageKey, panel, pageLabel, text }, extra));
 
     // Texto cortado (el informe de calidad ya lo mide línea a línea)
@@ -25,19 +45,99 @@ function checkSheetForExport(pageKey, pageLabel, panel, qualityReportOpt = null)
         add('corte', b.key, `${b.tag}: el texto no cabe y queda cortado`);
     });
 
+    // Desbordes residuales en infografías
+    if (typeof infographicActive === 'function' && infographicActive() && typeof measureInfographicOverflow === 'function') {
+        const infogOver = measureInfographicOverflow();
+        infogOver.forEach(name => {
+            if (!issues.some(i => i.kind === 'corte' && i.text.includes(name))) {
+                add('corte', 'chartPrimary', `${name}: contenido infográfico ajustado al límite`);
+            }
+        });
+    }
+
+    const offline = typeof isFontOfflineMode === 'function'
+        ? isFontOfflineMode()
+        : (typeof navigator !== 'undefined' && navigator.onLine === false);
+
     Array.from(sheet.querySelectorAll('.module-cell')).forEach(cell => {
         const key = cell.getAttribute('data-mod-key');
         const tag = moduleTag(key, pageKey);
+        const mod = data.modules[key];
 
-        // Fotos con poca resolución
+        // Fotos con poca resolución (150 ppp crítico siempre; 300 ppp cuando "Pieza para imprenta" está activa)
         const img = cell.querySelector('img');
         if (img && img.naturalWidth) {
             const wrap = img.parentElement.getBoundingClientRect();
             const boxW = wrap.width * k, boxH = wrap.height * k;
-            const zoom = (data.modules[key] && data.modules[key].crop && data.modules[key].crop.zoom) || 1;
+            const zoom = (mod && mod.crop && mod.crop.zoom) || 1;
             const cover = Math.max(boxW / img.naturalWidth, boxH / img.naturalHeight) * zoom; // pt de hoja por píxel de foto
             const ppi = cover ? 72 / cover : 0;
-            if (ppi && ppi < EXPORT_MIN_PPI) add('ppp', key, `${tag}: foto de ${Math.round(ppi)} ppp (se recomiendan ${EXPORT_MIN_PPI} o más)`, { ppi: Math.round(ppi) });
+            if (ppi && ppi < EXPORT_MIN_PPI) {
+                add('ppp', key, `${tag}: foto de ${Math.round(ppi)} ppp (se recomiendan ${EXPORT_MIN_PPI} o más)`, { ppi: Math.round(ppi) });
+            } else if (printMode && ppi && ppi < EXPORT_PRINT_PPI) {
+                add('ppp-imprenta', key, `${tag}: foto de ${Math.round(ppi)} ppp (para imprenta offset se recomiendan ${EXPORT_PRINT_PPI} ppp)`, { ppi: Math.round(ppi) });
+            }
+        }
+
+        // Contraste WCAG 2.2 en textos reales visibles
+        if (typeof contrastRatioRgb === 'function' && typeof wcagMinRatio === 'function') {
+            const textNodes = cell.querySelectorAll('[data-fit-role="headline"], [data-fit-role="body-copy"], [data-fit-role="deck-copy"], [data-fit-role="quote-copy"], [data-fit-role="colophon-copy"], .ed-masthead-pub, .street-vertical-pub, .ed-editable-field[data-field-fg], .ed-editable-field[data-field-bg]');
+            const warnedModContrast = new Set();
+            textNodes.forEach(el => {
+                if (el.getAttribute('data-fit-role') === 'deck-kicker' && !el.hasAttribute('data-field-fg') && !(mod && mod.style && (mod.style.fg || mod.style.bg))) return;
+                if (!el.textContent || !el.textContent.trim()) return;
+                const cs = getComputedStyle(el);
+                if (cs.display === 'none' || cs.visibility === 'hidden') return;
+                const fg = parseCssColor(cs.color);
+                const bg = effectiveBackgroundColor(el, sheet);
+                const effFg = fg.a < 0.99 ? compositeRgbaOver(fg, bg) : fg;
+                const ratio = contrastRatioRgb(effFg, bg);
+                const fsPt = (parseFloat(cs.fontSize) || 10) * k;
+                const fw = parseInt(cs.fontWeight, 10) || (cs.fontWeight === 'bold' ? 700 : 400);
+                const minRatio = wcagMinRatio(fsPt, fw);
+                if (ratio + 0.05 < minRatio && !warnedModContrast.has(key)) {
+                    warnedModContrast.add(key);
+                    const fld = el.getAttribute('data-field');
+                    const rTxt = ratio.toFixed(1).replace('.', ',');
+                    const mTxt = minRatio.toFixed(1).replace('.', ',');
+                    add('contraste', key, `${tag}${fld && fld !== 'text' ? ' (' + fld + ')' : ''}: contraste bajo ${rTxt}:1 (mín. ${mTxt}:1 WCAG AA)`, { ratio: Number(ratio.toFixed(2)) });
+                }
+            });
+        }
+
+        // Auditoría de tipografías para incrustación PDF
+        if (typeof pickFontFace === 'function') {
+            const fNodes = cell.querySelectorAll('[data-fit-role="headline"], [data-fit-role="body-copy"], [data-fit-role="deck-copy"], [data-fit-role="quote-copy"], [data-fit-role="colophon-copy"], .ed-masthead-pub, .street-vertical-pub, .ed-editable-field');
+            fNodes.forEach(el => {
+                if (!el.textContent || !el.textContent.trim()) return;
+                const cs = getComputedStyle(el);
+                const firstFam = String(cs.fontFamily || '').split(',')[0].replace(/["']/g, '').trim();
+                const fk = firstFam.toLowerCase();
+                if (!firstFam || seenFontsWarned.has(fk)) return;
+                const hasCustom = typeof customPdfFonts !== 'undefined' && customPdfFonts.has(fk);
+                const hasLocal = typeof fontsNetState !== 'undefined' && fontsNetState.localFontHandles && fontsNetState.localFontHandles.has(fk);
+                const face = pickFontFace(cs.fontFamily, cs.fontWeight, cs.fontStyle);
+                const cat = typeof findCatalogFont === 'function' ? findCatalogFont(firstFam) : null;
+                if (hasCustom || hasLocal) return;
+                if (face && !offline) return;
+                if (cat && cat.source === 'google' && !offline) return;
+                if (face && offline) {
+                    const url = fontFileUrl(face);
+                    if (typeof fontBytesCache !== 'undefined' && fontBytesCache.has(url)) return;
+                    seenFontsWarned.add(fk);
+                    add('fuentes', key, `${tag}: «${firstFam}» sin conexión usará respaldo estándar en PDF (o sube .TTF/.OTF)`);
+                    return;
+                }
+                if (cat && cat.source === 'system') {
+                    seenFontsWarned.add(fk);
+                    add('fuentes', key, `${tag}: fuente de sistema «${firstFam}» no se incrustará salvo que subas su .TTF/.OTF o uses «Detectar fuentes»`);
+                    return;
+                }
+                if (offline && cat && cat.source === 'google') {
+                    seenFontsWarned.add(fk);
+                    add('fuentes', key, `${tag}: Google Font «${firstFam}» en modo offline usará respaldo estándar en PDF`);
+                }
+            });
         }
 
         // Fuera de la caja de contenido / de la hoja (con el giro aplicado: caja envolvente real)
@@ -60,8 +160,10 @@ function checkSheetForExport(pageKey, pageLabel, panel, qualityReportOpt = null)
     return issues;
 }
 
-/** Revisa toda la pieza: la hoja o el pliego visibles o, en el fanzine, las 9 hojas. */
+/** Revisa toda la pieza: la hoja o el pliego visibles o, en el fanzine/revista/redes/infografía, todas sus páginas. */
 async function collectExportChecks() {
+    const printMode = !!document.getElementById('pdf-out-print')?.checked;
+    const opts = { printMode };
     if (typeof magazineActive === 'function' && magazineActive()) {
         const all = [];
         const count = state.magazine.count;
@@ -70,7 +172,7 @@ async function collectExportChecks() {
                 const side = magazineGotoPage(i);
                 const role = magazinePageRole(i, count);
                 const lbl = `Pág. ${i + 1}${role === 'cover' ? ' (Portada)' : (role === 'back' ? ' (Contraportada)' : '')}`;
-                all.push(...checkSheetForExport(side, lbl, null).map(it => Object.assign(it, { magPage: i })));
+                all.push(...checkSheetForExport(side, lbl, null, null, opts).map(it => Object.assign(it, { magPage: i })));
             }
         });
         return all;
@@ -81,20 +183,33 @@ async function collectExportChecks() {
         await socialWithSlides(async () => {
             for (let i = 0; i < s.count; i++) {
                 socialGoto(i);
-                all.push(...checkSheetForExport('right', `Placa ${i + 1}`, null).map(it => Object.assign(it, { socSlide: i })));
+                all.push(...checkSheetForExport('right', `Placa ${i + 1}`, null, null, opts).map(it => Object.assign(it, { socSlide: i })));
             }
         });
         return all;
     }
+    if (typeof infographicActive === 'function' && infographicActive() && state.infographic && state.infographic.count > 1) {
+        const all = [];
+        const prev = state.infographic.cur;
+        try {
+            for (let i = 0; i < state.infographic.count; i++) {
+                infographicGoto(i);
+                all.push(...checkSheetForExport('right', `Placa ${i + 1}`, null, null, opts).map(it => Object.assign(it, { infogSlide: i })));
+            }
+        } finally {
+            infographicGoto(prev);
+        }
+        return all;
+    }
     if (!zineActive()) {
         const q = measureQuality();
-        return activePages().flatMap(page => checkSheetForExport(page, activePages().length > 1 ? (page === 'left' ? 'Hoja izquierda' : 'Hoja derecha') : 'Hoja', null, q));
+        return activePages().flatMap(page => checkSheetForExport(page, activePages().length > 1 ? (page === 'left' ? 'Hoja izquierda' : 'Hoja derecha') : 'Hoja', null, q, opts));
     }
     const all = [];
     await zineWithPanels(async () => {
         for (let i = 0; i <= ZINE_PAGE_COUNT; i++) {
             zineGoto(i);
-            all.push(...checkSheetForExport('right', zinePanelLabel(i), i));
+            all.push(...checkSheetForExport('right', zinePanelLabel(i), i, null, opts));
         }
     });
     return all;
@@ -103,6 +218,9 @@ async function collectExportChecks() {
 const EXPORT_CHECK_LABELS = {
     corte: ['Texto cortado', 'text-red-400'],
     ppp: ['Fotos de baja resolución', 'text-amber-400'],
+    'ppp-imprenta': ['Fotos bajo estándar imprenta (300 ppp)', 'text-yellow-300'],
+    contraste: ['Contraste bajo (WCAG AA)', 'text-rose-400'],
+    fuentes: ['Tipografías para PDF', 'text-cyan-400'],
     'fuera-hoja': ['Módulos fuera de la hoja', 'text-red-400'],
     'fuera-caja': ['Módulos fuera de la caja de contenido', 'text-amber-400']
 };
@@ -152,6 +270,7 @@ function goToExportIssue(index) {
     closePdfDialog();
     if (issue.panel !== null && zineActive() && state.zine.cur !== issue.panel) zineSelect(issue.panel);
     else if (issue.socSlide !== undefined && typeof socialActive === 'function' && socialActive()) socialSelect(issue.socSlide);
+    else if (issue.infogSlide !== undefined && typeof infographicActive === 'function' && infographicActive()) infographicSelect(issue.infogSlide);
     else if (issue.magPage !== undefined && typeof magazineActive === 'function' && magazineActive()) {
         const side = magazineGotoPage(issue.magPage);
         saveStateToLocalStorage();

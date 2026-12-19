@@ -6,6 +6,7 @@ const fontsNetState = {
     forceOffline: false,
     loadedGoogleFonts: new Set(),
     detectedLocalFonts: [],
+    localFontHandles: new Map(),
     mode: 'block',      // 'block' | 'trend'
     role: 'display',    // 'display' | 'body' | 'deck'
     tab: 'trend',       // 'trend' | 'google' | 'system'
@@ -141,10 +142,13 @@ async function detectSystemFonts() {
         const rawList = await window.queryLocalFonts();
         const seen = new Set();
         const out = [];
+        fontsNetState.localFontHandles = new Map();
         for (const f of rawList || []) {
             const clean = typeof normalizeFontFamilyName === 'function' ? normalizeFontFamilyName(f && f.family) : null;
             if (!clean) continue;
             const k = clean.toLowerCase();
+            if (!fontsNetState.localFontHandles.has(k)) fontsNetState.localFontHandles.set(k, []);
+            fontsNetState.localFontHandles.get(k).push(f);
             if (seen.has(k)) continue;
             seen.add(k);
             out.push(clean);

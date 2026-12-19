@@ -148,13 +148,94 @@
         return String(text == null ? '' : text).trim().replace(/^[«"“]+s*/, '').replace(/s*[»"”]+$/, '');
     }
 
-    // Capitular como elemento real (un ::first-letter no se serializa al exportar a imagen).
-    function dropCapHtml(text) {
+    const DROP_CAP_STYLES = ['auto', 'none', '2line', '3line', 'box', 'leadin'];
+    const DROP_CAP_LABELS = {
+        auto: 'Automático (según estilo)',
+        none: 'Sin capitular',
+        '2line': 'Capitular 2 líneas',
+        '3line': 'Capitular 3 líneas',
+        box: 'Capitular en caja (acento)',
+        leadin: 'Versalitas de arranque'
+    };
+
+    /**
+     * Decide el tratamiento de arranque de párrafo según la regla editorial de cada estilo/retícula/modo.
+     * Devuelve { effective: 'none'|'2line'|'3line'|'box'|'leadin', reason: string }.
+     */
+    function resolveDropCapStyle({
+        dropCap = true,
+        dropCapStyle = 'auto',
+        fontPair = 'highcontrast',
+        gridFamily = 'modular',
+        paperFormat = 'a4',
+        mode = 'editorial'
+    } = {}) {
+        if (!dropCap || dropCapStyle === 'none') {
+            return { effective: 'none', reason: 'Desactivada manualmente' };
+        }
+        if (dropCapStyle === '2line' || dropCapStyle === '3line' || dropCapStyle === 'box' || dropCapStyle === 'leadin') {
+            return { effective: dropCapStyle, reason: 'Selección manual' };
+        }
+        // Modo automático ('auto'): criterio editorial según formato, retícula y tendencia tipográfica.
+        if (mode === 'social') return { effective: 'none', reason: 'Redes sociales (texto breve)' };
+        if (mode === 'infographic') return { effective: 'none', reason: 'Infografía (bloques de datos)' };
+        if (mode === 'zine' || paperFormat === 'a7') return { effective: 'none', reason: 'Formato compacto A7 / fanzine' };
+        if (['riot', 'brutalist', 'constructivist', 'streetwear', 'collage', 'brockmann'].includes(gridFamily)) {
+            return { effective: 'none', reason: 'Retícula vanguardista / estructural' };
+        }
+        if (gridFamily === 'vandegraaf') return { effective: '3line', reason: 'Canónica Medieval · 3 líneas' };
+        if (gridFamily === 'asymmetric_column') {
+            return fontPair === 'swiss'
+                ? { effective: 'leadin', reason: 'Marginalia suiza · versalitas' }
+                : { effective: '2line', reason: 'Marginalia editorial · 2 líneas' };
+        }
+        if (['classic', 'editorial', 'avant'].includes(fontPair)) {
+            return { effective: '2line', reason: 'Estilo editorial clásico · 2 líneas' };
+        }
+        if (fontPair === 'swiss') return { effective: 'none', reason: 'Estilo Suizo · sin capitular' };
+        return { effective: 'none', reason: 'Estilo contemporáneo / experimental' };
+    }
+
+    /**
+     * Calcula el índice final del arranque de 1–3 palabras (sin contar SHY en el largo visible),
+     * cortando antes de salto de línea, en <= 26 caracteres visibles (mín. 1 palabra) o tras [.!?:;…].
+     */
+    function findLeadInEnd(text) {
         const s = String(text == null ? '' : text);
+        const nl = s.indexOf('\n');
+        const line = nl >= 0 ? s.slice(0, nl) : s;
+        if (!line) return 0;
+        const re = /[^\s\u00a0]+/g;
+        let words = 0;
+        let lastEnd = 0;
+        let match;
+        while ((match = re.exec(line)) && words < 3) {
+            const end = match.index + match[0].length;
+            const visLen = line.slice(0, end).replace(/\u00ad/g, '').length;
+            if (words >= 1 && visLen > 26) break;
+            lastEnd = end;
+            words++;
+            if (/[.!?:;…]$/.test(match[0])) break;
+        }
+        return lastEnd;
+    }
+
+    // Capitular o arranque como elementos reales (un ::first-letter no se serializa al exportar a imagen).
+    function dropCapHtml(text, style = null) {
+        const s = String(text == null ? '' : text);
+        if (style === 'none' || style === false) return escapeHtml(s);
         if (!s) return '';
         const trimmedStart = s.replace(/^\n+/, '');
         if (!trimmedStart) return '';
+        if (style === 'leadin') {
+            const end = findLeadInEnd(trimmedStart);
+            if (!end) return escapeHtml(trimmedStart);
+            return `<span class="ed-leadin-words">${escapeHtml(trimmedStart.slice(0, end))}</span>${escapeHtml(trimmedStart.slice(end))}`;
+        }
         const chars = Array.from(trimmedStart);
+        if (style === '2line' || style === '3line' || style === 'box') {
+            return `<span class="ed-dropcap-char ed-dc-${style}">${escapeHtml(chars[0])}</span>${escapeHtml(chars.slice(1).join(''))}`;
+        }
         return `<span class="ed-dropcap-char">${escapeHtml(chars[0])}</span>${escapeHtml(chars.slice(1).join(''))}`;
     }
 
@@ -224,6 +305,10 @@
         syllabifySpanishWord,
         applySpanishSyllabification,
         preventOrphans,
+        DROP_CAP_STYLES,
+        DROP_CAP_LABELS,
+        resolveDropCapStyle,
+        findLeadInEnd,
         dropCapHtml,
         unquote,
         formatExperimentalHeadline

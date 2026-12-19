@@ -132,6 +132,7 @@ function applySwissStyle() {
     state.bodyAlign = 'left';
     state.hyphens = false;
     state.dropCap = false;
+    state.dropCapStyle = 'none';
     state.balance = true;
     state.tracking = 0;
     state.wordSpacing = 0;

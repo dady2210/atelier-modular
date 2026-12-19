@@ -8,7 +8,150 @@ const PDF_IMAGE_DPI = 250;
 const PDF_MAX_IMAGE_PX = 3200;
 const fontBytesCache = new Map();
 
-const PDF_SKIP_SELECTOR = '.lock-btn-overlay, .module-grip, .module-tag, .module-handle, .module-ghost, .img-upload-btn, .social-bridge-ui, .overprint-controls, .overprint-handle, .overprint-snap-dot, .riso-sim-overlay, #bleed-marks-overlay, #social-safe-overlay, [id$="guides"], [id$="baseline-grid"], script, style, button';
+const PDF_SKIP_SELECTOR = '.lock-btn-overlay, .module-grip, .module-tag, .module-handle, .module-ghost, .img-upload-btn, .social-bridge-ui, .overprint-controls, .overprint-handle, .overprint-snap-dot, .riso-sim-overlay, #bleed-marks-overlay, #social-safe-overlay, #inline-format-toolbar, #projects-modal, [id$="guides"], [id$="baseline-grid"], script, style, button';
+
+// Registro de fuentes .ttf/.otf/.woff subidas por el usuario para incrustar en PDF (persistidas en IndexedDB).
+const customPdfFonts = new Map(); // familyLower -> [{ family, weight, style, filename, bytesBase64 }]
+
+function arrayBufferToBase64(buf) {
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(bin);
+}
+
+function base64ToUint8Array(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+}
+
+function guessFontVariantFromName(filename) {
+    const base = String(filename || '').replace(/\.(ttf|otf|woff2?)$/i, '');
+    const low = base.toLowerCase();
+    const style = /italic|oblique|cursiv/.test(low) ? 'italic' : 'normal';
+    let weight = 400;
+    if (/thin|hairline/.test(low)) weight = 100;
+    else if (/extralight|ultralight/.test(low)) weight = 200;
+    else if (/light/.test(low)) weight = 300;
+    else if (/medium/.test(low)) weight = 500;
+    else if (/semibold|demibold/.test(low)) weight = 600;
+    else if (/extrabold|ultrabold/.test(low)) weight = 800;
+    else if (/black|heavy/.test(low)) weight = 900;
+    else if (/bold/.test(low)) weight = 700;
+    const family = base
+        .replace(/[-_ ](regular|bold|italic|oblique|medium|semibold|light|extralight|extrabold|black|heavy|thin|variablefont.*|vf|\d{3})+$/ig, '')
+        .replace(/[-_]+/g, ' ')
+        .trim() || base;
+    return { family: (typeof normalizeFontFamilyName === 'function' ? normalizeFontFamilyName(family) : null) || family.slice(0, 60), weight, style };
+}
+
+async function persistCustomPdfFontsToIdb() {
+    if (typeof idbSetKv !== 'function' || typeof idbAvailable !== 'function' || !idbAvailable()) return;
+    const list = [];
+    customPdfFonts.forEach(entries => entries.forEach(e => list.push(e)));
+    await idbSetKv('custom_fonts', { fonts: list });
+}
+
+async function loadCustomPdfFontsFromIdb() {
+    if (typeof idbGetKv !== 'function') return;
+    const row = await idbGetKv('custom_fonts');
+    if (!row || !Array.isArray(row.fonts)) return;
+    customPdfFonts.clear();
+    row.fonts.forEach(f => {
+        if (!f || !f.family || !f.bytesBase64) return;
+        const k = f.family.toLowerCase();
+        if (!customPdfFonts.has(k)) customPdfFonts.set(k, []);
+        customPdfFonts.get(k).push(f);
+    });
+    renderCustomPdfFontsBar();
+}
+
+function listCustomPdfFonts() {
+    const out = [];
+    customPdfFonts.forEach((entries, key) => {
+        out.push({ key, family: entries[0].family, count: entries.length, variants: entries.map(e => `${e.weight}${e.style === 'italic' ? 'i' : ''}`).join(', ') });
+    });
+    return out;
+}
+
+function findCustomPdfFontBytes(familyLower, reqWeight = 400, reqStyle = 'normal') {
+    const entries = customPdfFonts.get(String(familyLower || '').toLowerCase());
+    if (!entries || !entries.length) return null;
+    const matchingStyle = entries.filter(e => e.style === reqStyle);
+    const pool = matchingStyle.length ? matchingStyle : entries;
+    const best = pool.slice().sort((a, b) => Math.abs((a.weight || 400) - reqWeight) - Math.abs((b.weight || 400) - reqWeight))[0];
+    try {
+        return { bytes: base64ToUint8Array(best.bytesBase64), faux: reqStyle === 'italic' && best.style !== 'italic' };
+    } catch (e) {
+        return null;
+    }
+}
+
+async function registerCustomPdfFontFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return 0;
+    let added = 0;
+    for (const file of files) {
+        if (!/\.(ttf|otf|woff)$/i.test(file.name)) continue;
+        if (file.size > 6 * 1024 * 1024) continue;
+        try {
+            const buf = await file.arrayBuffer();
+            const meta = guessFontVariantFromName(file.name);
+            const k = meta.family.toLowerCase();
+            if (!customPdfFonts.has(k)) customPdfFonts.set(k, []);
+            const arr = customPdfFonts.get(k).filter(e => !(e.weight === meta.weight && e.style === meta.style));
+            arr.push({
+                family: meta.family,
+                weight: meta.weight,
+                style: meta.style,
+                filename: file.name,
+                bytesBase64: arrayBufferToBase64(buf)
+            });
+            customPdfFonts.set(k, arr);
+            added++;
+        } catch (err) {
+            console.warn('No se pudo leer fuente personalizada:', file.name, err);
+        }
+    }
+    if (added) {
+        await persistCustomPdfFontsToIdb();
+        renderCustomPdfFontsBar();
+        if (typeof showToast === 'function') showToast(`${added} fuente(s) lista(s) para incrustar en PDF`);
+        if (typeof runExportChecks === 'function' && !document.getElementById('pdf-modal')?.classList.contains('hidden')) {
+            runExportChecks();
+        }
+    }
+    return added;
+}
+
+async function removeCustomPdfFont(familyLower) {
+    customPdfFonts.delete(String(familyLower || '').toLowerCase());
+    await persistCustomPdfFontsToIdb();
+    renderCustomPdfFontsBar();
+    if (typeof runExportChecks === 'function' && !document.getElementById('pdf-modal')?.classList.contains('hidden')) {
+        runExportChecks();
+    }
+}
+
+function renderCustomPdfFontsBar() {
+    const host = document.getElementById('pdf-custom-fonts-list');
+    if (!host) return;
+    const list = listCustomPdfFonts();
+    if (!list.length) {
+        host.innerHTML = '<span class="text-[10px] text-zinc-500">Ninguna subida. Las 10 integradas y Google Fonts se incrustan automáticamente online.</span>';
+        return;
+    }
+    host.innerHTML = list.map(f =>
+        `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[9.5px] font-mono">` +
+        `${escapeHtml(f.family)} (${escapeHtml(f.variants)})` +
+        `<button type="button" onclick="removeCustomPdfFont('${escapeHtml(f.key)}')" aria-label="Quitar fuente" class="hover:text-white ml-0.5">×</button></span>`
+    ).join('');
+}
 
 function pdfLibsAvailable() {
     return typeof PDFLib !== 'undefined' && typeof fontkit !== 'undefined';
@@ -29,23 +172,37 @@ async function fetchFontBytes(url, attempts = 3) {
     throw lastError;
 }
 
-/** Descarga (con reintentos) y recuerda los bytes de una tipografía. Un fallo no se guarda: la próxima exportación reintenta. */
+/** Descarga (con reintentos) y recuerda los bytes de una tipografía en memoria e IndexedDB (para uso offline futuro). */
 function loadFontBytes(url, attempts = 3) {
     if (!fontBytesCache.has(url)) {
-        const promise = fetchFontBytes(url, attempts).catch(err => { fontBytesCache.delete(url); throw err; });
+        const promise = (async () => {
+            const idbKey = 'font_' + url.slice(-80).replace(/[^a-z0-9._-]/gi, '_');
+            if (typeof idbGetKv === 'function' && typeof idbAvailable === 'function' && idbAvailable()) {
+                try {
+                    const cached = await idbGetKv(idbKey);
+                    if (cached && cached.bytesBase64) return base64ToUint8Array(cached.bytesBase64).buffer;
+                } catch (e) { /* reintentar red */ }
+            }
+            const buf = await fetchFontBytes(url, attempts);
+            if (buf && buf.byteLength > 0 && buf.byteLength < 3 * 1024 * 1024 && typeof idbSetKv === 'function' && typeof idbAvailable === 'function' && idbAvailable()) {
+                try { idbSetKv(idbKey, { bytesBase64: arrayBufferToBase64(buf) }); } catch (e) { /* opcional */ }
+            }
+            return buf;
+        })().catch(err => { fontBytesCache.delete(url); throw err; });
         fontBytesCache.set(url, promise);
     }
     return fontBytesCache.get(url);
 }
 
-/** Tipografía PDF para un estilo calculado: cara incrustada, @fontsource si es Google Font online, o equivalente estándar fiel al estilo. */
+/** Tipografía PDF para un estilo calculado: TTF/OTF usuario → cara integrada → Google Font (@fontsource + caché IDB) → fuente local PC → respaldo estándar. */
 async function pdfFontFor(ctx, cs) {
     const face = pickFontFace(cs.fontFamily, cs.fontWeight, cs.fontStyle);
     const offline = (typeof isFontOfflineMode === 'function')
         ? isFontOfflineMode()
         : (typeof navigator !== 'undefined' && navigator.onLine === false);
     const firstFam = String(cs.fontFamily || '').split(',')[0].replace(/["']/g, '').trim();
-    const catalogFont = (!face && !offline && typeof findCatalogFont === 'function') ? findCatalogFont(firstFam) : null;
+    const firstFamKey = firstFam.toLowerCase();
+    const catalogFont = (!face && typeof findCatalogFont === 'function') ? findCatalogFont(firstFam) : null;
     const isDynamicGoogle = Boolean(catalogFont && catalogFont.source === 'google' && typeof normalizeFontFamilyName === 'function' && normalizeFontFamilyName(catalogFont.name));
     const reqWeight = parseInt(cs.fontWeight, 10) || (cs.fontWeight === 'bold' ? 700 : 400);
     const reqStyle = (cs.fontStyle === 'italic' || cs.fontStyle === 'oblique') ? 'italic' : 'normal';
@@ -53,31 +210,59 @@ async function pdfFontFor(ctx, cs) {
         ? pdfStandardFallbackFor(cs.fontFamily, reqWeight, reqStyle)
         : 'Helvetica';
 
+    const customMatch = customPdfFonts.has(firstFamKey) ? findCustomPdfFontBytes(firstFamKey, reqWeight, reqStyle) : null;
+    const localHandles = (typeof fontsNetState !== 'undefined' && fontsNetState.localFontHandles)
+        ? fontsNetState.localFontHandles.get(firstFamKey)
+        : null;
+
     let key = 'fallback|' + stdName;
-    if (face && !offline) key = `${face.id}|${face.weight}|${face.style}`;
-    else if (isDynamicGoogle && !offline) key = `gf|${catalogFont.name.toLowerCase()}|${reqWeight}|${reqStyle}`;
+    if (customMatch) key = `custom|${firstFamKey}|${reqWeight}|${reqStyle}`;
+    else if (face) key = `${face.id}|${face.weight}|${face.style}`;
+    else if (isDynamicGoogle) key = `gf|${catalogFont.name.toLowerCase()}|${reqWeight}|${reqStyle}`;
+    else if (localHandles && localHandles.length) key = `local|${firstFamKey}|${reqWeight}|${reqStyle}`;
 
     if (!ctx.fonts.has(key)) {
         ctx.fonts.set(key, (async () => {
-            if (face && !offline) {
+            if (customMatch) {
                 try {
-                    const bytes = await loadFontBytes(fontFileUrl(face));
+                    return { font: await ctx.doc.embedFont(customMatch.bytes, { subset: true }), faux: customMatch.faux, fallback: false };
+                } catch (err) {
+                    console.warn('Fuente personalizada no incrustada:', firstFam, err);
+                }
+            }
+            if (face) {
+                const url = fontFileUrl(face);
+                try {
+                    const bytes = await loadFontBytes(url, offline ? 1 : 3);
                     return { font: await ctx.doc.embedFont(bytes, { subset: true }), faux: face.faux, fallback: false };
                 } catch (err) {
                     console.warn('Tipografía no incrustada, se usa equivalente estándar:', key, err);
                 }
-            } else if (isDynamicGoogle && !offline) {
+            } else if (isDynamicGoogle) {
                 const slug = catalogFont.name.toLowerCase().replace(/\s+/g, '-');
                 const ws = Array.isArray(catalogFont.weights) && catalogFont.weights.length ? catalogFont.weights : [400];
                 const bestW = (typeof matchWeight === 'function') ? (matchWeight(ws, reqWeight) || ws[0]) : ws[0];
                 const style = (reqStyle === 'italic' && catalogFont.italic) ? 'italic' : 'normal';
                 const faux = reqStyle === 'italic' && !catalogFont.italic;
-                const url = `https://cdn.jsdelivr.net/npm/@fontsource/${slug}@5/files/${slug}-latin-${bestW}-${style}.woff`;
+                const urls = (typeof buildGoogleFontUrls === 'function')
+                    ? buildGoogleFontUrls(slug, bestW, style)
+                    : [`https://cdn.jsdelivr.net/npm/@fontsource/${slug}@5/files/${slug}-latin-${bestW}-${style}.woff`];
+                for (const url of urls) {
+                    try {
+                        const bytes = await loadFontBytes(url, offline ? 1 : 2);
+                        return { font: await ctx.doc.embedFont(bytes, { subset: true }), faux, fallback: false };
+                    } catch (err) { /* probar siguiente URL */ }
+                }
+                console.warn('Google Font no incrustada desde @fontsource, se usa equivalente estándar:', slug);
+            }
+            if (localHandles && localHandles.length) {
                 try {
-                    const bytes = await loadFontBytes(url, 1);
-                    return { font: await ctx.doc.embedFont(bytes, { subset: true }), faux, fallback: false };
+                    const pick = localHandles.find(h => (reqStyle === 'italic' ? /italic|oblique/i.test(h.style || '') : !/italic|oblique/i.test(h.style || ''))) || localHandles[0];
+                    const blob = await pick.blob();
+                    const buf = await blob.arrayBuffer();
+                    return { font: await ctx.doc.embedFont(buf, { subset: true }), faux: false, fallback: false };
                 } catch (err) {
-                    console.warn('Google Font no incrustada desde @fontsource, se usa equivalente estándar:', slug, err);
+                    console.warn('Fuente local del sistema no incrustada:', firstFam, err);
                 }
             }
             ctx.warnings.add(face ? face.id : (firstFam || cs.fontFamily));
@@ -383,7 +568,17 @@ async function drawElementToPdf(el, g, isRoot = false, inTilt = false) {
         pushed++;
     }
 
-    drawBackgroundAndBorders(el, cs, box, fullBox, g, isRoot);
+    if (el.classList && el.classList.contains('ed-rt')) {
+        const rtBg = parseCssColor(cs.backgroundColor);
+        if (rtBg.a > 0) {
+            const rects = Array.from(el.getClientRects()).filter(r => r.width > 0.3 && r.height > 0.3);
+            rects.forEach(r => {
+                fillBox(g, { x: (r.left - g.sheetRect.left) * g.k, y: (r.top - g.sheetRect.top) * g.k, w: r.width * g.k, h: r.height * g.k }, rtBg, 1.5);
+            });
+        }
+    } else {
+        drawBackgroundAndBorders(el, cs, box, fullBox, g, isRoot);
+    }
 
     if (el.tagName === 'IMG') {
         const frameBox = el.parentElement && el.parentElement.classList.contains('img-frame') ? elementBox(el.parentElement, g) : box;
@@ -577,6 +772,13 @@ function updatePdfSummary() {
     if (bleed) bleed.disabled = !outputs.print;
     const btn = document.getElementById('pdf-export-btn');
     if (btn) btn.disabled = !count;
+    const modal = document.getElementById('pdf-modal');
+    if (modal && !modal.classList.contains('hidden') && typeof runExportChecks === 'function' && window.__lastPdfPrintChecked !== !!outputs.print) {
+        window.__lastPdfPrintChecked = !!outputs.print;
+        runExportChecks();
+    } else {
+        window.__lastPdfPrintChecked = !!outputs.print;
+    }
 }
 
 function openPdfDialog() {
@@ -607,6 +809,7 @@ function openPdfDialog() {
         if (foldEl) foldEl.checked = mo.foldMarks;
     }
     updatePdfSummary();
+    renderCustomPdfFontsBar();
     const modal = document.getElementById('pdf-modal');
     modal.classList.remove('hidden');
     modal.classList.add('flex');

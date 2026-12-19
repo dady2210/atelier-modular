@@ -250,9 +250,66 @@
         return out;
     }
 
+    /** Luminancia relativa WCAG 2.2 de un color RGB (0..255). */
+    function relativeLuminanceRgb(input) {
+        const c = (input && typeof input === 'object' && 'r' in input) ? input : parseCssColor(input);
+        const chan = (v) => {
+            const s = Math.max(0, Math.min(1, (Number(v) || 0) / 255));
+            return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * chan(c.r) + 0.7152 * chan(c.g) + 0.0722 * chan(c.b);
+    }
+
+    /** Compone un color rgba encima de un fondo opaco rgb/rgba. */
+    function compositeRgbaOver(fgInput, bgInput) {
+        const fg = (fgInput && typeof fgInput === 'object' && 'r' in fgInput) ? fgInput : parseCssColor(fgInput);
+        const bg = (bgInput && typeof bgInput === 'object' && 'r' in bgInput) ? bgInput : parseCssColor(bgInput);
+        const a = Math.max(0, Math.min(1, fg.a === undefined ? 1 : fg.a));
+        const ba = Math.max(0, Math.min(1, bg.a === undefined ? 1 : bg.a));
+        const outA = a + ba * (1 - a);
+        if (outA <= 0) return { r: 255, g: 255, b: 255, a: 0 };
+        return {
+            r: Math.round((fg.r * a + bg.r * ba * (1 - a)) / outA),
+            g: Math.round((fg.g * a + bg.g * ba * (1 - a)) / outA),
+            b: Math.round((fg.b * a + bg.b * ba * (1 - a)) / outA),
+            a: outA
+        };
+    }
+
+    /** Relación de contraste WCAG 2.2 (1..21). */
+    function contrastRatioRgb(fgInput, bgInput) {
+        const l1 = relativeLuminanceRgb(fgInput);
+        const l2 = relativeLuminanceRgb(bgInput);
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+
+    /** Mínimo de contraste WCAG AA según tamaño (pt) y peso. */
+    function wcagMinRatio(fontSizePt, fontWeight = 400) {
+        const s = Number(fontSizePt) || 10;
+        const w = Number(fontWeight) || 400;
+        return (s >= 18 || (s >= 14 && w >= 700)) ? 3.0 : 4.5;
+    }
+
+    /** URLs candidatas de @fontsource (WOFF1 estático) para incrustar una Google Font en PDF. */
+    function buildGoogleFontUrls(slug, weight = 400, style = 'normal') {
+        const clean = String(slug || '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '');
+        if (!clean) return [];
+        const w = Number.isFinite(parseInt(weight, 10)) ? parseInt(weight, 10) : 400;
+        const st = style === 'italic' ? 'italic' : 'normal';
+        const urls = [
+            `https://cdn.jsdelivr.net/npm/@fontsource/${clean}@5/files/${clean}-latin-${w}-${st}.woff`,
+            `https://cdn.jsdelivr.net/npm/@fontsource/${clean}/files/${clean}-latin-${w}-${st}.woff`
+        ];
+        if (w !== 400 || st !== 'normal') {
+            urls.push(`https://cdn.jsdelivr.net/npm/@fontsource/${clean}@5/files/${clean}-latin-400-normal.woff`);
+        }
+        return urls;
+    }
+
     return {
         MM_TO_PT, mmToPt, ptToMm, BLEED_CHOICES_MM, normalizePdfOptions, bleedLayout, touchesEdges, extendBox, rgbToCmyk, rgbaToCmykBytes,
-        parseCssColor, PDF_FONT_FAMILIES, firstFamily, matchWeight, pickFontFace, fontFileUrl,
+        parseCssColor, relativeLuminanceRgb, compositeRgbaOver, contrastRatioRgb, wcagMinRatio, buildGoogleFontUrls,
+        PDF_FONT_FAMILIES, firstFamily, matchWeight, pickFontFace, fontFileUrl,
         roundedRectPath, rotationAbout, applyMatrix, splitWordByLines, characterSpacingFor
     };
 });

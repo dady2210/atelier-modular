@@ -20,6 +20,8 @@ function applyAllFromState() {
     setControl('chk-hyphens', 'checked', state.hyphens);
     setControl('chk-balance', 'checked', state.balance);
     setControl('chk-dropcap', 'checked', state.dropCap);
+    setControl('select-dropcap-style', 'value', state.dropCap ? (state.dropCapStyle || 'auto') : 'none');
+    if (typeof syncDropCapUI === 'function') syncDropCapUI();
     setControl('rng-gap', 'value', state.gap);
     setControl('rng-margin', 'value', state.margin);
     setControl('select-editorial-theme', 'value', state.currentTheme);
@@ -93,5 +95,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof setupAlbumDropzone === 'function') setupAlbumDropzone();
     saveNow(); // primera entrada del historial = estado de partida
     hydrateDocumentImages();
+    if (typeof initProjectStorage === 'function') initProjectStorage();
     if (hasSaved) showToast("Sesión restaurada");
 });
