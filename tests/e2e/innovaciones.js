@@ -296,8 +296,71 @@ const { launch, APP_URL } = require('./cdp.js');
         assert.deepEqual(zipSeq, { kind: 'zip', frames: 4, w: 1080, h: 1920, b0: 0x50, b1: 0x4b });
 
         await ev('closeSequencerModal()');
+
+        // 6. Secuenciador fiel a la configuración actual (Carrusel 4:5 de 9 placas, papel Rosado + carmesí + Constructivista)
+        await ev(`
+            enterSocial('carousel');
+            setSocialSlideCount(9, true);
+            setPaperTone('blush');
+            setAccentColor('#b91c1c', 'Carmesí');
+            setGridFamily('constructivist');
+            openSequencerModal();
+        `);
+        const curInit = await J(`({
+            mode: seqState.mode,
+            count: seqState.count,
+            aspect: seqState.aspect,
+            useCurrentText: document.getElementById('btn-seq-use-current')?.textContent?.trim() || ''
+        })`);
+        assert.deepEqual(curInit.mode, 'current_exact');
+        assert.equal(curInit.count, 'auto');
+        assert.equal(curInit.aspect, 'portrait');
+        assert.match(curInit.useCurrentText, /Usando config\. actual/);
+
+        await JA('captureEditorialSequence().then(() => true)');
+        const curCap = await J(`({
+            count: seqState.frames.length,
+            w: seqState.frames[0]?.canvas.width,
+            h: seqState.frames[0]?.canvas.height,
+            firstLbl: seqState.frames[0]?.label,
+            lastLbl: seqState.frames[8]?.label,
+            accent: state.accentColor,
+            paper: state.paperTheme,
+            family: state.gridFamily
+        })`);
+        assert.deepEqual(curCap, {
+            count: 9,
+            w: 1080,
+            h: 1350,
+            firstLbl: 'Placa 1/9',
+            lastLbl: 'Placa 9/9',
+            accent: '#b91c1c',
+            paper: 'blush',
+            family: 'constructivist'
+        });
+
+        await ev('setSeqConfig("mode", "current_templates"); setSeqConfig("count", 4);');
+        await JA('captureEditorialSequence().then(() => true)');
+        const tplCap = await J(`({
+            count: seqState.frames.length,
+            accent: state.accentColor,
+            paper: state.paperTheme,
+            family: state.gridFamily,
+            useCurrentText: document.getElementById('btn-seq-use-current')?.textContent?.trim() || ''
+        })`);
+        assert.equal(tplCap.count, 4);
+        assert.equal(tplCap.accent, '#b91c1c');
+        assert.equal(tplCap.paper, 'blush');
+        assert.equal(tplCap.family, 'constructivist');
+        assert.equal(tplCap.useCurrentText, 'Usar configuración actual');
+
+        await ev('applyCurrentConfigToSequencer(true)');
+        const resetCur = await J(`({ mode: seqState.mode, count: seqState.count, aspect: seqState.aspect })`);
+        assert.deepEqual(resetCur, { mode: 'current_exact', count: 'auto', aspect: 'portrait' });
+
+        await ev('closeSequencerModal(); exitSocial();');
         assert.deepEqual(b.errors(), []);
-        console.log(`PASS innovaciones e2e (WebM HD ${webmRes.width}x${webmRes.height} ${Math.round(webmRes.byteLength / 1024)}KB, GIF ${gifRes.w}x${gifRes.h}, Fanzine 3D 8 pasos + lectura + mockup 1600x1200)`);
+        console.log(`PASS innovaciones e2e (WebM HD ${webmRes.width}x${webmRes.height} ${Math.round(webmRes.byteLength / 1024)}KB, GIF ${gifRes.w}x${gifRes.h}, Fanzine 3D 8 pasos + lectura + mockup 1600x1200, Secuenciador config actual 9 placas 1080x1350)`);
     } finally {
         await b.close();
     }

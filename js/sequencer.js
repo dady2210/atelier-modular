@@ -20,13 +20,72 @@ const seqState = {
     open: false,
     capturing: false,
     recordingWebm: false,
-    count: 6,
-    mode: 'templates_inks', // 'templates_inks' | 'vanguard_families' | 'slides'
-    aspect: 'reel',         // 'reel' (9:16) | 'portrait' (4:5) | 'actual'
+    count: 'auto',          // 'auto' | 2..16
+    mode: 'current_exact',  // 'current_exact' | 'current_templates' | 'templates_inks' | 'vanguard_families' | 'slides'
+    aspect: 'actual',       // 'actual' | 'portrait' (4:5) | 'reel' (9:16)
+    docSig: '',
+    userCustomized: false,
     frames: [],             // [{ canvas, thumbUrl, label }]
     previewIdx: 0,
     previewTimer: null
 };
+
+function activeSequenceContext() {
+    const isSocial = typeof socialActive === 'function' && socialActive();
+    const isInfog = typeof infographicActive === 'function' && infographicActive();
+    const isMag = typeof magazineActive === 'function' && magazineActive();
+    const isZine = typeof zineActive === 'function' && zineActive();
+    const magSpreads = isMag && typeof magazineSpreads === 'function'
+        ? magazineSpreads(state.magazine.count).length
+        : 0;
+    return detectActiveSequencePreset({
+        socialActive: isSocial,
+        socialKind: isSocial && state.social ? state.social.kind : '',
+        socialCount: isSocial && state.social ? state.social.count : 0,
+        infographicActive: isInfog,
+        infographicCount: isInfog && state.infographic ? state.infographic.count : 0,
+        magazineActive: isMag,
+        magazineSpreadCount: magSpreads,
+        magazinePageCount: isMag && state.magazine ? state.magazine.count : 0,
+        zineActive: isZine,
+        zineCount: isZine ? ZINE_PAGE_COUNT : 0,
+        paperFormat: state.paperFormat,
+        viewMode: state.viewMode
+    });
+}
+
+function activeSequenceDocSignature(preset) {
+    const p = preset || activeSequenceContext();
+    return `${p.kind}:${p.docCount}:${state.paperFormat}:${state.viewMode}`;
+}
+
+function resolveSequenceCount(preset) {
+    const p = preset || activeSequenceContext();
+    if (seqState.count === 'auto') return p.resolvedAutoCount;
+    const n = parseInt(seqState.count, 10);
+    return Math.max(2, Math.min(16, Number.isFinite(n) ? n : 4));
+}
+
+function isUsingCurrentSeqConfig(preset) {
+    const p = preset || activeSequenceContext();
+    const countMatch = p.docCount <= 1 || seqState.count === 'auto' || seqState.count === p.docCount;
+    return seqState.mode === p.recommendedMode && seqState.aspect === p.recommendedAspect && countMatch;
+}
+
+function applyCurrentConfigToSequencer(fromButton = false) {
+    const preset = activeSequenceContext();
+    seqState.mode = preset.recommendedMode;
+    seqState.count = preset.recommendedCount;
+    seqState.aspect = preset.recommendedAspect;
+    seqState.userCustomized = false;
+    seqState.docSig = activeSequenceDocSignature(preset);
+    if (fromButton) {
+        stopSequencePreviewTimer();
+        seqState.frames = [];
+        renderSequencerModal();
+        showToast('Configuración actual aplicada al secuenciador');
+    }
+}
 
 function suspendBeatTransform(flag) {
     beatState.suspended = !!flag;
@@ -257,12 +316,26 @@ function restartSequencePreviewTimer() {
     }, bpmToDelayMs(beatState.bpm));
 }
 
-function seqTargetDimensions() {
+function seqTargetDimensions(aspectOverride) {
+    const asp = aspectOverride || seqState.aspect;
+    if (asp === 'actual' && (seqState.mode === 'current_exact' || seqState.mode === 'slides')) {
+        if (typeof magazineActive === 'function' && magazineActive() && typeof magazineSpreads === 'function') {
+            const spreads = magazineSpreads(state.magazine.count);
+            if (spreads.some(s => s.left !== null)) {
+                const sz = getSheetDesignSize();
+                return computeSequenceDimensions(asp, sz.w * 2, sz.h);
+            }
+        }
+        if (typeof zineActive === 'function' && zineActive() && typeof PAPER_FORMATS !== 'undefined' && PAPER_FORMATS.A7) {
+            const a7 = PAPER_FORMATS.A7;
+            return computeSequenceDimensions(asp, 540, Math.round(540 * (a7.hMm / a7.wMm)));
+        }
+    }
     const sz = state.viewMode === 'spread' ? getStageDesignSize() : getSheetDesignSize();
-    return computeSequenceDimensions(seqState.aspect, sz.w, sz.h);
+    return computeSequenceDimensions(asp, sz.w, sz.h);
 }
 
-function fitCanvasIntoFrame(srcCanvas, targetW, targetH, bgHex) {
+function fitCanvasIntoFrame(srcCanvas, targetW, targetH, bgHex, motion = null) {
     const out = document.createElement('canvas');
     out.width = targetW;
     out.height = targetH;
@@ -271,7 +344,11 @@ function fitCanvasIntoFrame(srcCanvas, targetW, targetH, bgHex) {
     ctx.fillRect(0, 0, targetW, targetH);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    const sc = Math.min(targetW / srcCanvas.width, targetH / srcCanvas.height);
+    const baseScale = Math.min(targetW / srcCanvas.width, targetH / srcCanvas.height);
+    const pulseScale = (motion && Number.isFinite(motion.pulseScale) && motion.pulseScale !== 1)
+        ? motion.pulseScale
+        : 1;
+    const sc = baseScale * pulseScale;
     const dw = Math.round(srcCanvas.width * sc);
     const dh = Math.round(srcCanvas.height * sc);
     ctx.drawImage(srcCanvas, Math.round((targetW - dw) / 2), Math.round((targetH - dh) / 2), dw, dh);
@@ -297,60 +374,119 @@ async function captureEditorialSequence() {
     seqState.capturing = true;
     renderSequencerModal();
 
-    const snapshotRaw = JSON.parse(JSON.stringify(buildPayload()));
+    const wasStripOpen = typeof socialStripView !== 'undefined' && !!socialStripView.open;
+    if (wasStripOpen && typeof socialCloseStripView === 'function') {
+        socialCloseStripView();
+    }
+
     const wasSocial = typeof socialActive === 'function' && socialActive();
-    const wasZine = zineActive();
+    const wasInfog = typeof infographicActive === 'function' && infographicActive();
+    const wasZine = typeof zineActive === 'function' && zineActive();
     const wasMag = typeof magazineActive === 'function' && magazineActive();
 
-    const vars = buildSequenceVariations(seqState.count, { mode: seqState.mode });
+    const preset = activeSequenceContext();
+    const frameCount = resolveSequenceCount(preset);
+    const isCurrentExact = seqState.mode === 'current_exact' || seqState.mode === 'slides';
+    const isMultiCurrent = isCurrentExact && preset.docCount > 1;
+
+    const vars = buildSequenceVariations(frameCount, { mode: seqState.mode });
     const dim = seqTargetDimensions();
     const frames = [];
+
+    const snapshotRaw = !isCurrentExact ? JSON.parse(JSON.stringify(buildPayload())) : null;
+    const origTplIdx = state.currentTemplateIndex;
+    const origMirror = !!state.mirrorHorizontal;
+    const origSocialCur = wasSocial && state.social ? state.social.cur : 0;
+    const origInfogCur = wasInfog && state.infographic ? state.infographic.cur : 0;
+    const origZineCur = wasZine && state.zine ? state.zine.cur : 0;
+    const origMagSpread = wasMag && state.magazine ? state.magazine.spread : 0;
 
     try {
         if (typeof hydrateDocumentImages === 'function') await hydrateDocumentImages();
         if (document.fonts && document.fonts.ready) await document.fonts.ready;
 
-        for (let i = 0; i < vars.length; i++) {
+        if (isCurrentExact && !isMultiCurrent) {
             const capBtn = document.getElementById('btn-seq-capture');
-            if (capBtn) capBtn.textContent = `Capturando ${i + 1}/${vars.length}…`;
-            const v = vars[i];
-            let label = `Toma ${i + 1}`;
-            if (seqState.mode === 'slides') {
-                if (wasSocial) socialGoto(i % state.social.count);
-                else if (wasZine) zineGoto(i % ZINE_PAGE_COUNT);
-                else if (wasMag) magazineGotoSpread(i % magazineSpreads(state.magazine.count).length);
-                label = `Placa ${i + 1}`;
-            } else {
-                if (v.family && GRID_FAMILIES[v.family] && typeof matrixAllowed === 'function') {
-                    state.gridFamily = v.family;
-                    ensureMatrixFor(state.gridFamily);
-                }
-                const tpls = currentFamilyTemplates('right');
-                state.currentTemplateIndex = (state.currentTemplateIndex + (v.templateOffset ? 1 : 0)) % Math.max(1, tpls.length);
-                state.mirrorHorizontal = !!v.mirror;
-                if (v.accent) {
-                    state.accentColor = v.accent;
-                    state.accentName = 'Secuencia BPM';
-                }
-                relayoutAllPages();
-                applyAllFromState();
-                label = v.family ? GRID_FAMILIES[v.family].short : `Toma ${i + 1}`;
-            }
-
+            if (capBtn) capBtn.textContent = 'Capturando diseño actual…';
             const stageSz = state.viewMode === 'spread' ? getStageDesignSize() : getSheetDesignSize();
-            const captureScale = computeSequenceCaptureScale(stageSz.w, stageSz.h, dim.w, dim.h);
-            const { canvas: shot } = await captureStageCanvas(captureScale);
-            const framed = fitCanvasIntoFrame(shot, dim.w, dim.h, paperTone().bg);
-            frames.push({ canvas: framed, thumbUrl: makeSeqThumbDataUrl(framed, 180), label });
+            const captureScale = Math.min(4, computeSequenceCaptureScale(stageSz.w, stageSz.h, dim.w, dim.h) * 1.05);
+            const { canvas: singleShot } = await captureStageCanvas(captureScale);
+            const bgHex = paperTone().bg;
+            for (let i = 0; i < vars.length; i++) {
+                const v = vars[i];
+                const label = i === 0 ? 'Diseño actual' : `Pulso ${i + 1}`;
+                const framed = fitCanvasIntoFrame(singleShot, dim.w, dim.h, bgHex, { pulseScale: v.pulseScale || 1 });
+                frames.push({ canvas: framed, thumbUrl: makeSeqThumbDataUrl(framed, 180), label });
+            }
+        } else {
+            for (let i = 0; i < vars.length; i++) {
+                const capBtn = document.getElementById('btn-seq-capture');
+                if (capBtn) capBtn.textContent = `Capturando ${i + 1}/${vars.length}…`;
+                const v = vars[i];
+                let label = `Toma ${i + 1}`;
+                if (isCurrentExact) {
+                    if (wasSocial) {
+                        const idx = i % state.social.count;
+                        socialGoto(idx);
+                        label = `Placa ${idx + 1}/${state.social.count}`;
+                    } else if (wasInfog) {
+                        const idx = i % state.infographic.count;
+                        infographicGoto(idx);
+                        label = `Placa ${idx + 1}/${state.infographic.count}`;
+                    } else if (wasZine) {
+                        const idx = i % ZINE_PAGE_COUNT;
+                        zineGoto(idx);
+                        label = `Pág. ${idx + 1}/${ZINE_PAGE_COUNT}`;
+                    } else if (wasMag) {
+                        const spreads = magazineSpreads(state.magazine.count);
+                        const spIdx = i % spreads.length;
+                        magazineGotoSpread(spIdx);
+                        label = spreads[spIdx].label || `Pliego ${spIdx + 1}`;
+                    }
+                } else {
+                    if (v.family && GRID_FAMILIES[v.family] && typeof matrixAllowed === 'function') {
+                        state.gridFamily = v.family;
+                        ensureMatrixFor(state.gridFamily);
+                    }
+                    const tpls = currentFamilyTemplates('right');
+                    state.currentTemplateIndex = ((v.family ? 0 : origTplIdx) + v.templateOffset) % Math.max(1, tpls.length);
+                    state.mirrorHorizontal = v.mirror ? !origMirror : origMirror;
+                    if (v.accent) {
+                        state.accentColor = v.accent;
+                        state.accentName = 'Secuencia BPM';
+                    }
+                    relayoutAllPages();
+                    applyAllFromState();
+                    label = v.family
+                        ? GRID_FAMILIES[v.family].short
+                        : (seqState.mode === 'current_templates' ? `Plantilla ${i + 1}` : `Toma ${i + 1}`);
+                }
+
+                const stageSz = state.viewMode === 'spread' ? getStageDesignSize() : getSheetDesignSize();
+                const captureScale = computeSequenceCaptureScale(stageSz.w, stageSz.h, dim.w, dim.h);
+                const { canvas: shot } = await captureStageCanvas(captureScale);
+                const framed = fitCanvasIntoFrame(shot, dim.w, dim.h, paperTone().bg);
+                frames.push({ canvas: framed, thumbUrl: makeSeqThumbDataUrl(framed, 180), label });
+            }
         }
         seqState.frames = frames;
     } catch (err) {
         console.error('Error capturando secuencia:', err);
         showToast('Error al capturar fotogramas de la secuencia');
     } finally {
-        const clean = sanitizeProject(snapshotRaw, projectCtx());
-        if (clean.ok) mergeIntoState(clean.state);
-        applyAllFromState();
+        if (snapshotRaw) {
+            const clean = sanitizeProject(snapshotRaw, projectCtx());
+            if (clean.ok) mergeIntoState(clean.state);
+            applyAllFromState();
+        } else {
+            if (wasSocial && state.social && state.social.cur !== origSocialCur) socialGoto(origSocialCur);
+            else if (wasInfog && state.infographic && state.infographic.cur !== origInfogCur) infographicGoto(origInfogCur);
+            else if (wasZine && state.zine && state.zine.cur !== origZineCur) zineGoto(origZineCur);
+            else if (wasMag && state.magazine && state.magazine.spread !== origMagSpread) magazineGotoSpread(origMagSpread);
+        }
+        if (wasStripOpen && typeof socialOpenStripView === 'function') {
+            socialOpenStripView();
+        }
         seqState.capturing = false;
         if (seqState.open) {
             renderSequencerModal();
@@ -361,8 +497,14 @@ async function captureEditorialSequence() {
 }
 
 function setSeqConfig(key, val) {
-    seqState[key] = key === 'count' ? parseInt(val, 10) : val;
+    if (key === 'count') {
+        seqState.count = val === 'auto' ? 'auto' : parseInt(val, 10);
+    } else {
+        seqState[key] = val;
+    }
+    seqState.userCustomized = true;
     renderSequencerModal();
+    if (seqState.frames.length) drawSequencePreviewFrame(seqState.previewIdx);
 }
 
 async function exportSequenceGif() {
@@ -476,6 +618,26 @@ function renderSequencerModal() {
     const host = document.getElementById('sequencer-modal');
     if (!host || !seqState.open) return;
 
+    const preset = activeSequenceContext();
+    const usingCurrent = isUsingCurrentSeqConfig(preset);
+    const actualDim = seqTargetDimensions('actual');
+    const paperBg = paperTone().bg;
+    const famLabel = (typeof GRID_FAMILIES !== 'undefined' && GRID_FAMILIES[state.gridFamily])
+        ? GRID_FAMILIES[state.gridFamily].short
+        : state.gridFamily;
+    const accentHex = state.accentColor || '#f59e0b';
+
+    const countValues = [4, 6, 8, 10, 12];
+    if (typeof seqState.count === 'number' && !countValues.includes(seqState.count)) {
+        countValues.push(seqState.count);
+        countValues.sort((a, b) => a - b);
+    }
+    const countOptions =
+        (preset.docCount > 1
+            ? `<option value="auto" ${seqState.count === 'auto' ? 'selected' : ''}>Todas las actuales (${preset.docCount} ${preset.unitLabel})</option>`
+            : '') +
+        countValues.map(n => `<option value="${n}" ${seqState.count === n ? 'selected' : ''}>${n} tomas</option>`).join('');
+
     const thumbs = seqState.frames.map((f, i) =>
         `<button type="button" onclick="drawSequencePreviewFrame(${i})" class="shrink-0 w-16 space-y-0.5 text-center">` +
             `<img src="${f.thumbUrl || f.dataUrl || ''}" alt="" class="w-16 h-20 object-contain rounded border border-zinc-700 bg-black">` +
@@ -487,13 +649,29 @@ function renderSequencerModal() {
         `<div class="w-full max-w-4xl mx-auto my-auto bg-zinc-950 border border-zinc-800 rounded-2xl p-4 shadow-2xl space-y-3">` +
             `<div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-2.5">` +
                 `<div><span class="text-xs font-bold uppercase tracking-wider text-emerald-400"><i class="fa-solid fa-film mr-1.5"></i>Secuenciador Editorial / Reel BPM</span>` +
-                `<span class="block text-[10px] text-zinc-400 font-mono">Genera loops animados al pulso de ${beatState.bpm} BPM variando plantillas, tintas y familias</span></div>` +
+                `<span class="block text-[10px] text-zinc-400 font-mono">Genera loops animados al pulso de ${beatState.bpm} BPM con tu diseño actual o variando plantillas, tintas y familias</span></div>` +
                 `<button type="button" onclick="closeSequencerModal()" class="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs">Cerrar</button>` +
             `</div>` +
+            `<div class="flex flex-wrap items-center justify-between gap-2 bg-zinc-900/80 border border-zinc-800 rounded-xl px-3 py-2 text-[10.5px]">` +
+                `<div class="flex flex-wrap items-center gap-2 min-w-0 text-zinc-300 font-mono">` +
+                    `<span class="flex items-center gap-1 shrink-0">` +
+                        `<span class="inline-block w-3 h-3 rounded-sm border border-white/20" style="background:${escapeHtml(paperBg)}" title="Papel actual"></span>` +
+                        `<span class="inline-block w-3 h-3 rounded-sm border border-white/20" style="background:${escapeHtml(accentHex)}" title="Tinta actual"></span>` +
+                    `</span>` +
+                    `<span class="font-bold text-zinc-100 truncate">Trabajo actual: ${escapeHtml(preset.sourceLabel)}</span>` +
+                    `<span class="text-zinc-500">·</span>` +
+                    `<span class="truncate">${escapeHtml(famLabel)}</span>` +
+                    `<span class="text-zinc-500">·</span>` +
+                    `<span class="text-zinc-400">${escapeHtml(accentHex)}</span>` +
+                    `<span class="text-zinc-500">·</span>` +
+                    `<span class="text-emerald-400">${beatState.bpm} BPM</span>` +
+                `</div>` +
+                `<button type="button" id="btn-seq-use-current" onclick="applyCurrentConfigToSequencer(true)" class="shrink-0 px-2.5 py-1 rounded-lg border font-semibold text-[10px] ${usingCurrent ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-300' : 'border-zinc-700 bg-zinc-800 hover:border-emerald-400 text-zinc-200'}">${usingCurrent ? '✓ Usando config. actual' : 'Usar configuración actual'}</button>` +
+            `</div>` +
             `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">` +
-                `<label class="space-y-1"><span class="text-[10px] text-zinc-400 font-mono uppercase">Fotogramas</span><select onchange="setSeqConfig('count', this.value)" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-1.5 text-zinc-100">${[4, 6, 8].map(n => `<option value="${n}" ${seqState.count === n ? 'selected' : ''}>${n} tomas</option>`).join('')}</select></label>` +
-                `<label class="space-y-1"><span class="text-[10px] text-zinc-400 font-mono uppercase">Coreografía</span><select onchange="setSeqConfig('mode', this.value)" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-1.5 text-zinc-100"><option value="templates_inks" ${seqState.mode === 'templates_inks' ? 'selected' : ''}>Plantillas + Tintas</option><option value="vanguard_families" ${seqState.mode === 'vanguard_families' ? 'selected' : ''}>Familias Vanguardia</option><option value="slides" ${seqState.mode === 'slides' ? 'selected' : ''}>Placas / Páginas</option></select></label>` +
-                `<label class="space-y-1"><span class="text-[10px] text-zinc-400 font-mono uppercase">Formato Loop</span><select onchange="setSeqConfig('aspect', this.value)" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-1.5 text-zinc-100"><option value="reel" ${seqState.aspect === 'reel' ? 'selected' : ''}>Reel / Story 9:16 (1080×1920 HD)</option><option value="portrait" ${seqState.aspect === 'portrait' ? 'selected' : ''}>Carrusel 4:5 (1080×1350 HD)</option><option value="actual" ${seqState.aspect === 'actual' ? 'selected' : ''}>Proporción hoja (hasta 1440 px)</option></select></label>` +
+                `<label class="space-y-1"><span class="text-[10px] text-zinc-400 font-mono uppercase">Fotogramas</span><select id="seq-count-select" onchange="setSeqConfig('count', this.value)" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-1.5 text-zinc-100">${countOptions}</select></label>` +
+                `<label class="space-y-1"><span class="text-[10px] text-zinc-400 font-mono uppercase">Coreografía</span><select id="seq-mode-select" onchange="setSeqConfig('mode', this.value)" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-1.5 text-zinc-100"><option value="current_exact" ${seqState.mode === 'current_exact' || seqState.mode === 'slides' ? 'selected' : ''}>Configuración actual (Fiel al diseño)</option><option value="current_templates" ${seqState.mode === 'current_templates' ? 'selected' : ''}>Plantillas · Mi paleta actual</option><option value="templates_inks" ${seqState.mode === 'templates_inks' ? 'selected' : ''}>Plantillas + Tintas</option><option value="vanguard_families" ${seqState.mode === 'vanguard_families' ? 'selected' : ''}>Familias Vanguardia</option></select></label>` +
+                `<label class="space-y-1"><span class="text-[10px] text-zinc-400 font-mono uppercase">Formato Loop</span><select id="seq-aspect-select" onchange="setSeqConfig('aspect', this.value)" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-1.5 text-zinc-100"><option value="actual" ${seqState.aspect === 'actual' ? 'selected' : ''}>Proporción actual (${actualDim.w}×${actualDim.h} px)</option><option value="portrait" ${seqState.aspect === 'portrait' ? 'selected' : ''}>Carrusel 4:5 (1080×1350 HD)</option><option value="reel" ${seqState.aspect === 'reel' ? 'selected' : ''}>Reel / Story 9:16 (1080×1920 HD)</option></select></label>` +
                 `<div class="flex items-end"><button type="button" id="btn-seq-capture" onclick="captureEditorialSequence()" ${seqState.capturing ? 'disabled' : ''} class="w-full py-1.5 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-bold text-xs">${seqState.capturing ? 'Capturando…' : 'Capturar Secuencia'}</button></div>` +
             `</div>` +
             `<div class="flex flex-col md:flex-row items-center gap-4 bg-black/50 rounded-xl border border-zinc-800/80 p-3 min-h-[260px]">` +
@@ -514,6 +692,12 @@ function renderSequencerModal() {
 function openSequencerModal() {
     const host = document.getElementById('sequencer-modal');
     if (!host) return;
+    const preset = activeSequenceContext();
+    const sig = activeSequenceDocSignature(preset);
+    if (!seqState.userCustomized || seqState.docSig !== sig) {
+        if (seqState.docSig && seqState.docSig !== sig) seqState.frames = [];
+        applyCurrentConfigToSequencer(false);
+    }
     seqState.open = true;
     host.classList.remove('hidden');
     host.classList.add('flex');

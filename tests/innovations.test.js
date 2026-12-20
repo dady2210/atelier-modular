@@ -22,7 +22,8 @@ const {
 } = require('../js/lib/studio3d.js');
 const {
     bpmToDelayMs, bpmToGifCs, computeSequenceDimensions,
-    computeSequenceCaptureScale, buildSequenceVariations, computeBeatTension
+    computeSequenceCaptureScale, buildSequenceVariations,
+    detectActiveSequencePreset, computeBeatTension
 } = require('../js/lib/sequencer.js');
 const { sanitizeProject } = require('../js/lib/project.js');
 
@@ -283,4 +284,62 @@ test('studio3d calcula los 8 pasos físicos de plegado A4→A7 y sequencer calcu
     assert.equal(vars[2].family, 'collage');
     const tension = computeBeatTension(0.8, 0.05);
     assert.ok(tension.scale > 1);
+});
+
+test('sequencer soporta configuración actual (current_exact / current_templates / preserveInks / hasta 16) y detección de contexto', () => {
+    const exact9 = buildSequenceVariations(9, { mode: 'current_exact' });
+    assert.equal(exact9.length, 9);
+    assert.equal(exact9[0].pulseScale, 1);
+    assert.ok(exact9[1].pulseScale > 1);
+    assert.ok(exact9.every(v => v.accent === null && v.family === null && v.preserveCurrent === true && v.templateOffset === 0 && v.mirror === false));
+
+    const exact16 = buildSequenceVariations(16, { mode: 'current_exact' });
+    assert.equal(exact16.length, 16);
+    assert.equal(exact16[15].slideIndex, 15);
+    assert.equal(buildSequenceVariations(25, { mode: 'current_exact' }).length, 16);
+
+    const curTpl = buildSequenceVariations(5, { mode: 'current_templates' });
+    assert.equal(curTpl.length, 5);
+    assert.ok(curTpl.every(v => v.accent === null && v.family === null && v.preserveStyle === true));
+    assert.equal(curTpl[0].mirror, false);
+    assert.equal(curTpl[1].mirror, true);
+    assert.equal(curTpl[3].templateOffset, 3);
+
+    const keptInks = buildSequenceVariations(4, { mode: 'templates_inks', preserveInks: true });
+    assert.ok(keptInks.every(v => v.accent === null));
+
+    const pSocial = detectActiveSequencePreset({ socialActive: true, socialKind: 'carousel', socialCount: 9 });
+    assert.equal(pSocial.kind, 'social');
+    assert.equal(pSocial.docCount, 9);
+    assert.equal(pSocial.recommendedMode, 'current_exact');
+    assert.equal(pSocial.recommendedCount, 'auto');
+    assert.equal(pSocial.recommendedAspect, 'portrait');
+    assert.match(pSocial.sourceLabel, /Carrusel 4:5 · 9 placas/);
+
+    const pSeries = detectActiveSequencePreset({ socialActive: true, socialKind: 'story_series', socialCount: 5 });
+    assert.equal(pSeries.recommendedAspect, 'reel');
+    assert.equal(pSeries.unitLabel, 'historias');
+    assert.equal(pSeries.docCount, 5);
+
+    const pMag = detectActiveSequencePreset({ magazineActive: true, magazineSpreadCount: 6, magazinePageCount: 10 });
+    assert.equal(pMag.kind, 'magazine');
+    assert.equal(pMag.docCount, 6);
+    assert.equal(pMag.recommendedAspect, 'actual');
+    assert.match(pMag.sourceLabel, /10 págs\. \(6 pliegos\)/);
+
+    const pZine = detectActiveSequencePreset({ zineActive: true, zineCount: 8 });
+    assert.equal(pZine.kind, 'zine');
+    assert.equal(pZine.docCount, 8);
+    assert.equal(pZine.recommendedAspect, 'actual');
+
+    const pInfog = detectActiveSequencePreset({ infographicActive: true, infographicCount: 4, paperFormat: 'IG_45' });
+    assert.equal(pInfog.kind, 'infographic');
+    assert.equal(pInfog.docCount, 4);
+    assert.equal(pInfog.recommendedAspect, 'portrait');
+
+    const pSingle = detectActiveSequencePreset({ paperFormat: 'A4', viewMode: 'single' });
+    assert.equal(pSingle.kind, 'single');
+    assert.equal(pSingle.docCount, 1);
+    assert.equal(pSingle.recommendedCount, 4);
+    assert.equal(pSingle.recommendedAspect, 'actual');
 });
