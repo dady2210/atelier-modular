@@ -199,7 +199,11 @@
         if (!type) { warn(`${lbl} ignorado: tipo "${String(raw.type || '')}" no admitido`); return null; }
 
         if (type === 'overprint') {
-            const kind = OVERPRINT_KIND_IDS.includes(raw.overprintKind || raw.kind) ? (raw.overprintKind || raw.kind) : 'serial';
+            // Un spec ya validado trae el elemento resuelto en `overprint`: se usa como base para que validar de nuevo (p. ej. tras
+            // aplicar correcciones de calidad) no pierda tamaño, capa, forma ni color. Los campos explícitos de `raw` mandan.
+            const base = isObj(raw.overprint) ? raw.overprint : {};
+            const pick = (k) => (raw[k] !== undefined ? raw[k] : base[k]);
+            const kind = OVERPRINT_KIND_IDS.includes(raw.overprintKind || raw.kind || base.kind) ? (raw.overprintKind || raw.kind || base.kind) : 'serial';
             const px = isObj(raw.position)
                 ? (raw.position.x > 1 ? raw.position.x : raw.position.x * 100)
                 : (typeof raw.x === 'number' ? raw.x : 50);
@@ -209,8 +213,8 @@
             // Primitivas geométricas: pueden ir en cualquier punto del lienzo y llevan caja (size normalizado 0..1 o w/h en %).
             const freeKind = ['rule', 'shape', 'band', 'folio'].includes(kind);
             const pct = (v) => (typeof v === 'number' && Number.isFinite(v) ? (v <= 1 ? v * 100 : v) : undefined);
-            const boxW = isObj(raw.size) ? pct(raw.size.w) : pct(raw.w);
-            const boxH = isObj(raw.size) ? pct(raw.size.h) : pct(raw.h);
+            const boxW = isObj(raw.size) ? pct(raw.size.w) : (raw.w !== undefined ? pct(raw.w) : (typeof base.w === 'number' ? base.w : undefined));
+            const boxH = isObj(raw.size) ? pct(raw.size.h) : (raw.h !== undefined ? pct(raw.h) : (typeof base.h === 'number' ? base.h : undefined));
             const item = createOverprintItem
                 ? createOverprintItem(kind, {
                     id: cleanId(raw.id, `ov_${idx}`, 32),
@@ -218,17 +222,17 @@
                     y: Number.isFinite(py) ? clamp(py, freeKind ? 0 : 4, freeKind ? 100 : 96) : 50,
                     w: boxW,
                     h: boxH,
-                    layer: raw.layer,
-                    shape: raw.shape,
-                    outline: raw.outline === true,
-                    scale: typeof raw.scale === 'number' && Number.isFinite(raw.scale) ? clamp(raw.scale, 0.4, 2.5) : undefined,
-                    rot: typeof raw.rot === 'number' && Number.isFinite(raw.rot) ? clamp(raw.rot, -180, 180) : undefined,
-                    text: typeof raw.text === 'string' ? raw.text : undefined,
-                    url: (typeof raw.url === 'string' && /^https?:\/\//i.test(raw.url.trim())) ? raw.url.trim() : undefined,
-                    color: typeof raw.color === 'string' ? (normalizeHex(raw.color) || undefined) : undefined,
-                    opacity: typeof raw.opacity === 'number' && Number.isFinite(raw.opacity) ? clamp(raw.opacity, 0.15, 1) : undefined,
-                    iconId: raw.iconId,
-                    customSvg: raw.customSvg
+                    layer: pick('layer'),
+                    shape: pick('shape'),
+                    outline: pick('outline') === true,
+                    scale: typeof pick('scale') === 'number' && Number.isFinite(pick('scale')) ? clamp(pick('scale'), 0.4, 2.5) : undefined,
+                    rot: typeof pick('rot') === 'number' && Number.isFinite(pick('rot')) ? clamp(pick('rot'), -180, 180) : undefined,
+                    text: typeof pick('text') === 'string' ? pick('text') : undefined,
+                    url: (typeof pick('url') === 'string' && /^https?:\/\//i.test(pick('url').trim())) ? pick('url').trim() : undefined,
+                    color: typeof pick('color') === 'string' ? (normalizeHex(pick('color')) || undefined) : undefined,
+                    opacity: typeof pick('opacity') === 'number' && Number.isFinite(pick('opacity')) ? clamp(pick('opacity'), 0.15, 1) : undefined,
+                    iconId: pick('iconId'),
+                    customSvg: pick('customSvg')
                 })
                 : { id: cleanId(raw.id, `ov_${idx}`, 32), kind, x: clamp(px || 50, 4, 96), y: clamp(py || 50, 4, 96), scale: 1, rot: 0, text: '', url: '', color: null, opacity: 0.96 };
             return {

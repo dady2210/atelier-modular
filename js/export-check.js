@@ -100,7 +100,8 @@ function checkSheetForExport(pageKey, pageLabel, panel, qualityReportOpt = null,
                     const fld = el.getAttribute('data-field');
                     const rTxt = ratio.toFixed(1).replace('.', ',');
                     const mTxt = minRatio.toFixed(1).replace('.', ',');
-                    add('contraste', key, `${tag}${fld && fld !== 'text' ? ' (' + fld + ')' : ''}: contraste bajo ${rTxt}:1 (mín. ${mTxt}:1 WCAG AA)`, { ratio: Number(ratio.toFixed(2)) });
+                    const hex = (c) => '#' + [c.r, c.g, c.b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+                    add('contraste', key, `${tag}${fld && fld !== 'text' ? ' (' + fld + ')' : ''}: contraste bajo ${rTxt}:1 (mín. ${mTxt}:1 WCAG AA)`, { ratio: Number(ratio.toFixed(2)), minRatio: minRatio, field: fld || null, fgHex: hex(effFg), bgHex: hex(bg) });
                 }
             });
         }

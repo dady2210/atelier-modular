@@ -3,6 +3,10 @@
 // Toda la lógica creativa y de validación vive en js/lib/art-director.js y js/lib/design-spec.js.
 
 const adState = {
+    autoFix: true,
+    pendingSigs: new Set(),
+    review: null,
+    fixLog: null,
     adapter: 'offline',
     variantSeed: 0,
     analysis: null,
@@ -149,6 +153,7 @@ function regenerateArtDirections() {
 function selectArtDirectionProposal(idx) {
     if (!adState.proposals[idx]) return;
     adState.selectedIndex = idx;
+    adState.pendingSigs.clear();
     rebuildPreviewSpec();
     renderArtDirectionState();
 }
@@ -173,6 +178,7 @@ function rebuildPreviewSpec() {
     });
     adState.lastSpec = res.ok ? res.spec : null;
     adState.continuity = res.ok ? (res.continuity || null) : null;
+    if (res.ok && typeof reviewSpec === 'function') applyQualityToPreview(res);
     return res;
 }
 
@@ -261,6 +267,7 @@ function renderArtDirectionState() {
     }
 
     renderAdContinuity();
+    renderAdQuality();
 
     // Plan editorial de páginas
     const planEl = document.getElementById('ad-pages-plan');
@@ -292,7 +299,8 @@ function applySelectedArtDirectionToEditor() {
     if (typeof saveStateToLocalStorage === 'function') saveStateToLocalStorage();
     closeArtDirectionModal();
     if (typeof showToast === 'function') {
-        showToast(`Dirección aplicada: ${built.spec.document.conceptName} (${built.spec.document.pageCount} pág.)`);
+        const fixed = adState.fixLog && adState.fixLog.applied ? ` · ${adState.fixLog.applied} corrección${adState.fixLog.applied === 1 ? '' : 'es'} de calidad` : '';
+        showToast(`Dirección aplicada: ${built.spec.document.conceptName} (${built.spec.document.pageCount} pág.)${fixed}`);
     }
     return true;
 }
@@ -672,4 +680,150 @@ function renderAdContinuity() {
         `<div class="flex flex-wrap gap-1">${beats}</div>` +
         (bridges.length ? `<p class="text-[10px] text-zinc-300">${escapeHtml(bridges.join(' · '))}</p>` : '') +
         `<ul class="grid grid-cols-1 md:grid-cols-2 gap-x-3 gap-y-0.5">${checks}</ul>`;
+}
+
+// ---- Revisión de calidad (Fase 6) -----------------------------------------------------------------------------------
+const AD_SEVERITY = { error: ['Error', 'text-rose-400', 'bg-rose-500'], warn: ['Aviso', 'text-amber-400', 'bg-amber-500'], info: ['Nota', 'text-zinc-400', 'bg-zinc-500'] };
+
+/** Identidad estable de una corrección entre revisiones (los ids f1, f2… cambian). */
+function adFixSig(f) {
+    return [f.type, f.page, f.element || f.id || '', f.type === 'style' ? JSON.stringify(f.patch) : ''].join('|');
+}
+
+function setAdAutoFix(on) {
+    adState.autoFix = !!on;
+    rebuildPreviewSpec();
+    renderArtDirectionState();
+}
+
+/** Revisa la propuesta y, si procede, aplica las correcciones automáticas (y las elegidas a mano) antes de compilar. */
+function applyQualityToPreview(res) {
+    const before = reviewSpec(res.spec);
+    const chosen = before.fixes.filter(f => f.type !== 'delegate' && ((adState.autoFix && f.auto) || adState.pendingSigs.has(adFixSig(f))));
+    let review = before;
+    adState.fixLog = null;
+    if (chosen.length) {
+        const patched = applyFixesToSpec(res.spec, chosen, { all: true });
+        if (patched.applied.length) {
+            const compiled = compileDesignSpecToProjectPatch(patched.spec, typeof projectCtx === 'function' ? projectCtx() : {});
+            if (compiled && compiled.ok) {
+                res.spec = compiled.spec || patched.spec;
+                res.compiled = compiled;
+                adState.lastSpec = res.spec;
+                review = reviewSpec(res.spec);
+                adState.fixLog = { applied: patched.applied.length, before: before.score, after: review.score, labels: patched.applied.map(f => f.label) };
+            }
+        }
+    }
+    adState.review = Object.assign({ source: 'spec' }, review);
+}
+
+/** Aplica a mano una corrección sugerida de la propuesta (se vuelve a compilar con ella). */
+function applyQualityFixToPreview(sig) {
+    adState.pendingSigs.add(sig);
+    rebuildPreviewSpec();
+    renderArtDirectionState();
+}
+
+/** Revisión del documento que hay ahora en el editor, con las mediciones reales de la pantalla. */
+async function reviewCurrentDocument() {
+    if (typeof reviewDocument !== 'function') return;
+    const btn = document.getElementById('ad-btn-review-doc');
+    if (btn) { btn.disabled = true; btn.textContent = 'Midiendo…'; }
+    try {
+        if (typeof saveNow === 'function') saveNow();
+        let measured = [];
+        if (typeof collectExportChecks === 'function') {
+            try { measured = await collectExportChecks(); } catch (err) { console.warn('Medición previa no disponible:', err); }
+        }
+        const doc = buildPayload();
+        adState.review = Object.assign({ source: 'doc', measuredCount: measured.length }, reviewDocument(doc, { measured }));
+        adState.fixLog = null;
+        renderAdQuality();
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Revisar el documento del editor'; }
+    }
+}
+
+/** Corrige el documento del editor: las correcciones elegidas (o todas las automáticas) en un único cambio que Ctrl+Z deshace. */
+async function applyDocumentQualityFixes(sig = null) {
+    const rev = adState.review;
+    if (!rev || rev.source !== 'doc') return 0;
+    const pool = sig ? rev.fixes.filter(f => adFixSig(f) === sig) : rev.autoFixes;
+    if (!pool.length) return 0;
+    if (typeof saveNow === 'function') saveNow(); // punto de partida del historial
+    let applied = 0;
+    const pure = pool.filter(f => f.type !== 'delegate');
+    if (pure.length) {
+        const res = applyFixesToDocument(buildPayload(), pure, { all: true });
+        if (res.applied.length) {
+            const clean = sanitizeProject(res.doc, projectCtx());
+            if (clean.ok) {
+                mergeIntoState(clean.state);
+                applyAllFromState();
+                if (typeof hydrateDocumentImages === 'function') hydrateDocumentImages();
+                saveStateToLocalStorage();
+                applied += res.applied.length;
+            }
+        }
+    }
+    if (pool.some(f => f.type === 'delegate' && f.name === 'autoFixOverflowEverywhere') && typeof autoFixOverflowEverywhere === 'function') {
+        applied += await autoFixOverflowEverywhere();
+    }
+    const before = rev.score;
+    await reviewCurrentDocument();
+    // Una corrección puede dejar a la vista otra (p. ej. un módulo movido cae sobre un fondo distinto): se repite, como mucho dos veces más.
+    for (let pass = 0; pass < 2 && !sig && applied > 0; pass++) {
+        const next = adState.review.autoFixes.filter(f => f.type !== 'delegate');
+        if (!next.length) break;
+        const res = applyFixesToDocument(buildPayload(), next, { all: true });
+        if (!res.applied.length) break;
+        const clean = sanitizeProject(res.doc, projectCtx());
+        if (!clean.ok) break;
+        mergeIntoState(clean.state);
+        applyAllFromState();
+        if (typeof hydrateDocumentImages === 'function') hydrateDocumentImages();
+        saveStateToLocalStorage();
+        applied += res.applied.length;
+        await reviewCurrentDocument();
+    }
+    adState.fixLog = { applied, before, after: adState.review.score, labels: pool.map(f => f.label) };
+    renderAdQuality();
+    if (typeof showToast === 'function') showToast(applied ? `${applied} corrección${applied === 1 ? '' : 'es'} aplicada${applied === 1 ? '' : 's'} (${before} → ${adState.review.score}). Ctrl+Z las deshace` : 'No había nada que corregir automáticamente');
+    return applied;
+}
+
+function renderAdQuality() {
+    const box = document.getElementById('ad-quality');
+    if (!box) return;
+    const rev = adState.review;
+    if (!rev) { box.innerHTML = '<p class="text-[10px] text-zinc-500">Genera una propuesta o revisa el documento para ver la auditoría.</p>'; return; }
+    const scoreCls = rev.score >= 90 ? 'text-emerald-400' : rev.score >= 75 ? 'text-lime-400' : rev.score >= 55 ? 'text-amber-400' : 'text-rose-400';
+    const cats = rev.categories.map(c => {
+        const bar = c.score >= 90 ? 'bg-emerald-500' : c.score >= 70 ? 'bg-amber-500' : 'bg-rose-500';
+        return `<div title="${c.errors} error(es), ${c.warnings} aviso(s), ${c.infos} nota(s)"><div class="flex justify-between text-[9px] font-mono text-zinc-400"><span class="truncate">${escapeHtml(c.label)}</span><span>${c.score}</span></div><div class="h-1 rounded bg-zinc-800 overflow-hidden"><div class="h-full ${bar}" style="width:${c.score}%"></div></div></div>`;
+    }).join('');
+    const isDoc = rev.source === 'doc';
+    const issues = rev.issues.slice(0, 14).map(i => {
+        const sev = AD_SEVERITY[i.severity] || AD_SEVERITY.info;
+        const fix = i.fixId ? rev.fixes.find(f => f.id === i.fixId) : null;
+        let action = '';
+        if (fix && fix.type !== 'delegate') {
+            const sig = escapeHtml(adFixSig(fix)).replace(/'/g, '&#39;');
+            if (isDoc) action = `<button type="button" onclick="applyDocumentQualityFixes('${sig}')" class="shrink-0 px-1.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[9px]" title="${escapeHtml(fix.label)}">Corregir</button>`;
+            else if (!fix.auto || !adState.autoFix) action = `<button type="button" onclick="applyQualityFixToPreview('${sig}')" class="shrink-0 px-1.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[9px]" title="${escapeHtml(fix.label)}">Corregir</button>`;
+        }
+        return `<li class="flex items-start gap-1.5 text-[9.5px]"><span class="mt-1 w-1.5 h-1.5 rounded-full shrink-0 ${sev[2]}" title="${sev[0]}"></span><span class="flex-1 min-w-0"><b class="${sev[1]}">${i.page ? 'Pág. ' + i.page + ' · ' : ''}</b>${escapeHtml(i.message)}${i.suggestion ? `<span class="text-zinc-500"> — ${escapeHtml(i.suggestion)}</span>` : ''}</span>${action}</li>`;
+    }).join('');
+    const more = rev.issues.length > 14 ? `<li class="text-[9px] text-zinc-500">…y ${rev.issues.length - 14} hallazgo(s) más</li>` : '';
+    const log = adState.fixLog
+        ? `<p class="text-[10px] text-emerald-300">✓ ${adState.fixLog.applied} corrección${adState.fixLog.applied === 1 ? '' : 'es'} aplicada${adState.fixLog.applied === 1 ? '' : 's'}: puntuación ${adState.fixLog.before} → ${adState.fixLog.after}</p>` : '';
+    const autoBtn = isDoc && rev.autoFixes.length
+        ? `<button type="button" onclick="applyDocumentQualityFixes()" class="px-2.5 py-1 rounded bg-emerald-500 text-black font-bold text-[10px]">Corregir automáticamente (${rev.autoFixes.length})</button>` : '';
+    box.innerHTML =
+        `<div class="flex items-center justify-between gap-2"><div class="text-[10px] text-zinc-400">${isDoc ? 'Documento en el editor' + (rev.measuredCount !== undefined ? ` · ${rev.measuredCount} medición(es) real(es)` : '') : 'Propuesta (vista previa)'} · ${rev.summary.pages} pág.</div><div class="text-right"><span class="text-lg font-mono font-bold ${scoreCls}">${rev.score}</span><span class="text-[10px] text-zinc-500">/100 · ${escapeHtml(rev.grade)}</span></div></div>` +
+        `<div class="grid grid-cols-2 md:grid-cols-4 gap-x-3 gap-y-1.5">${cats}</div>` +
+        `<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-[10px] text-zinc-400">${rev.summary.errors} error(es) · ${rev.summary.warnings} aviso(s) · ${rev.summary.infos} nota(s)</span>${autoBtn}</div>` +
+        log +
+        (issues ? `<ul class="space-y-1 max-h-44 overflow-y-auto pr-1">${issues}${more}</ul>` : '<p class="text-[10px] text-emerald-400">Sin hallazgos: la publicación supera la revisión.</p>');
 }

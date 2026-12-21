@@ -1901,6 +1901,17 @@
                     <div id="ad-pages-plan" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-1.5"></div>
                     <!-- Continuidad narrativa (Fase 5): arco de tensión, puentes y auditoría -->
                     <div id="ad-continuity" class="hidden rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 space-y-2" aria-label="Continuidad narrativa"></div>
+                    <!-- Revisión de calidad (Fase 6): auditoría de la publicación y correcciones -->
+                    <div id="ad-quality-section" class="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 space-y-2" aria-label="Revisión de calidad">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-[10.5px] font-bold uppercase tracking-wider text-emerald-400 font-mono">4 · Revisión de calidad</span>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <label class="flex items-center gap-1 text-[10px] text-zinc-300 cursor-pointer"><input type="checkbox" id="ad-autofix-on-apply" checked onchange="setAdAutoFix(this.checked)" class="w-3 h-3 accent-emerald-500"> Corregir automáticamente al aplicar</label>
+                                <button type="button" id="ad-btn-review-doc" onclick="reviewCurrentDocument()" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-bold text-[10px]">Revisar el documento del editor</button>
+                            </div>
+                        </div>
+                        <div id="ad-quality"></div>
+                    </div>
                 </section>
             </div>
 
@@ -1966,6 +1977,7 @@
     <script src="js/lib/design-spec.js"></script>
     <script src="js/lib/narrative-continuity.js"></script>
     <script src="js/lib/composition-engine.js"></script>
+    <script src="js/lib/quality-reviewer.js"></script>
     <script src="js/lib/visual-research.js"></script>
     <script src="js/lib/art-director.js"></script>
     <!-- Datos -->
