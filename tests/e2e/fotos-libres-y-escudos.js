@@ -12,12 +12,16 @@ const check = (n, c, x = '') => { (c ? pass++ : fail++); console.log((c ? 'PASS 
     // 1) Colores de la barra de formato inline: se aplican, se guardan y no los borra el blur del campo viejo
     const inl = JSON.parse(await ev(`(async () => {
       selectModule('right', 'deck', { field: null });
-      const f = document.querySelector('.module-cell[data-mod-key="deck"] [data-field="text"]');
-      f.focus();
-      const tn = document.createTreeWalker(f, NodeFilter.SHOW_TEXT).nextNode();
-      const r = document.createRange(); r.setStart(tn, 0); r.setEnd(tn, 12);
-      const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-      await new Promise(r => setTimeout(r, 150));
+      // La carga puede volver a pintar la página (fuentes, ajuste de texto) y soltar la selección: se reintenta.
+      const selectDeck = async () => {
+        const f = document.querySelector('.module-cell[data-mod-key="deck"] [data-field="text"]');
+        f.focus();
+        const tn = document.createTreeWalker(f, NodeFilter.SHOW_TEXT).nextNode();
+        const r = document.createRange(); r.setStart(tn, 0); r.setEnd(tn, 12);
+        const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+        await new Promise(r => setTimeout(r, 250));
+      };
+      for (let i = 0; i < 6 && !(ui.inlineSel && ui.inlineSel.end > ui.inlineSel.start); i++) await selectDeck();
       const barVisible = !document.getElementById('inline-format-toolbar').classList.contains('hidden');
       const ok = applyInlineSelectionFormat({ fg: '#e11d48' });
       await new Promise(r => setTimeout(r, 300));

@@ -8,11 +8,12 @@
         isNode ? require('./fonts.js') : root,
         isNode ? require('./chameleon.js') : root,
         isNode ? require('./design-spec.js') : root,
-        isNode ? require('./composition-engine.js') : root
+        isNode ? require('./composition-engine.js') : root,
+        isNode ? require('./visual-research.js') : root
     );
     if (isNode) module.exports = api;
     else Object.assign(root, api);
-})(typeof self !== 'undefined' ? self : globalThis, function (textLib, fontsLib, chamLib, dsLib, compLib) {
+})(typeof self !== 'undefined' ? self : globalThis, function (textLib, fontsLib, chamLib, dsLib, compLib, researchLib) {
     const recommendFontsForTrend = fontsLib && fontsLib.recommendFontsForTrend;
     const contrastRatioHex = (chamLib && chamLib.contrastRatioHex) || (() => 10);
     const ensureContrast = (chamLib && chamLib.ensureContrast) || ((c) => c);
@@ -20,6 +21,7 @@
     const validateDesignSpec = dsLib && dsLib.validateDesignSpec;
     const compileDesignSpecToProjectPatch = dsLib && dsLib.compileDesignSpecToProjectPatch;
     const composePublication = compLib && compLib.composePublication;
+    const patternsToBias = researchLib && researchLib.patternsToBias;
 
     const ART_DIRECTOR_ADAPTERS = [
         { id: 'offline', label: 'Local Offline', desc: 'Motor heurístico determinista en el navegador (sin claves ni red).' },
@@ -531,7 +533,7 @@
         back: 'Contraportada, créditos, fuentes y colofón'
     };
 
-    function materializeProposal(school, analysis, score, idx) {
+    function materializeProposal(school, analysis, score, idx, refs = []) {
         const bg = PAPER_BG[school.paperTheme] || '#ffffff';
         const safeAccent = ensureContrast(school.accentColor, bg, 4.5);
         const wcagRatio = round2(contrastRatioHex(safeAccent, bg));
@@ -578,6 +580,9 @@
             decorativeResources: school.decoratives.slice(),
             narrativeStrategy: school.narrativeStrategy,
             pageBehavior: buildPageBehaviorPlan(analysis.pageCount, analysis, school),
+            // Fase 4: patrones abstractos que han inspirado esta dirección (nunca la obra original) y su sesgo de composición
+            references: refs.slice(0, 4).map(r => ({ id: r.id, name: r.name || r.id, origin: r.origin || 'user' })),
+            referenceBias: refs.length && patternsToBias ? patternsToBias(refs) : null,
             score: Math.round(clamp(score, 0, 100))
         };
     }
@@ -620,7 +625,7 @@
             usedFonts.add(entry.school.fontPair);
             chosen.push(entry);
         }
-        return chosen.map((entry, idx) => materializeProposal(entry.school, a, entry.score, idx));
+        return chosen.map((entry, idx) => materializeProposal(entry.school, a, entry.score, idx, refs));
     }
 
     function selectAutoArtDirection(proposals, analysis) {
@@ -884,6 +889,9 @@
             `Objetivo: ${a.objective}`,
             `Audiencia: ${a.audience}`,
             `Datos detectados: ${a.metrics.length} KPIs, ${a.comparisons.length} comparativas, ${a.timeline.length} hitos, ${a.quotes.length} citas.`,
+            ...((a.referencePatterns || []).length
+                ? [`Patrones de referencia (principios abstractos, no copies obras): ${(a.referencePatterns || []).slice(0, 6).map(r => `${r.name || r.id} [retícula ${r.gridFamily || '?'}, densidad ${r.density || '?'}${r.composeTags && r.composeTags.prefer && r.composeTags.prefer.length ? ', rasgos: ' + r.composeTags.prefer.slice(0, 4).join('/') : ''}]`).join('; ')}.`]
+                : []),
             '',
             'Devuelve un objeto JSON con esta estructura exacta (3 propuestas genuinamente distintas en retícula, tipografía y densidad):',
             JSON.stringify({

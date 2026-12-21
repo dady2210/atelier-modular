@@ -1789,6 +1789,37 @@
                     <div id="ad-analysis-summary" class="pt-1"></div>
                 </section>
 
+                <!-- Paso 1b: Investigación visual (Fase 4) -->
+                <section id="ad-research" class="space-y-2 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[10.5px] font-bold uppercase tracking-wider text-cyan-400 font-mono">1b · Investigación visual (referencias y patrones)</span>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" id="ad-btn-investigate" onclick="investigateAdReferences()" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-bold text-[10px]">Investigar según mi contenido</button>
+                            <button type="button" onclick="exportAdReferences()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-[10px]">Exportar biblioteca</button>
+                            <button type="button" onclick="document.getElementById('ad-ref-import').click()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-[10px]">Importar</button>
+                            <input type="file" id="ad-ref-import" accept="application/json,.json" class="hidden" onchange="importAdReferences(this.files); this.value=''">
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-zinc-500 leading-snug">El motor aprende <b>principios de composición</b> (retícula, columnas, densidad, blanco, jerarquía, paleta), no copia publicaciones. Cada referencia conserva su procedencia y licencia; de las tuyas solo se guardan los números y una miniatura.</p>
+                    <div id="ad-ref-sources" class="flex flex-wrap gap-1"></div>
+                    <div id="ad-ref-selected" class="text-[10px] text-zinc-300"></div>
+                    <div id="ad-ref-list" class="grid grid-cols-1 md:grid-cols-2 gap-1.5 max-h-56 overflow-y-auto pr-1"></div>
+                    <details class="rounded-lg border border-zinc-800 bg-zinc-900/60 p-2">
+                        <summary class="cursor-pointer text-[10.5px] font-bold text-amber-400">+ Añadir referencia propia (imagen)</summary>
+                        <div class="mt-2 grid grid-cols-1 md:grid-cols-3 gap-1.5">
+                            <input id="ad-ref-file" type="file" accept="image/*" multiple class="md:col-span-3 text-[10px] text-zinc-300 file:mr-2 file:px-2 file:py-1 file:rounded file:border-0 file:bg-zinc-800 file:text-zinc-200">
+                            <input id="ad-ref-title" type="text" placeholder="Título (si vacío, el del archivo)"  class="bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-[10.5px] text-zinc-200 outline-none focus:border-amber-500">
+                            <input id="ad-ref-author" type="text" placeholder="Autoría / estudio"  class="bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-[10.5px] text-zinc-200 outline-none focus:border-amber-500">
+                            <input id="ad-ref-source" type="text" placeholder="Fuente (revista, archivo, sitio…)"  class="bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-[10.5px] text-zinc-200 outline-none focus:border-amber-500">
+                            <input id="ad-ref-url" type="text" placeholder="Enlace (opcional, https://…)" type="url" class="bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-[10.5px] text-zinc-200 outline-none focus:border-amber-500">
+                            <select id="ad-ref-license" aria-label="Licencia o condiciones de uso" class="bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-[10.5px] text-zinc-200"><option value="own">Obra propia</option><option value="licensed">Licenciada para este uso</option><option value="cc">Creative Commons</option><option value="public_domain">Dominio público</option><option value="educational">Solo estudio (análisis privado)</option><option value="unknown" selected>Sin especificar</option></select>
+                            <select id="ad-ref-type" aria-label="Tipo de publicación" class="bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-[10.5px] text-zinc-200"><option value="magazine">Revista de diseño</option><option value="cultural_magazine">Revista cultural</option><option value="scientific_magazine">Revista científica</option><option value="cover">Portada editorial</option><option value="book_page">Página de libro</option><option value="photo_report">Reportaje visual</option><option value="independent" selected>Publicación independiente</option><option value="fanzine">Fanzine</option><option value="art_catalog">Catálogo de arte</option><option value="poster">Póster</option><option value="identity">Identidad gráfica</option><option value="diagram">Diagrama / datos</option><option value="typographic">Composición tipográfica</option><option value="experimental">Diseño experimental</option></select>
+                            <input id="ad-ref-notes" type="text" placeholder="Notas (opcional)" class="bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-[10.5px] text-zinc-200 outline-none focus:border-amber-500">
+                            <button type="button" onclick="addAdReferenceFromForm()" class="md:col-span-2 px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-bold text-[10.5px]">Analizar y guardar</button>
+                        </div>
+                    </details>
+                </section>
+
                 <!-- Adaptadores externos (opcionales) -->
                 <div id="ad-adapter-prompt-box" class="hidden rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 space-y-2">
                     <div class="flex items-center justify-between gap-2">
@@ -1932,6 +1963,7 @@
     <script src="js/lib/sequencer.js"></script>
     <script src="js/lib/design-spec.js"></script>
     <script src="js/lib/composition-engine.js"></script>
+    <script src="js/lib/visual-research.js"></script>
     <script src="js/lib/art-director.js"></script>
     <!-- Datos -->
     <script src="js/data/themes.js"></script>

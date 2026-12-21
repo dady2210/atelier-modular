@@ -48,6 +48,7 @@ function openArtDirectionModal() {
     const rawEl = document.getElementById('ad-raw-text');
     if (rawEl && !rawEl.value.trim()) loadEditorContentIntoArtDirection({ silent: true });
     onAdAdapterChange(document.getElementById('ad-adapter')?.value || adState.adapter);
+    if (typeof initAdResearch === 'function') initAdResearch();
     if (!adState.analysis) runContentAnalysis({ silent: true });
     else renderArtDirectionState();
 }
@@ -117,7 +118,9 @@ function readAdInputForm() {
         paperFormat,
         pageCount,
         theme: typeof state !== 'undefined' ? state.currentTheme : 'architecture',
-        images: [state.modules && state.modules.heroImg, state.modules && state.modules.secondaryImg].filter(Boolean)
+        images: [state.modules && state.modules.heroImg, state.modules && state.modules.secondaryImg].filter(Boolean),
+        // Fase 4: patrones abstractos elegidos en «Investigación visual» (solo rasgos, nunca las obras)
+        referencePatterns: typeof adSelectedPatterns === 'function' ? adSelectedPatterns() : []
     };
 }
 
@@ -238,6 +241,7 @@ function renderArtDirectionState() {
                     `<span class="px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800">WCAG ${p.palette.wcagRatio}:1</span>` +
                 `</div>` +
                 `<div class="text-[9px] text-zinc-500 truncate mt-0.5">Fuentes sugeridas: ${escapeHtml((p.typography.trendFonts || []).join(', ') || p.typography.fontPair)}</div>` +
+                ((p.references && p.references.length) ? `<div class="text-[9px] text-cyan-400/90 truncate" title="Principios abstractos, no obras">Inspirado en: ${escapeHtml(p.references.map(r => r.name).join(' · '))}</div>` : '') +
             `</button>`;
         }).join('');
     }
@@ -263,6 +267,7 @@ function renderArtDirectionState() {
             return `<div class="rounded-lg bg-zinc-900/90 border border-zinc-800 px-2 py-1.5 text-[10px]">` +
                 `<div class="flex items-center justify-between font-mono text-zinc-200"><span>Pág. ${pg.number}</span><span class="text-amber-400">${escapeHtml(AD_ROLE_LABELS[pg.role] || pg.role)}</span></div>` +
                 `<div class="text-[9px] text-zinc-500 truncate mt-0.5">${escapeHtml(mods || 'Espacio libre')}</div>` +
+                `<div class="text-[8.5px] text-cyan-400/80 truncate font-mono">${escapeHtml(((pg.continuityNote || '').split('· ')[1]) || '')}</div>` +
             `</div>`;
         }).join('');
     }
@@ -394,4 +399,235 @@ function exportCurrentDesignSpecJson() {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
     if (typeof showToast === 'function') showToast('DesignSpec .JSON exportado');
+}
+
+// ---- Investigación visual (Fase 4) ---------------------------------------------------------------------------------
+// Biblioteca = catálogo base de principios + referencias propias (IndexedDB, almacén `references`). Solo el patrón
+// abstracto llega al Director de Arte y al Composition Engine; la procedencia y la licencia viajan con cada referencia.
+const adResearch = { user: [], selected: new Set(), ready: false };
+const AD_REF_ANALYSIS_WIDTH = 160;
+const AD_REF_MAX_FILE_BYTES = 25 * 1024 * 1024;
+
+function adLibrary() {
+    return typeof buildLibrary === 'function' ? buildLibrary(adResearch.user) : [];
+}
+
+function adSelectedRefs() {
+    const lib = adLibrary();
+    return lib.filter(r => adResearch.selected.has(r.id));
+}
+
+function adSelectedPatterns() {
+    return typeof toDirectorPatterns === 'function' ? toDirectorPatterns(adSelectedRefs()) : [];
+}
+
+async function initAdResearch() {
+    if (!adResearch.ready) {
+        adResearch.ready = true;
+        try {
+            const rows = typeof idbListReferences === 'function' ? await idbListReferences() : [];
+            adResearch.user = rows.map(r => sanitizeReference(r)).filter(Boolean);
+        } catch (err) {
+            adResearch.user = [];
+        }
+    }
+    renderAdReferences();
+}
+
+function onAdReferenceSelectionChanged() {
+    renderAdReferences();
+    // El Director de Arte recalcula las 3 propuestas con los patrones elegidos.
+    runContentAnalysis({ silent: true });
+}
+
+function toggleAdReference(id) {
+    if (adResearch.selected.has(id)) adResearch.selected.delete(id);
+    else if (adResearch.selected.size >= 6) { showToast('Máximo 6 referencias a la vez'); return; }
+    else adResearch.selected.add(id);
+    onAdReferenceSelectionChanged();
+}
+
+function investigateAdReferences() {
+    if (!adState.analysis) runContentAnalysis({ silent: true });
+    const matches = matchReferences(adState.analysis, adLibrary(), { limit: 3 });
+    adResearch.selected = new Set(matches.map(m => m.ref.id));
+    adResearch.lastWhy = {};
+    matches.forEach(m => { adResearch.lastWhy[m.ref.id] = { score: m.score, why: m.why }; });
+    onAdReferenceSelectionChanged();
+    showToast(matches.length ? `Investigación: ${matches.map(m => m.ref.title).join(' · ')}` : 'No hay referencias en la biblioteca');
+}
+
+function renderAdReferences() {
+    const srcEl = document.getElementById('ad-ref-sources');
+    if (srcEl && !srcEl.children.length && typeof REFERENCE_SOURCES !== 'undefined') {
+        srcEl.innerHTML = '<span class="text-[9.5px] text-zinc-500 self-center">Investiga a mano en:</span>' + REFERENCE_SOURCES.map(s =>
+            `<a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(s.note)}" class="px-1.5 py-0.5 rounded-full border border-zinc-700 bg-zinc-900 hover:border-cyan-500 text-[9.5px] text-zinc-300">${escapeHtml(s.name)} ↗</a>`
+        ).join('');
+    }
+    const listEl = document.getElementById('ad-ref-list');
+    if (!listEl) return;
+    const lib = adLibrary();
+    listEl.innerHTML = lib.map(ref => {
+        const on = adResearch.selected.has(ref.id);
+        const prov = ref.provenance || {};
+        const tags = (ref.pattern && ref.pattern.composeTags ? ref.pattern.composeTags.prefer : []).slice(0, 4);
+        const why = adResearch.lastWhy && adResearch.lastWhy[ref.id];
+        const badge = ref.origin === 'catalog'
+            ? '<span class="px-1 rounded bg-zinc-800 text-[8.5px] text-zinc-400">principio</span>'
+            : `<span class="px-1 rounded text-[8.5px] ${prov.complete ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}" title="${escapeHtml((prov.notes || []).join('. ') || 'Procedencia completa')}">${escapeHtml(prov.licenseLabel || 'Sin especificar')}</span>`;
+        const thumb = ref.thumb ? `<img src="${attrUrl(ref.thumb)}" alt="" class="w-9 h-12 object-cover rounded border border-zinc-700 shrink-0">` : '';
+        const del = ref.origin === 'user' ? `<button type="button" onclick="event.stopPropagation(); deleteAdReference('${escapeHtml(ref.id)}')" title="Quitar de la biblioteca" class="text-[10px] text-zinc-500 hover:text-rose-400 shrink-0">✕</button>` : '';
+        return `<div role="button" tabindex="0" data-ad-ref="${escapeHtml(ref.id)}" onclick="toggleAdReference('${escapeHtml(ref.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleAdReference('${escapeHtml(ref.id)}')}" class="flex gap-2 rounded-lg border ${on ? 'border-cyan-500 bg-cyan-500/10' : 'border-zinc-800 bg-zinc-900/70 hover:border-zinc-600'} p-1.5 cursor-pointer">` +
+            thumb +
+            `<div class="min-w-0 flex-1">` +
+                `<div class="flex items-center justify-between gap-1"><span class="text-[10.5px] font-bold text-zinc-100 truncate">${on ? '✓ ' : ''}${escapeHtml(ref.title)}</span>${del}</div>` +
+                `<div class="flex flex-wrap items-center gap-1 mt-0.5">${badge}<span class="text-[9px] font-mono text-zinc-500">${escapeHtml(ref.pattern.gridFamily)} · ${ref.pattern.columns} col · ${escapeHtml(ref.pattern.density)}</span></div>` +
+                (ref.summary ? `<p class="text-[9.5px] text-zinc-400 leading-snug line-clamp-2 mt-0.5">${escapeHtml(ref.summary)}</p>` : `<p class="text-[9.5px] text-zinc-500 truncate mt-0.5">${escapeHtml([ref.author, ref.source].filter(Boolean).join(' · ') || 'Sin autoría indicada')}</p>`) +
+                `<div class="flex flex-wrap gap-1 mt-0.5">${tags.map(t => `<span class="px-1 rounded bg-zinc-950 border border-zinc-800 text-[8.5px] font-mono text-cyan-300/90">${escapeHtml(t)}</span>`).join('')}</div>` +
+                (why ? `<p class="text-[9px] text-cyan-400/80 mt-0.5">${why.score}/100 · ${escapeHtml(why.why.slice(0, 2).join('; '))}</p>` : '') +
+            `</div></div>`;
+    }).join('');
+    const selEl = document.getElementById('ad-ref-selected');
+    if (selEl) {
+        const sel = adSelectedRefs();
+        const bias = typeof patternsToBias === 'function' ? patternsToBias(sel.map(r => r.pattern)) : null;
+        selEl.innerHTML = sel.length
+            ? `<b class="text-cyan-300">${sel.length} patrón${sel.length === 1 ? '' : 'es'} activo${sel.length === 1 ? '' : 's'}:</b> ${escapeHtml(sel.map(r => r.title).join(' · '))}` +
+              (bias && bias.preferTags.length ? ` <span class="text-zinc-500">— favorece: ${escapeHtml(bias.preferTags.slice(0, 5).join(', '))}${bias.avoidTags.length ? '; evita: ' + escapeHtml(bias.avoidTags.slice(0, 3).join(', ')) : ''}</span>` : '')
+            : '<span class="text-zinc-500">Ninguna referencia activa: el Director de Arte decide solo por el contenido.</span>';
+    }
+}
+
+// ---- Análisis de una imagen propia ---------------------------------------------------------------------------------
+async function adLoadImage(file) {
+    const url = URL.createObjectURL(file);
+    try {
+        return await loadImageElement(url);
+    } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }
+}
+
+function adMakeThumb(img, maxSide = 96) {
+    const k = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * k));
+    c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.6);
+}
+
+async function analyzeAdReferenceFile(file, meta) {
+    const img = await adLoadImage(file);
+    const k = Math.min(1, AD_REF_ANALYSIS_WIDTH / img.naturalWidth);
+    const w = Math.max(8, Math.round(img.naturalWidth * k));
+    const h = Math.max(8, Math.round(img.naturalHeight * k));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    const px = ctx.getImageData(0, 0, w, h);
+    const analysis = analyzeReferenceImage({ rgba: px.data, width: w, height: h });
+    if (!analysis) throw new Error('analysis');
+    const id = 'ref_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const pattern = derivePattern(analysis, { referenceId: id, name: meta.title, origin: 'user', publicationType: meta.publicationType });
+    return sanitizeReference({
+        id,
+        title: meta.title,
+        author: meta.author,
+        source: meta.source,
+        url: meta.url,
+        license: meta.license,
+        publicationType: meta.publicationType,
+        notes: meta.notes,
+        thumb: adMakeThumb(img),
+        analysis,
+        pattern
+    });
+}
+
+async function addAdReferenceFromForm() {
+    const fileInput = document.getElementById('ad-ref-file');
+    const files = Array.from((fileInput && fileInput.files) || []).filter(f => /^image\//i.test(f.type));
+    if (!files.length) { showToast('Elige una o varias imágenes de referencia'); return; }
+    const val = (id) => (document.getElementById(id) ? document.getElementById(id).value : '');
+    showToast(`Analizando ${files.length} referencia${files.length === 1 ? '' : 's'}…`);
+    let added = 0;
+    for (const file of files.slice(0, 12)) {
+        if (file.size > AD_REF_MAX_FILE_BYTES) { showToast('Una imagen supera 25 MB y se omitió'); continue; }
+        try {
+            const stem = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+            const rec = await analyzeAdReferenceFile(file, {
+                title: (files.length === 1 && val('ad-ref-title').trim()) || stem || 'Referencia',
+                author: val('ad-ref-author'),
+                source: val('ad-ref-source'),
+                url: val('ad-ref-url'),
+                license: val('ad-ref-license'),
+                publicationType: val('ad-ref-type'),
+                notes: val('ad-ref-notes')
+            });
+            if (!rec) continue;
+            adResearch.user.push(rec);
+            adResearch.selected.add(rec.id);
+            if (typeof idbPutReference === 'function') await idbPutReference(rec);
+            added++;
+        } catch (err) {
+            console.warn('Referencia omitida:', file.name, err);
+        }
+    }
+    if (fileInput) fileInput.value = '';
+    if (added) {
+        onAdReferenceSelectionChanged();
+        showToast(`${added} referencia${added === 1 ? '' : 's'} analizada${added === 1 ? '' : 's'}: se guardó su patrón, no la imagen`);
+    } else {
+        showToast('No se pudo analizar ninguna imagen');
+    }
+}
+
+async function deleteAdReference(id) {
+    adResearch.user = adResearch.user.filter(r => r.id !== id);
+    adResearch.selected.delete(id);
+    if (adResearch.lastWhy) delete adResearch.lastWhy[id];
+    if (typeof idbDeleteReference === 'function') await idbDeleteReference(id);
+    onAdReferenceSelectionChanged();
+}
+
+function exportAdReferences() {
+    const payload = { kind: 'atelier-references', version: 1, exportedAt: Date.now(), references: adResearch.user };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'atelier-referencias.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    showToast(`Biblioteca exportada (${adResearch.user.length} referencia${adResearch.user.length === 1 ? '' : 's'} propias)`);
+}
+
+async function importAdReferences(fileList) {
+    const file = fileList && fileList[0];
+    if (!file) return;
+    try {
+        const data = JSON.parse(await file.text());
+        const raw = Array.isArray(data) ? data : (data && Array.isArray(data.references) ? data.references : []);
+        let added = 0;
+        for (const item of raw.slice(0, 200)) {
+            const rec = sanitizeReference(item);
+            if (!rec || adResearch.user.some(r => r.id === rec.id)) continue;
+            adResearch.user.push(rec);
+            if (typeof idbPutReference === 'function') await idbPutReference(rec);
+            added++;
+        }
+        renderAdReferences();
+        showToast(added ? `${added} referencia${added === 1 ? '' : 's'} importada${added === 1 ? '' : 's'}` : 'No había referencias nuevas válidas');
+    } catch (err) {
+        showToast('El archivo no es una biblioteca válida');
+    }
 }

@@ -2,9 +2,10 @@
 // Degrada en silencio si IndexedDB no está disponible en algún entorno privado o restringido.
 
 const IDB_NAME = 'atelier_modular_db';
-const IDB_VERSION = 1;
+const IDB_VERSION = 2; // v2 (Fase 4): añade el almacén `references`; kv y projects no cambian
 const IDB_KV_STORE = 'kv';
 const IDB_PROJECTS_STORE = 'projects';
+const IDB_REFERENCES_STORE = 'references';
 
 let idbHandlePromise = null;
 let idbBroken = false;
@@ -32,6 +33,9 @@ function openAtelierDb() {
                 }
                 if (!db.objectStoreNames.contains(IDB_PROJECTS_STORE)) {
                     db.createObjectStore(IDB_PROJECTS_STORE, { keyPath: 'id' });
+                }
+                if (!db.objectStoreNames.contains(IDB_REFERENCES_STORE)) {
+                    db.createObjectStore(IDB_REFERENCES_STORE, { keyPath: 'id' });
                 }
             };
             req.onsuccess = () => resolve(req.result);
@@ -72,6 +76,21 @@ function idbRun(storeName, mode, op) {
     idbInflight.add(p);
     p.finally(() => idbInflight.delete(p));
     return p;
+}
+
+/** Biblioteca de referencias visuales propias (Fase 4): análisis, patrón y procedencia; nunca la imagen original. */
+async function idbListReferences() {
+    const rows = await idbRun(IDB_REFERENCES_STORE, 'readonly', (s) => s.getAll());
+    return Array.isArray(rows) ? rows : [];
+}
+
+async function idbPutReference(record) {
+    if (!record || !record.id) return null;
+    return idbRun(IDB_REFERENCES_STORE, 'readwrite', (s) => s.put(record));
+}
+
+async function idbDeleteReference(id) {
+    return idbRun(IDB_REFERENCES_STORE, 'readwrite', (s) => s.delete(id));
 }
 
 async function idbGetKv(key) {

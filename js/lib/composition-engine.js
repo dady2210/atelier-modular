@@ -280,7 +280,13 @@
         const total = entries.length;
         const cols = (p.grid && p.grid.cols) || 4;
         const rows = (p.grid && p.grid.rows) || 6;
-        const profile = layoutLib && layoutLib.layoutProfileFor ? layoutLib.layoutProfileFor(p.schoolId) : { criteria: null, preferTags: [], avoidTags: [] };
+        const baseProfile = layoutLib && layoutLib.layoutProfileFor ? layoutLib.layoutProfileFor(p.schoolId) : { criteria: null, preferTags: [], avoidTags: [] };
+        // Los patrones de referencia (Fase 4) suman sus etiquetas a las de la escuela; lo que una evita y otra prefiere se anula.
+        const bias = p.referenceBias || null;
+        const profile = Object.assign({}, baseProfile, bias ? {
+            preferTags: [...new Set([...(baseProfile.preferTags || []), ...(bias.preferTags || [])])].filter(t => !(bias.avoidTags || []).includes(t)),
+            avoidTags: [...new Set([...(baseProfile.avoidTags || []), ...(bias.avoidTags || [])])].filter(t => !(bias.preferTags || []).includes(t) || (baseProfile.avoidTags || []).includes(t))
+        } : {});
         const rng = mulberry32(seed !== null && seed !== undefined ? (seed >>> 0) : hashString(`${a.title || ''}|${p.id || ''}|${total}`));
         const tensions = tensionCurve(entries);
         const history = [];
