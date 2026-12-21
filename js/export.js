@@ -288,6 +288,47 @@ async function exportPageAsPNG() {
     }
 }
 
+/**
+ * Publicación completa en PNG: un ZIP con un PNG a 300 DPI por pliego de la revista (portada, pliegos y contraportada).
+ * Recorre los pliegos con la navegación normal del editor y devuelve al usuario al pliego donde estaba.
+ */
+async function exportPublicationPNGPack() {
+    if (typeof magazineActive !== 'function' || !magazineActive()) return exportPageAsPNG();
+    if (exporting) return null;
+    exporting = true;
+    const startSpread = state.magazine.spread;
+    try {
+        const spreads = magazineSpreads(state.magazine.count);
+        showToast(`Generando ${spreads.length} PNG de la publicación…`);
+        const entries = [];
+        let failed = 0;
+        for (const sp of spreads) {
+            magazineGotoSpread(sp.index);
+            await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+            const stage = state.viewMode === 'spread' ? getStageDesignSize() : getSheetDesignSize();
+            const scale = computeExportScale(stage.w, stage.h, EXPORT_DPI, MAX_EXPORT_DIMENSION);
+            const { canvas, failedImages } = await captureStageCanvas(scale);
+            failed += failedImages;
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+            if (!blob) throw new Error('No se pudo generar el PNG del pliego ' + (sp.index + 1));
+            const bytes = setPngDpi(new Uint8Array(await blob.arrayBuffer()), EXPORT_DPI);
+            const tag = sp.left === null ? (sp.right === 0 ? 'portada' : 'contraportada') : 'paginas-' + (sp.left + 1) + '-' + (sp.right + 1);
+            entries.push({ name: String(sp.index + 1).padStart(2, '0') + '-' + tag + '.png', bytes, width: canvas.width, height: canvas.height });
+        }
+        const zip = buildZip(entries.map(e => ({ name: e.name, bytes: e.bytes })));
+        downloadBlob(new Blob([zip], { type: 'application/zip' }), 'atelier-revista-' + state.currentTheme + '-' + state.magazine.count + 'pag-' + Date.now() + '.zip');
+        showToast(`ZIP descargado: ${entries.length} PNG a ${EXPORT_DPI} DPI` + (failed ? ` · ${failed} imagen(es) sin tratamiento` : ''));
+        return { files: entries.length, names: entries.map(e => e.name), width: entries[0].width, height: entries[0].height, failedImages: failed, bytes: zip };
+    } catch (err) {
+        console.error('Error al exportar la publicación:', err);
+        showToast('Error al exportar la publicación');
+        return null;
+    } finally {
+        if (magazineActive() && state.magazine.spread !== startSpread) magazineGotoSpread(startSpread);
+        exporting = false;
+    }
+}
+
 function exportProjectJSON() {
     flushSave();
     const projectData = {

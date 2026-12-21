@@ -808,8 +808,14 @@
      */
     function buildDesignSpecFromDirection(analysis, proposal, opts = {}) {
         const a = analysis || analyzeEditorialContent({});
-        const p = proposal || proposeArtDirections(a)[0];
+        let p = proposal || proposeArtDirections(a)[0];
         const mode = opts.mode || a.mode || 'magazine';
+        // Redes e infografía trabajan siempre sobre una retícula 4×6: una escuela de 4×8 (Brockmann) se adapta aquí.
+        if ((mode === 'social' || mode === 'infographic') && p.grid && (p.grid.rows !== 6 || p.grid.cols !== 4)) {
+            p = JSON.parse(JSON.stringify(p));
+            p.grid.cols = 4;
+            p.grid.rows = 6;
+        }
         const pageCount = clamp(parseInt(opts.pageCount, 10) || a.pageCount || p.pageBehavior.length || 1, 1, 16);
         const plan = (p.pageBehavior && p.pageBehavior.length === pageCount) ? p.pageBehavior : buildPageBehaviorPlan(pageCount, a, p);
         const paperFormat = opts.paperFormat || a.paperFormat || (mode === 'social' ? 'ig_portrait' : (mode === 'zine' ? 'a7' : 'a4'));

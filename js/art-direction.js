@@ -7,6 +7,7 @@ const adState = {
     pendingSigs: new Set(),
     review: null,
     fixLog: null,
+    integrity: null,
     adapter: 'offline',
     variantSeed: 0,
     analysis: null,
@@ -268,6 +269,7 @@ function renderArtDirectionState() {
 
     renderAdContinuity();
     renderAdQuality();
+    renderAdIntegrity();
 
     // Plan editorial de páginas
     const planEl = document.getElementById('ad-pages-plan');
@@ -826,4 +828,62 @@ function renderAdQuality() {
         `<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-[10px] text-zinc-400">${rev.summary.errors} error(es) · ${rev.summary.warnings} aviso(s) · ${rev.summary.infos} nota(s)</span>${autoBtn}</div>` +
         log +
         (issues ? `<ul class="space-y-1 max-h-44 overflow-y-auto pr-1">${issues}${more}</ul>` : '<p class="text-[10px] text-emerald-400">Sin hallazgos: la publicación supera la revisión.</p>');
+}
+
+// ---- Integración y exportación (Fase 7) ------------------------------------------------------------------------------
+const AD_LEVEL = { ok: ['✓', 'text-emerald-400'], warn: ['!', 'text-amber-400'], error: ['✕', 'text-rose-400'] };
+const AD_EXPORT_FNS = { exportProjectJSON: 1, exportPublicationPNGPack: 1, exportPageAsPNG: 1, openPdfDialog: 1, exportSocialPNG: 1, exportInfographicPNG: 1, exportPageAsSVG: 1 };
+
+/** Comprueba, con el documento del editor, que guardar y reabrir no pierde nada, y calcula las salidas disponibles. */
+async function verifyPublicationIntegrity() {
+    if (typeof verifyRoundTrip !== 'function') return null;
+    const btn = document.getElementById('ad-btn-verify');
+    if (btn) { btn.disabled = true; btn.textContent = 'Verificando…'; }
+    try {
+        if (typeof flushSave === 'function') flushSave();
+        const doc = buildPayload();
+        const round = verifyRoundTrip(doc, sanitizeProject, projectCtx());
+        const plan = planExports(doc);
+        adState.integrity = { round, plan, verdict: summarizeIntegrity(round, plan, adState.review), at: Date.now() };
+        renderAdIntegrity();
+        return adState.integrity;
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Verificar guardado y exportación'; }
+    }
+}
+
+/** Guarda la publicación en la biblioteca de proyectos del navegador (IndexedDB). */
+async function saveDocumentAsProject() {
+    if (typeof saveCurrentProject !== 'function') return null;
+    const name = ((adState.analysis && adState.analysis.title) || ('Publicación ' + state.currentTheme)).slice(0, 80);
+    const rec = await saveCurrentProject({ asNew: true, name, quiet: false });
+    adState.integrity = Object.assign(adState.integrity || {}, { savedAs: rec ? (rec.name || name || 'Proyecto') : null });
+    renderAdIntegrity();
+    return rec;
+}
+
+function runPublicationExport(fnName) {
+    if (!AD_EXPORT_FNS[fnName] || typeof window[fnName] !== 'function') return;
+    if (fnName === 'openPdfDialog') closeArtDirectionModal();
+    return window[fnName]();
+}
+
+function renderAdIntegrity() {
+    const box = document.getElementById('ad-integrity');
+    if (!box) return;
+    let st = adState.integrity;
+    if (!st || !st.plan) {
+        let plan = null;
+        try { plan = typeof planExports === 'function' ? planExports(buildPayload()) : null; } catch (e) { plan = null; }
+        st = Object.assign({}, st || {}, { plan });
+    }
+    if (!st.plan) { box.innerHTML = ''; return; }
+    const verdict = st.verdict;
+    const items = verdict ? verdict.items.map(i => { const lv = AD_LEVEL[i.level] || AD_LEVEL.warn; return `<li class="flex gap-1.5 text-[9.5px]"><span class="${lv[1]} font-bold w-3 shrink-0 text-center">${lv[0]}</span><span class="flex-1 min-w-0 text-zinc-300">${escapeHtml(i.text)}</span></li>`; }).join('') : '';
+    const head = verdict
+        ? `<p class="text-[10.5px] font-bold ${verdict.ready ? 'text-emerald-400' : 'text-amber-400'}">${verdict.ready ? 'Lista para exportar' : (verdict.errors ? 'Hay errores antes de exportar' : 'Revisa estos avisos antes de exportar')} · ${st.plan.pages} pág. · ${st.round && st.round.bytes ? Math.round(st.round.bytes / 1024) + ' KB' : ''}</p>`
+        : '<p class="text-[10px] text-zinc-500">Pulsa «Verificar» para comprobar que el proyecto se guarda y se reabre sin pérdida.</p>';
+    const outs = st.plan.outputs.map(o => `<button type="button" data-export="${escapeHtml(o.id)}" onclick="runPublicationExport('${escapeHtml(o.fn)}')" class="text-left px-2 py-1.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-700" title="${escapeHtml(o.detail)}"><span class="block text-[10px] font-bold text-zinc-100">${escapeHtml(o.label)}${o.files > 1 ? ` <span class="font-mono text-cyan-400">×${o.files}</span>` : ''}</span><span class="block text-[9px] text-zinc-500">${escapeHtml(o.detail)}</span></button>`).join('');
+    const saved = st.savedAs ? `<p class="text-[10px] text-emerald-300">✓ Guardado en Proyectos como «${escapeHtml(String(st.savedAs))}»</p>` : '';
+    box.innerHTML = head + (items ? `<ul class="space-y-0.5">${items}</ul>` : '') + saved + `<div class="grid grid-cols-2 md:grid-cols-3 gap-1.5">${outs}</div>`;
 }
