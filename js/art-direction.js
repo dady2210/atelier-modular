@@ -172,6 +172,7 @@ function rebuildPreviewSpec() {
         ctx: typeof projectCtx === 'function' ? projectCtx() : {}
     });
     adState.lastSpec = res.ok ? res.spec : null;
+    adState.continuity = res.ok ? (res.continuity || null) : null;
     return res;
 }
 
@@ -258,6 +259,8 @@ function renderArtDirectionState() {
         setVal('ad-cust-density', cur.density);
         setVal('ad-cust-dropcap', cur.typography.dropCapStyle);
     }
+
+    renderAdContinuity();
 
     // Plan editorial de páginas
     const planEl = document.getElementById('ad-pages-plan');
@@ -630,4 +633,43 @@ async function importAdReferences(fileList) {
     } catch (err) {
         showToast('El archivo no es una biblioteca válida');
     }
+}
+
+// ---- Continuidad narrativa (Fase 5) ---------------------------------------------------------------------------------
+const AD_BEAT_LABELS = { hook: 'Gancho', rise: 'Ascenso', climax: 'Clímax', rest: 'Descanso', resolution: 'Resolución', close: 'Cierre' };
+
+/** Curva de tensión de la publicación como SVG: un punto por página, el clímax destacado y los descansos marcados. */
+function adTensionSvg(arc) {
+    const n = arc.length;
+    if (!n) return '';
+    const W = 320, H = 54, padX = 14, padY = 8;
+    const x = (i) => (n === 1 ? W / 2 : padX + (i * (W - 2 * padX)) / (n - 1));
+    const y = (t) => H - padY - t * (H - 2 * padY);
+    const path = arc.map((a, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(a.tension).toFixed(1)}`).join(' ');
+    const dots = arc.map((a, i) => {
+        const fill = a.climax ? '#f59e0b' : (a.rest ? '#22d3ee' : '#a1a1aa');
+        return `<circle cx="${x(i).toFixed(1)}" cy="${y(a.tension).toFixed(1)}" r="${a.climax ? 4 : 2.8}" fill="${fill}"><title>Pág. ${a.page} · ${AD_BEAT_LABELS[a.beat] || a.beat} · tensión ${Math.round(a.tension * 100)} %</title></circle>`;
+    }).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-14" role="img" aria-label="Curva de tensión narrativa"><path d="${path}" fill="none" stroke="#52525b" stroke-width="1.4"/>${dots}</svg>`;
+}
+
+function renderAdContinuity() {
+    const box = document.getElementById('ad-continuity');
+    if (!box) return;
+    const c = adState.continuity;
+    if (!c || !c.arc || c.arc.length < 2) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    box.classList.remove('hidden');
+    const audit = c.audit || { score: 0, checks: [], issues: [] };
+    const scoreCls = audit.score >= 85 ? 'text-emerald-400' : audit.score >= 65 ? 'text-amber-400' : 'text-rose-400';
+    const beats = c.arc.map(a => `<span class="px-1 rounded bg-zinc-900 border border-zinc-800 text-[8.5px] font-mono ${a.climax ? 'text-amber-300' : (a.rest ? 'text-cyan-300' : 'text-zinc-400')}" title="Pág. ${a.page}">${a.page}·${escapeHtml(AD_BEAT_LABELS[a.beat] || a.beat)}</span>`).join('');
+    const bridges = [];
+    if (c.spreadBridges && c.spreadBridges.length) bridges.push(`${c.spreadBridges.length} puente${c.spreadBridges.length === 1 ? '' : 's'} que cruza${c.spreadBridges.length === 1 ? '' : 'n'} el lomo (pág. ${c.spreadBridges.map(b => `${b.left + 1}–${b.right + 1}`).join(', ')})`);
+    if (c.bridgeSeams && c.bridgeSeams.length) bridges.push(`fotos puente entre placas ${c.bridgeSeams.map(s => `${s + 1}→${s + 2}`).join(', ')}`);
+    const checks = (audit.checks || []).map(k => `<li class="flex items-start gap-1 text-[9.5px] ${k.ok ? 'text-zinc-400' : 'text-amber-300'}"><span class="shrink-0">${k.ok ? '✓' : '✕'}</span><span><b class="font-semibold">${escapeHtml(k.label)}</b> · ${escapeHtml(k.detail)}</span></li>`).join('');
+    box.innerHTML =
+        `<div class="flex items-center justify-between gap-2"><span class="text-[10.5px] font-bold uppercase tracking-wider text-cyan-400 font-mono">Continuidad narrativa</span><span class="text-[11px] font-mono ${scoreCls}" title="Auditoría de continuidad">${audit.score}/100</span></div>` +
+        adTensionSvg(c.arc) +
+        `<div class="flex flex-wrap gap-1">${beats}</div>` +
+        (bridges.length ? `<p class="text-[10px] text-zinc-300">${escapeHtml(bridges.join(' · '))}</p>` : '') +
+        `<ul class="grid grid-cols-1 md:grid-cols-2 gap-x-3 gap-y-0.5">${checks}</ul>`;
 }

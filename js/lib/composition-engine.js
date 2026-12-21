@@ -9,10 +9,10 @@
 // La IA decide el concepto; este módulo ejecuta la composición de forma reproducible (misma semilla ⇒ mismo resultado).
 (function (root, factory) {
     const isNode = typeof module === 'object' && module.exports;
-    const api = factory(isNode ? require('./layoutgen.js') : root);
+    const api = factory(isNode ? require('./layoutgen.js') : root, isNode ? require('./narrative-continuity.js') : root);
     if (isNode) module.exports = api;
     else Object.assign(root, api);
-})(typeof self !== 'undefined' ? self : globalThis, function (layoutLib) {
+})(typeof self !== 'undefined' ? self : globalThis, function (layoutLib, contLib) {
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -246,14 +246,7 @@
         if (decor('rules') && role !== 'rest' && !overPhoto) {
             out.push({ type: 'overprint', overprintKind: 'rule', position: { x: 0.5, y: slots.masthead ? 0.145 : 0.06 }, size: { w: 0.9, h: 0.0012 }, layer: 'front', color: accent, opacity: 0.9 });
         }
-        if (decor('geometric_blocks') && role !== 'rest') {
-            // Motivo recurrente: el círculo recorre la página de izquierda a derecha y crece con la tensión (continuidad).
-            const side = pageIdx % 2 === 0 ? 0.88 : 0.12;
-            out.push({ type: 'overprint', overprintKind: 'shape', shape: 'circle', outline: pageIdx % 2 === 1, position: { x: round2(0.12 + 0.76 * t), y: side > 0.5 ? 0.93 : 0.07 }, size: { w: round2(0.05 + 0.07 * tension), h: round2((0.05 + 0.07 * tension) * 0.707) }, layer: 'back', color: accent, opacity: 0.85 });
-        }
-        if (decor('folios') && role !== 'cover') {
-            out.push({ type: 'overprint', overprintKind: 'folio', text: String(pageIdx + 1).padStart(2, '0'), position: { x: pageIdx % 2 === 0 ? 0.9 : 0.1, y: 0.94 }, scale: tension >= 0.7 ? 1.3 : 0.9, color: accent, opacity: 0.9 });
-        }
+        // Folios, motivo recurrente y puentes de pliego los gestiona el Narrative Continuity Engine (Fase 5).
         if (decor('registration') && (role === 'cover' || role === 'manifesto' || role === 'back')) {
             out.push({ type: 'overprint', overprintKind: 'target', position: { x: 0.9, y: 0.08 }, scale: 0.72, rot: 0, text: `REG // ${String(pageIdx + 1).padStart(2, '0')}`, color: accent });
         }
@@ -273,11 +266,18 @@
      * Compone todas las páginas. Devuelve { pages: [{ number, role, variantId, signature, tension, density, elements }], report }.
      * opts: { seed, cols, rows } · plan: [{ page, role, intent }]
      */
-    function composePublication({ analysis, proposal, plan, seed = null } = {}) {
+    function composePublication({ analysis, proposal, plan, seed = null, mode = null, paperFormat = null } = {}) {
         const a = analysis || {};
         const p = proposal || {};
-        const entries = Array.isArray(plan) && plan.length ? plan : [{ page: 1, role: 'cover', intent: '' }];
-        const total = entries.length;
+        const requested = Array.isArray(plan) && plan.length ? plan : [{ page: 1, role: 'cover', intent: '' }];
+        const total = requested.length;
+        const pubMode = mode || a.mode || 'magazine';
+        const decorOn = (d) => Array.isArray(p.decorativeResources) && p.decorativeResources.includes(d);
+        const accent = (p.palette && p.palette.accentColor) || null;
+        // Plan de continuidad narrativa: arco de tensión, folios, motivo, puentes de pliego y de carrusel.
+        const cont = contLib && contLib.planContinuity
+            ? contLib.planContinuity({ plan: requested, mode: pubMode, paperFormat: paperFormat || a.paperFormat, accent, density: p.density, socialKind: a.socialKind })
+            : null;
         const cols = (p.grid && p.grid.cols) || 4;
         const rows = (p.grid && p.grid.rows) || 6;
         const baseProfile = layoutLib && layoutLib.layoutProfileFor ? layoutLib.layoutProfileFor(p.schoolId) : { criteria: null, preferTags: [], avoidTags: [] };
@@ -288,14 +288,26 @@
             avoidTags: [...new Set([...(baseProfile.avoidTags || []), ...(bias.avoidTags || [])])].filter(t => !(bias.preferTags || []).includes(t) || (baseProfile.avoidTags || []).includes(t))
         } : {});
         const rng = mulberry32(seed !== null && seed !== undefined ? (seed >>> 0) : hashString(`${a.title || ''}|${p.id || ''}|${total}`));
-        const tensions = tensionCurve(entries);
+        // El plan de continuidad puede convertir una página intermedia en descanso visual (publicaciones de 6 o más páginas).
+        const entries = cont ? cont.plan : requested;
+        const tensions = cont ? cont.tensions : tensionCurve(entries);
         const history = [];
         const pages = entries.map((entry, idx) => {
             const role = ARCHETYPES[entry.role] ? entry.role : 'feature';
             const content = contentFactory(a, p, idx, total, role);
             const pick = pickVariant(role, { cols, rows, profile, history, rng, hasTimeline: content.hasTimeline, tension: tensions[idx], wantsPhoto: !(a.imageCount === 0) });
-            const { variant, slots, signature } = pick;
+            const { variant, signature } = pick;
+            let slots = pick.slots;
             history.push({ variantId: variant.id, signature });
+
+            // Carrusel continuo: los módulos esquivan la foto puente que ocupa parte de la placa.
+            let adaptedToBridge = false;
+            const zones = cont && cont.carousel ? cont.carousel.zones[idx] : null;
+            if (zones && zones.length && contLib.adaptSlotsToZones) {
+                const adapted = contLib.adaptSlotsToZones(slots, zones, cols, rows);
+                slots = adapted.slots;
+                adaptedToBridge = !!adapted.adapted;
+            }
 
             const elements = Object.keys(slots).map(key => {
                 const el = { type: key, slot: slots[key], content: content[key] ? content[key]() : {} };
@@ -303,13 +315,25 @@
                 return el;
             });
             const graphics = graphicElements(role, idx, total, tensions[idx], variant, p, slots);
+            if (cont) {
+                if (decorOn('folios') && cont.folios[idx]) graphics.push(cont.folios[idx]);
+                if (decorOn('geometric_blocks') && role !== 'rest') graphics.push(cont.motifs[idx]);
+                // Los puentes de pliego se usan salvo en direcciones puramente minimalistas.
+                const wantsBridges = (p.decorativeResources || []).some(d => d !== 'minimal');
+                if (wantsBridges && cont.spreadElements[idx]) cont.spreadElements[idx].forEach(el => graphics.push(el));
+                if (cont.carousel && cont.carousel.seams.includes(idx)) {
+                    graphics.push({ type: 'overprint', overprintKind: 'arrow', text: cont.transitions[idx].next, position: { x: 0.8, y: 0.5 }, scale: 0.7, rot: 0, color: accent });
+                }
+            }
             return {
                 number: idx + 1,
                 role,
                 variantId: variant.id,
                 signature,
                 tension: tensions[idx],
-                density: densityFor(tensions[idx], p.density || 'balanced', role),
+                beat: cont ? cont.arc[idx].beat : null,
+                adaptedToBridge,
+                density: cont ? cont.arc[idx].density : densityFor(tensions[idx], p.density || 'balanced', role),
                 elements: elements.concat(graphics)
             };
         });
@@ -317,7 +341,21 @@
         pages.forEach(pg => { used[pg.variantId] = (used[pg.variantId] || 0) + 1; });
         const consecutiveRepeats = pages.filter((pg, i) => i > 0 && pages[i - 1].variantId === pg.variantId).length;
         const signatureRepeats = pages.filter((pg, i) => i > 0 && pages[i - 1].signature === pg.signature).length;
-        return { pages, report: { variantsUsed: used, distinctVariants: Object.keys(used).length, consecutiveRepeats, signatureRepeats, tension: tensions } };
+        const audit = contLib && contLib.auditContinuity
+            ? contLib.auditContinuity(pages, { mode: pubMode, carousel: cont && cont.carousel, expect: { motif: decorOn('geometric_blocks'), folio: decorOn('folios') } })
+            : null;
+        return {
+            pages,
+            report: { variantsUsed: used, distinctVariants: Object.keys(used).length, consecutiveRepeats, signatureRepeats, tension: tensions },
+            continuity: cont ? {
+                arc: cont.arc,
+                spreadBridges: cont.spreadBridges,
+                bridgeOverrides: cont.carousel ? cont.carousel.bridgeOverrides : null,
+                bridgeSeams: cont.carousel ? cont.carousel.seams : [],
+                transitions: cont.transitions,
+                audit
+            } : null
+        };
     }
 
     return {

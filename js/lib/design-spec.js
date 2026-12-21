@@ -384,6 +384,19 @@
             documentSpec.socialKind = socialKind;
             documentSpec.continuous = typeof rawDoc.continuous === 'boolean' ? rawDoc.continuous : (socialKind === 'carousel' || socialKind === 'story_series');
             documentSpec.continuityStyle = SOCIAL_CONT_STYLES.includes(rawDoc.continuityStyle) ? rawDoc.continuityStyle : 'swiss_flow';
+            // Coreografía de fotos puente (Fase 5): solo claves bridge-N con valores acotados; lo demás se descarta.
+            if (isObj(rawDoc.bridgeOverrides)) {
+                const bo = {};
+                Object.keys(rawDoc.bridgeOverrides).slice(0, 12).forEach(key => {
+                    if (!/^bridge-[0-8]$/.test(key) || !isObj(rawDoc.bridgeOverrides[key])) return;
+                    const v = rawDoc.bridgeOverrides[key];
+                    if (v.hidden === true) { bo[key] = { hidden: true }; return; }
+                    const int = (x, lo, hi, d) => (Number.isInteger(x) ? clamp(x, lo, hi) : d);
+                    const r = int(v.r, 1, 6, 4);
+                    bo[key] = { r, rs: int(v.rs, 1, 7 - r, Math.min(3, 7 - r)), leftCols: int(v.leftCols, 1, 4, 2), rightCols: int(v.rightCols, 1, 4, 2), hidden: false };
+                });
+                if (Object.keys(bo).length) documentSpec.bridgeOverrides = bo;
+            }
         }
         if (mode === 'infographic') {
             documentSpec.infographicFormat = infogFormat;
@@ -623,7 +636,7 @@
                 continuityStyle: doc.continuityStyle || 'swiss_flow',
                 showSafeZones: true,
                 respectSafeZones: true,
-                bridgeOverrides: {},
+                bridgeOverrides: isObj(doc.bridgeOverrides) ? JSON.parse(JSON.stringify(doc.bridgeOverrides)) : {},
                 saved: {
                     paperFormat: doc.paperFormat,
                     baselineStep: sys.baselineStep,

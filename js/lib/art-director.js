@@ -815,7 +815,8 @@
         const paperFormat = opts.paperFormat || a.paperFormat || (mode === 'social' ? 'ig_portrait' : (mode === 'zine' ? 'a7' : 'a4'));
 
         // Composition Engine (Fase 3): una variante compositiva distinta por página; si no está cargado se usa el plan fijo.
-        const composed = composePublication ? composePublication({ analysis: a, proposal: p, plan, seed: opts.seed }) : null;
+        const composed = composePublication ? composePublication({ analysis: a, proposal: p, plan, seed: opts.seed, mode, paperFormat }) : null;
+        const bridgeOverrides = composed && composed.continuity && composed.continuity.bridgeOverrides && mode === 'social' ? composed.continuity.bridgeOverrides : null;
 
         const rawSpec = {
             version: DESIGN_SPEC_VERSION,
@@ -834,7 +835,7 @@
                 narrative: a.narrative,
                 referenceIds: (a.referencePatterns || []).map(r => r && r.id).filter(Boolean),
                 generatedAt: opts.generatedAt || Date.now(),
-                ...(mode === 'social' ? { socialKind: pageCount === 1 ? 'story_single' : 'carousel', continuous: pageCount > 1, continuityStyle: p.continuityStyle || 'swiss_flow' } : {}),
+                ...(mode === 'social' ? { socialKind: pageCount === 1 ? 'story_single' : 'carousel', continuous: pageCount > 1, continuityStyle: p.continuityStyle || 'swiss_flow', ...(bridgeOverrides ? { bridgeOverrides } : {}) } : {}),
                 ...(mode === 'infographic' ? { infographicFormat: paperFormat === 'a3' ? 'poster_a3' : 'poster_a4', infographicStyle: p.schoolId === 'scientific_atlas' ? 'tech_press' : 'editorial_swiss', dataPalette: p.schoolId === 'scientific_atlas' ? 'okabe_ito' : 'editorial_ink' } : {})
             },
             designSystem: {
@@ -857,8 +858,8 @@
             },
             pages: plan.map((entry, idx) => ({
                 number: idx + 1,
-                role: entry.role,
-                title: entry.intent,
+                role: composed ? composed.pages[idx].role : entry.role,
+                title: composed ? ((composed.pages[idx].role !== entry.role && ROLE_INTENTS[composed.pages[idx].role]) || entry.intent) : entry.intent,
                 density: composed ? composed.pages[idx].density : (entry.role === 'rest' ? 'airy' : p.density),
                 templateIndex: idx % 5,
                 mirrorHorizontal: idx % 2 === 1,
@@ -874,7 +875,8 @@
             compiled,
             errors: compiled ? compiled.errors : [],
             warnings: compiled ? compiled.warnings : [],
-            composition: composed ? composed.report : null
+            composition: composed ? composed.report : null,
+            continuity: composed ? composed.continuity : null
         };
     }
 
