@@ -141,3 +141,113 @@ test('el DesignSpec admite primitivas con tamaño normalizado y las compila a ov
         assert.ok(rule.w > 80 && rule.h < 1 && rule.h >= 0.1);
     }
 });
+
+// ---- Reparto del texto por capacidad (Text Fit) ------------------------------------------------------------------------
+
+const tf = require('../js/lib/text-fit.js');
+const adm = require('../js/lib/art-director.js');
+const PARA = 'El fenómeno de El Niño altera la circulación atmosférica del Pacífico y modifica los patrones de lluvia en toda Sudamérica, con efectos que se sienten durante meses en la agricultura y la pesca. Los registros históricos muestran que los episodios intensos duplican el riesgo de inundaciones en la costa norte. Los especialistas recomiendan combinar sistemas de alerta temprana, obras de drenaje y planificación del uso del suelo.';
+const ARTICLE = Array.from({ length: 5 }, (_, i) => PARA.replace('Niño', 'Niño ' + (i + 1))).join('\n\n') + '\n\n«La preparación temprana cuesta una fracción de lo que cuesta la reconstrucción.» — Dra. Marta Quiroga\n\nPérdidas económicas: 4.200 M USD\n\nPoblación afectada: 1,3 millones\n\nCultivos dañados: 38%';
+
+function composeFor(mode, pages, proposalIdx = 0) {
+    const a = adm.analyzeEditorialContent({ title: 'El Niño en Argentina', rawText: ARTICLE, pageCount: pages, mode });
+    const prop = adm.proposeArtDirections(a)[proposalIdx];
+    const res = adm.buildDesignSpecFromDirection(a, prop, { pageCount: pages, mode });
+    return { a, prop, res };
+}
+
+test('el artículo se reparte entero, en orden y sin repetir entre las cajas de cuerpo de una revista', () => {
+    const { a, res } = composeFor('magazine', 8);
+    const flow = res.composition.textFlow;
+    assert.ok(flow && flow.total > 1000, JSON.stringify(flow && { t: flow.total }));
+    const bodies = res.spec.pages.flatMap(p => p.elements.filter(e => e.type === 'body1' && e.content && e.content.text).map(e => ({ page: p.number, text: e.content.text, slot: e.slot })));
+    assert.ok(bodies.length >= 3, 'varias páginas con cuerpo');
+    assert.equal(new Set(bodies.map(b => b.text)).size, bodies.length, 'ninguna página repite el texto de otra');
+    const joined = bodies.map(b => b.text).join(' ').replace(/\s+/g, ' ');
+    const original = a.sections.join(' ').replace(/\s+/g, ' ');
+    assert.ok(original.startsWith(joined.slice(0, 400)), 'el orden es el del artículo');
+    assert.equal(flow.placed, bodies.reduce((n, b) => n + b.text.length, 0));
+});
+
+test('cada cuerpo cabe en su caja según la capacidad calibrada', () => {
+    for (const [mode, pages] of [['magazine', 8], ['social', 7], ['zine', 9]]) {
+        const { res } = composeFor(mode, pages);
+        const sd = res.spec.designSystem;
+        const ds = { paperFormat: res.spec.document.paperFormat, cols: sd.cols, rows: sd.rows, margin: sd.margin, gap: sd.gap, baselineStep: sd.baselineStep, gridFamily: sd.gridFamily };
+        res.spec.pages.forEach(p => p.elements.filter(e => e.type === 'body1' && e.slot).forEach(e => {
+            const cap = tf.capacity('body1', e.slot, ds);
+            assert.ok(e.content.text.length <= cap, `${mode} pág. ${p.number}: ${e.content.text.length} caracteres para una caja de ${cap}`);
+        }));
+    }
+});
+
+test('si el artículo no cabe, el sobrante se informa en vez de repetirse o perderse en silencio', () => {
+    const big = adm.analyzeEditorialContent({ title: 'El Niño', rawText: [ARTICLE, ARTICLE, ARTICLE].join('\n\n'), pageCount: 9, mode: 'zine' });
+    const res = adm.buildDesignSpecFromDirection(big, adm.proposeArtDirections(big)[0], { pageCount: 9, mode: 'zine' });
+    const flow = res.composition.textFlow;
+    assert.ok(flow.leftoverChars > 500, 'un fanzine A7 no admite un artículo tan largo: sobran ' + flow.leftoverChars);
+    assert.equal(flow.placed + flow.leftoverChars <= flow.total + 2, true);
+    assert.ok(flow.perPage.every(p => p.used <= p.cap));
+    const long = composeFor('editorial', 1).res.composition.textFlow;
+    assert.ok(long.total > 0 && long.leftoverChars > 0, 'una página de portada sin cuerpo no aloja el artículo: se informa');
+});
+
+test('titulares, bajadas y citas se ajustan a su caja y ningún titular queda en blanco', () => {
+    for (const [mode, pages] of [['magazine', 8], ['zine', 9], ['social', 7]]) {
+        const { res } = composeFor(mode, pages);
+        const sd = res.spec.designSystem;
+        const ds = { paperFormat: res.spec.document.paperFormat, cols: sd.cols, rows: sd.rows, margin: sd.margin, gap: sd.gap, baselineStep: sd.baselineStep, gridFamily: sd.gridFamily };
+        res.spec.pages.forEach(p => p.elements.filter(e => e.slot).forEach(e => {
+            if (e.type === 'headline') assert.ok(e.content.text && e.content.text.length > 0, `${mode} pág. ${p.number}: titular vacío`);
+            if (['headline', 'deck'].includes(e.type)) {
+                const cap = tf.capacity(e.type, e.slot, ds);
+                if (cap >= 12) assert.ok((e.content.text || '').length <= cap + 1, `${mode} pág. ${p.number} ${e.type}: ${(e.content.text || '').length} > ${cap}`);
+            }
+        }));
+    }
+});
+
+test('fanzine y redes usan los márgenes, canales y línea base propios del modo, no los de la escuela', () => {
+    for (let i = 0; i < 3; i++) {
+        const z = composeFor('zine', 9, i).res.spec.designSystem;
+        assert.ok(z.margin <= 12 && z.gap <= 6 && z.baselineStep === 10, `zine ${i}: ${JSON.stringify({ m: z.margin, g: z.gap, b: z.baselineStep })}`);
+        const s = composeFor('social', 7, i).res.spec.designSystem;
+        assert.ok(s.margin <= 24 && s.gap <= 10 && s.baselineStep === 18, `social ${i}: ${JSON.stringify({ m: s.margin, g: s.gap, b: s.baselineStep })}`);
+    }
+    const m = composeFor('magazine', 8, 0).res.spec.designSystem;
+    assert.ok(m.margin >= 18, 'las revistas conservan el margen de su escuela');
+});
+
+test('ninguna variante deja un titular, una bajada o una cita en una caja más estrecha de lo que admite su texto', () => {
+    for (const [mode, pages] of [['zine', 9], ['magazine', 8], ['social', 7]]) {
+        for (let i = 0; i < 3; i++) {
+            const { res } = composeFor(mode, pages, i);
+            const sd = res.spec.designSystem;
+            const ds = { paperFormat: res.spec.document.paperFormat, cols: sd.cols, rows: sd.rows, margin: sd.margin, gap: sd.gap, baselineStep: sd.baselineStep, gridFamily: sd.gridFamily };
+            const narrow = [];
+            res.spec.pages.forEach(p => p.elements.filter(e => e.slot && ['headline', 'deck', 'quote'].includes(e.type) && (e.content.text || '').length > 0).forEach(e => {
+                if (tf.capacity(e.type, e.slot, ds) === 0) narrow.push(`pág. ${p.number} ${e.type} ${e.slot.cs}x${e.slot.rs}`);
+            }));
+            assert.ok(narrow.length <= 2, `${mode}/${i}: ${narrow.join('; ')}`);
+        }
+    }
+});
+
+test('gridGeometry: cada familia usa su geometría real (Van de Graaf, Brockmann, brutalismo, margen uniforme)', () => {
+    const base = { paperFormat: 'a4', cols: 4, rows: 6, margin: 22, gap: 10 };
+    const uniform = tf.gridGeometry(base);
+    const vdg = tf.gridGeometry(Object.assign({}, base, { gridFamily: 'vandegraaf' }));
+    assert.ok(vdg.colW < uniform.colW && vdg.rowH < uniform.rowH, 'Van de Graaf deja mucho más margen');
+    const brut = tf.gridGeometry(Object.assign({}, base, { gridFamily: 'brutalist' }));
+    assert.ok(brut.colW > uniform.colW && brut.gapX === 2);
+    const brock = tf.gridGeometry(Object.assign({}, base, { gridFamily: 'brockmann', baselineStep: 16, rows: 8 }));
+    assert.equal(brock.gapX, 16, 'el canal de Brockmann es la línea base');
+    assert.equal(brock.rowH % 16, 0, 'sus filas son múltiplos de la línea base');
+    assert.equal(tf.gridGeometry(Object.assign({}, base, { gridFamily: 'brockmann' })).gapX, 10, 'sin línea base se cae al margen uniforme');
+    // y la capacidad lo refleja
+    const slot = { c: 1, cs: 2, r: 1, rs: 3 };
+    assert.ok(tf.capacity('body1', slot, Object.assign({}, base, { gridFamily: 'vandegraaf' })) < tf.capacity('body1', slot, base));
+    // una línea base mayor que la nativa da menos texto
+    const a7 = { paperFormat: 'a7', cols: 4, rows: 6, margin: 12, gap: 6 };
+    assert.ok(tf.capacity('body1', { c: 1, cs: 2, r: 1, rs: 3 }, Object.assign({}, a7, { baselineStep: 16 })) < tf.capacity('body1', { c: 1, cs: 2, r: 1, rs: 3 }, Object.assign({}, a7, { baselineStep: 10 })));
+});

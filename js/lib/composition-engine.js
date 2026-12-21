@@ -6,13 +6,15 @@
 //   · Elección determinista de variante: puntúa cada candidata con layoutgen (siete criterios con los pesos de la escuela),
 //     premia las etiquetas que la dirección prefiere y penaliza repetir variante, repetir esquema o abusar de una misma.
 //   · Lenguaje gráfico: filetes, bandas, folios y un motivo geométrico recurrente (primitivas overprint) que unen las páginas.
+//   · Reparto del texto por capacidad (Text Fit): el artículo se reparte entero y en orden entre las cajas de cuerpo según lo que
+//     cabe en cada una, y titulares, bajadas y citas se ajustan a su caja, para que no salgan cortados.
 // La IA decide el concepto; este módulo ejecuta la composición de forma reproducible (misma semilla ⇒ mismo resultado).
 (function (root, factory) {
     const isNode = typeof module === 'object' && module.exports;
-    const api = factory(isNode ? require('./layoutgen.js') : root, isNode ? require('./narrative-continuity.js') : root);
+    const api = factory(isNode ? require('./layoutgen.js') : root, isNode ? require('./narrative-continuity.js') : root, isNode ? require('./text-fit.js') : root.TextFit);
     if (isNode) module.exports = api;
     else Object.assign(root, api);
-})(typeof self !== 'undefined' ? self : globalThis, function (layoutLib, contLib) {
+})(typeof self !== 'undefined' ? self : globalThis, function (layoutLib, contLib, fitLib) {
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -211,9 +213,12 @@
         let best = null;
         list.forEach(variant => {
             const slots = slotsOfVariant(variant, cols, rows, hasTimeline);
+            // Un titular, una bajada o una cita en una caja más estrecha de lo que admite su texto saldría cortado.
+            let tooNarrow = 0;
+            if (fitLib && ctx.ds) ['headline', 'deck', 'quote'].forEach(t => { if (slots[t] && fitLib.capacity(t, slots[t], ctx.ds) === 0) tooNarrow++; });
             const base = layoutLib && layoutLib.scoreLayout ? layoutLib.scoreLayout(slots, cols, rows, grid, profile.criteria).score : 60;
             const sig = layoutSignature(slots, cols, rows);
-            let score = base;
+            let score = base - 45 * tooNarrow;
             variant.tags.forEach(t => {
                 if (profile.preferTags.includes(t)) score += 9;
                 if (profile.avoidTags.includes(t)) score -= 12;
@@ -261,6 +266,57 @@
         return out;
     }
 
+    // ---- Reparto del texto por capacidad (Text Fit) ------------------------------------------------------------------
+    /**
+     * Ajusta el texto de cada caja a lo que cabe. El cuerpo se reparte entero, en orden y sin repetir, entre todas las páginas;
+     * titular, bajada, cita y colofón se acortan a su caja (por frases o palabras) o se cambian por una cita que quepa.
+     * Devuelve { total, placed, leftover, perPage, trimmed } y modifica `content` de los elementos.
+     */
+    function flowTextToBoxes(pages, analysis, ds) {
+        const find = (pg, type) => pg.elements.find(e => e.type === type && e.slot);
+        // 1. Cuerpo: reparto del artículo entre las cajas de cuerpo.
+        const bodyEls = pages.map(pg => find(pg, 'body1'));
+        const caps = bodyEls.map(el => (el ? fitLib.capacity('body1', el.slot, ds) : 0));
+        const sections = Array.isArray(analysis.sections) && analysis.sections.length ? analysis.sections : (analysis.rawText ? [analysis.rawText] : []);
+        let flow = { texts: caps.map(() => ''), leftover: '', total: 0, placed: 0 };
+        if (sections.length) flow = fitLib.allocateArticle(sections, caps);
+        const perPage = pages.map((pg, i) => ({ page: pg.number, cap: caps[i], used: (flow.texts[i] || '').length }));
+        bodyEls.forEach((el, i) => {
+            if (!el) return;
+            if (sections.length) el.content = Object.assign({}, el.content, { text: flow.texts[i] || '' });
+            else el.content = Object.assign({}, el.content, { text: fitLib.trimToSentences(el.content.text || '', caps[i]) });
+        });
+        // 2. Titular, bajada, cita y colofón: caben en su caja.
+        let trimmed = 0;
+        const quotes = Array.isArray(analysis.quotes) ? analysis.quotes : [];
+        pages.forEach((pg, i) => {
+            const fit = (type, field, max, opts = {}) => {
+                const el = find(pg, type);
+                if (!el || !el.content || typeof el.content[field] !== 'string') return;
+                const cap = fitLib.capacity(type, el.slot, ds);
+                const limit = Math.max(0, Math.floor(cap * (opts.factor || 1)));
+                const text = el.content[field];
+                if (text.length <= limit) return;
+                if (limit < 12) return; // caja demasiado pequeña para estimar: se deja el texto y lo resuelve la medición real
+                el.content = Object.assign({}, el.content, { [field]: opts.words ? fitLib.cutAtWord(text, limit) : fitLib.trimToSentences(text, limit) });
+                trimmed++;
+            };
+            fit('headline', 'text', 0, { words: true });
+            fit('deck', 'text', 0);
+            fit('colophon', 'text', 0);
+            const qEl = find(pg, 'quote');
+            if (qEl) {
+                const qCap = fitLib.capacity('quote', qEl.slot, ds);
+                const pick = fitLib.pickFittingText(quotes.length ? quotes : [{ text: qEl.content.text, author: qEl.content.author }], qCap);
+                if (pick && qCap >= 12) {
+                    qEl.content = Object.assign({}, qEl.content, { text: pick.text, author: pick.item.author || qEl.content.author });
+                    if (pick.trimmed) trimmed++;
+                }
+            }
+        });
+        return { total: flow.total, placed: flow.placed, leftover: flow.leftover, leftoverChars: flow.leftover.length, perPage, trimmed };
+    }
+
     // ---- API principal -----------------------------------------------------------------------------------------------
     /**
      * Compone todas las páginas. Devuelve { pages: [{ number, role, variantId, signature, tension, density, elements }], report }.
@@ -292,10 +348,12 @@
         const entries = cont ? cont.plan : requested;
         const tensions = cont ? cont.tensions : tensionCurve(entries);
         const history = [];
+        // Retícula y formato reales: con ellos se mide cuánto texto cabe en cada caja.
+        const ds = { paperFormat: paperFormat || a.paperFormat || 'a4', cols, rows, margin: p.grid && p.grid.margin, gap: p.grid && p.grid.gap, baselineStep: p.grid && p.grid.baselineStep, gridFamily: p.grid && p.grid.gridFamily };
         const pages = entries.map((entry, idx) => {
             const role = ARCHETYPES[entry.role] ? entry.role : 'feature';
             const content = contentFactory(a, p, idx, total, role);
-            const pick = pickVariant(role, { cols, rows, profile, history, rng, hasTimeline: content.hasTimeline, tension: tensions[idx], wantsPhoto: !(a.imageCount === 0) });
+            const pick = pickVariant(role, { cols, rows, profile, history, rng, hasTimeline: content.hasTimeline, tension: tensions[idx], wantsPhoto: !(a.imageCount === 0), ds });
             const { variant, signature } = pick;
             let slots = pick.slots;
             history.push({ variantId: variant.id, signature });
@@ -337,6 +395,7 @@
                 elements: elements.concat(graphics)
             };
         });
+        const textFlow = fitLib ? flowTextToBoxes(pages, a, ds) : null;
         const used = {};
         pages.forEach(pg => { used[pg.variantId] = (used[pg.variantId] || 0) + 1; });
         const consecutiveRepeats = pages.filter((pg, i) => i > 0 && pages[i - 1].variantId === pg.variantId).length;
@@ -346,7 +405,7 @@
             : null;
         return {
             pages,
-            report: { variantsUsed: used, distinctVariants: Object.keys(used).length, consecutiveRepeats, signatureRepeats, tension: tensions },
+            report: { variantsUsed: used, distinctVariants: Object.keys(used).length, consecutiveRepeats, signatureRepeats, tension: tensions, textFlow },
             continuity: cont ? {
                 arc: cont.arc,
                 spreadBridges: cont.spreadBridges,

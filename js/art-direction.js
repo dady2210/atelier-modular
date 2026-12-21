@@ -3,6 +3,7 @@
 // Toda la lógica creativa y de validación vive en js/lib/art-director.js y js/lib/design-spec.js.
 
 const adState = {
+    textFlow: null,
     formatTouched: false,
     autoFix: true,
     pendingSigs: new Set(),
@@ -229,6 +230,7 @@ function rebuildPreviewSpec() {
     });
     adState.lastSpec = res.ok ? res.spec : null;
     adState.continuity = res.ok ? (res.continuity || null) : null;
+    adState.textFlow = res.ok && res.composition ? (res.composition.textFlow || null) : null;
     if (res.ok && typeof reviewSpec === 'function') applyQualityToPreview(res);
     return res;
 }
@@ -928,6 +930,14 @@ async function applyDocumentQualityFixes(sig = null) {
     return applied;
 }
 
+/** Copia al portapapeles el texto que la corrección automática quitó para que cupiera. */
+function copyAutofixLeftover() {
+    const text = typeof autofixLeftoverText === 'function' ? autofixLeftoverText() : '';
+    if (!text) { showToast('No hay texto quitado'); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => {});
+    showToast('Texto quitado copiado al portapapeles');
+}
+
 function renderAdQuality() {
     const box = document.getElementById('ad-quality');
     if (!box) return;
@@ -939,6 +949,10 @@ function renderAdQuality() {
         return `<div title="${c.errors} error(es), ${c.warnings} aviso(s), ${c.infos} nota(s)"><div class="flex justify-between text-[9px] font-mono text-zinc-400"><span class="truncate">${escapeHtml(c.label)}</span><span>${c.score}</span></div><div class="h-1 rounded bg-zinc-800 overflow-hidden"><div class="h-full ${bar}" style="width:${c.score}%"></div></div></div>`;
     }).join('');
     const isDoc = rev.source === 'doc';
+    const flow = !isDoc ? adState.textFlow : null;
+    const flowNote = flow && flow.total > 0 && flow.leftoverChars > 0
+        ? `<p class="text-[10px] text-amber-300">El artículo (${flow.total} caracteres) no cabe entero: en las cajas de cuerpo de estas páginas caben unos ${flow.placed}. Sobran ${flow.leftoverChars} caracteres que no se colocarán. Pega menos texto, añade páginas o usa un formato mayor.</p>`
+        : (flow && flow.total > 0 ? `<p class="text-[10px] text-emerald-300/90">El artículo cabe entero (${flow.placed} de ${flow.total} caracteres repartidos en orden por las páginas)${flow.trimmed ? ' · ' + flow.trimmed + ' titular(es), bajada(s) o cita(s) se ajustaron a su caja' : ''}.</p>` : '');
     const issues = rev.issues.slice(0, 14).map(i => {
         const sev = AD_SEVERITY[i.severity] || AD_SEVERITY.info;
         const fix = i.fixId ? rev.fixes.find(f => f.id === i.fixId) : null;
@@ -953,13 +967,17 @@ function renderAdQuality() {
     const more = rev.issues.length > 14 ? `<li class="text-[9px] text-zinc-500">…y ${rev.issues.length - 14} hallazgo(s) más</li>` : '';
     const log = adState.fixLog
         ? `<p class="text-[10px] text-emerald-300">✓ ${adState.fixLog.applied} corrección${adState.fixLog.applied === 1 ? '' : 'es'} aplicada${adState.fixLog.applied === 1 ? '' : 's'}: puntuación ${adState.fixLog.before} → ${adState.fixLog.after}</p>` : '';
+    const removed = typeof getAutofixLeftover === 'function' ? getAutofixLeftover() : [];
+    const removedChars = removed.reduce((n, l) => n + l.text.length, 0);
+    const removedNote = isDoc && removedChars > 0
+        ? `<p class="text-[10px] text-amber-300">Para que cupiera, se quitaron ${removedChars} caracteres de ${removed.length} bloque(s). No se han perdido: <button type="button" onclick="copyAutofixLeftover()" class="underline hover:text-amber-200">copiar el texto quitado</button>.</p>` : '';
     const autoBtn = isDoc && rev.autoFixes.length
         ? `<button type="button" onclick="applyDocumentQualityFixes()" class="px-2.5 py-1 rounded bg-emerald-500 text-black font-bold text-[10px]">Corregir automáticamente (${rev.autoFixes.length})</button>` : '';
-    box.innerHTML =
+    box.innerHTML = flowNote +
         `<div class="flex items-center justify-between gap-2"><div class="text-[10px] text-zinc-400">${isDoc ? 'Documento en el editor' + (rev.measuredCount !== undefined ? ` · ${rev.measuredCount} medición(es) real(es)` : '') : 'Propuesta (vista previa)'} · ${rev.summary.pages} pág.</div><div class="text-right"><span class="text-lg font-mono font-bold ${scoreCls}">${rev.score}</span><span class="text-[10px] text-zinc-500">/100 · ${escapeHtml(rev.grade)}</span></div></div>` +
         `<div class="grid grid-cols-2 md:grid-cols-4 gap-x-3 gap-y-1.5">${cats}</div>` +
         `<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-[10px] text-zinc-400">${rev.summary.errors} error(es) · ${rev.summary.warnings} aviso(s) · ${rev.summary.infos} nota(s)</span>${autoBtn}</div>` +
-        log +
+        log + removedNote +
         (issues ? `<ul class="space-y-1 max-h-44 overflow-y-auto pr-1">${issues}${more}</ul>` : '<p class="text-[10px] text-emerald-400">Sin hallazgos: la publicación supera la revisión.</p>');
 }
 

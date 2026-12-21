@@ -810,6 +810,16 @@
         const a = analysis || analyzeEditorialContent({});
         let p = proposal || proposeArtDirections(a)[0];
         const mode = opts.mode || a.mode || 'magazine';
+        // En un fanzine A7 o en una placa de redes, los márgenes y canales de la escuela se pasan de largo: se limitan a los del modo,
+        // porque con ellos una columna queda de 30 px y cualquier titular saldría cortado.
+        // La línea base también: con 16 px en una hoja A7 (nativa 10 px) cada línea ocupa casi el doble y el texto se corta.
+        const modeCaps = mode === 'zine' ? { margin: 12, gap: 6, baselineStep: 10 } : (mode === 'social' ? { margin: 24, gap: 10, baselineStep: 18 } : null);
+        if (modeCaps && p.grid && (p.grid.margin > modeCaps.margin || p.grid.gap > modeCaps.gap || p.grid.baselineStep !== modeCaps.baselineStep)) {
+            p = JSON.parse(JSON.stringify(p));
+            p.grid.margin = Math.min(p.grid.margin, modeCaps.margin);
+            p.grid.gap = Math.min(p.grid.gap, modeCaps.gap);
+            p.grid.baselineStep = modeCaps.baselineStep;
+        }
         // Redes e infografía trabajan siempre sobre una retícula 4×6: una escuela de 4×8 (Brockmann) se adapta aquí.
         if ((mode === 'social' || mode === 'infographic') && p.grid && (p.grid.rows !== 6 || p.grid.cols !== 4)) {
             p = JSON.parse(JSON.stringify(p));
