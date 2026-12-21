@@ -85,9 +85,12 @@ const check = (n, c, x = '') => { (c ? pass++ : fail++); console.log((c ? 'PASS 
     await ev("toggleModuleLock('heroImg', 'right')"); await b.sleep(300);
     const hb = await slot('right', 'heroImg');
     await drag(await gripPos('right', 'heroImg'), await cellCenter('right', 4, 5));
-    check('un módulo bloqueado no se mueve', JSON.stringify(await slot('right', 'heroImg')) === JSON.stringify(hb) && (await ev("document.getElementById('toast-msg').innerText")).includes('bloqueado'));
-    await drag(await handlePos('right', 'heroImg', 'se'), await cellCenter('right', 2, 5));
-    check('ni se redimensiona', JSON.stringify(await slot('right', 'heroImg')) === JSON.stringify(hb));
+    const hm = await slot('right', 'heroImg');
+    check('un módulo con candado se puede mover a mano (el candado solo frena lo automático)', JSON.stringify(hm) !== JSON.stringify(hb) && hm.c === 3 && hm.r === 5, JSON.stringify({ hb, hm }));
+    await drag(await handlePos('right', 'heroImg', 'w'), await cellCenter('right', 2, 5));
+    const hr = await slot('right', 'heroImg');
+    check('y se puede redimensionar a mano', hr.c === 2 && hr.cs === hm.cs + 1, JSON.stringify({ hm, hr }));
+    check('sigue con el candado puesto', (await ev("state.modules.heroImg.locked === true")) === true);
     await ev("toggleModuleLock('heroImg', 'right')");
 
     const bodySlot = await slot('right', 'body1');

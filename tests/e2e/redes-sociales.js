@@ -372,6 +372,8 @@ const { launch, APP_URL } = require('./cdp.js');
         assert.equal(await ev("document.querySelectorAll('#editorial-grid .module-cell.is-over-photo').length"), 0);
         assert.equal(await ev("!!measureSocialAudit().audit.checks.find(c => c.id === 'photoOverlap')"), false);
 
+        // Lo movido a mano queda con el candado: se suelta para que las pruebas siguientes vuelvan a adaptar solas
+        await ev(`Object.keys(state.modules).forEach(k => { state.modules[k].locked = false; })`);
         // 6b. Fotos puente editables (hit-test, selección, encuadre/zoom, reemplazo, geometría, ocultar/mostrar, duotono oscuro, exportación)
         await ev(`setSocialKind('carousel'); socialSelect(0); selectTemplate(0); clearSelection();`);
         await b.sleep(150);

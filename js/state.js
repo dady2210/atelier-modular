@@ -145,6 +145,7 @@ function projectCtx() {
 function copyModuleForPayload(mod) {
     const copy = Object.assign({}, mod);
     if (mod.crop) copy.crop = Object.assign({}, mod.crop);
+    if (mod.overhang) copy.overhang = Object.assign({}, mod.overhang);
     if (mod.style) copy.style = Object.assign({}, mod.style);
     if (mod.fieldStyles) {
         const fs = {};
@@ -191,6 +192,8 @@ function mergeModule(current, saved) {
         else delete merged.rich;
     }
     if (saved.crop === undefined) delete merged.crop;
+    if (saved.overhang === undefined) delete merged.overhang;
+    else merged.overhang = Object.assign({}, saved.overhang);
     if (saved.credit === undefined) delete merged.credit;
     else merged.credit = Object.assign({}, saved.credit);
     if (saved.iconId === undefined) delete merged.iconId;

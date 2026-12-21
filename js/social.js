@@ -1007,7 +1007,8 @@ function fixSocialPhotoOverlaps() {
     photoKeys.forEach(k => { if (state.currentSlots[k]) forbidden.push(state.currentSlots[k]); });
     if (!forbidden.length) return;
 
-    const isLocked = (k) => !!(state.modules[k] && state.modules[k].locked);
+    // Es una orden explícita del usuario: aparta también los módulos con candado (lo que se coloca a mano queda fijado).
+    const isLocked = () => false;
     const textSlots = {};
     Object.keys(state.currentSlots).forEach(k => {
         if (!photoKeys.includes(k)) textSlots[k] = state.currentSlots[k];

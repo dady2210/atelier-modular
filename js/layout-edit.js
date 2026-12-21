@@ -3,7 +3,11 @@
 //
 //   · Soltar con Mayús sobre otro módulo los intercambia.
 //   · Esc cancela. Con el asa enfocada: flechas = mover, Mayús+flechas = redimensionar.
-//   · Los módulos bloqueados no se pueden mover ni redimensionar.
+//   · El candado protege al módulo de los cambios automáticos; a mano siempre se puede mover y estirar.
+//   · Un módulo que toca el borde de la retícula se puede estirar hasta el borde de la hoja: invade el margen
+//     (campo `overhang` del módulo) y se avisa. El margen de la retícula (p. ej. Brockmann) no se pierde para el resto.
+//   · Todo lo que se mueve o estira a mano queda con el candado puesto, para que «Aleatorio», los cambios de plantilla y
+//     los textos o fotos automáticos no lo deshagan sin avisar. Se suelta desbloqueándolo.
 
 const RESIZE_HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 const edit = { drag: null };
@@ -27,8 +31,23 @@ function readGridMetrics(page) {
         gapX: parseFloat(cs.columnGap) || 0,
         gapY: parseFloat(cs.rowGap) || 0,
         padL: parseFloat(cs.paddingLeft) || 0,
-        padT: parseFloat(cs.paddingTop) || 0
+        padT: parseFloat(cs.paddingTop) || 0,
+        sheetW: grid.offsetWidth,
+        sheetH: grid.offsetHeight
     };
+}
+
+/** Bordes de la retícula (px de diseño relativos a la hoja) y holgura hasta el borde de la hoja por cada lado. */
+function gridEdges(m) {
+    const sum = (a, gap) => a.reduce((n, v) => n + v, 0) + gap * Math.max(0, a.length - 1);
+    const left = m.padL, top = m.padT;
+    const right = left + sum(m.cols, m.gapX), bottom = top + sum(m.rows, m.gapY);
+    return { left, top, right, bottom, room: { t: top, l: left, r: Math.max(0, m.sheetW - right), b: Math.max(0, m.sheetH - bottom) } };
+}
+
+/** Punto de pantalla → px de diseño relativos a la hoja. */
+function sheetPoint(m, clientX, clientY) {
+    return { x: (clientX - m.rect.left) / view.scale, y: (clientY - m.rect.top) / view.scale };
 }
 
 /** Celda (columna/fila, 1-based) bajo un punto de pantalla. */
@@ -52,8 +71,12 @@ function createGhost(page) {
     return ghost;
 }
 
-function paintGhost(drag, slot) {
+function paintGhost(drag, slot, over = null) {
     const box = slotBox(drag.m, slot);
+    if (over) {
+        box.top -= over.t || 0; box.height += (over.t || 0) + (over.b || 0);
+        box.left -= over.l || 0; box.width += (over.l || 0) + (over.r || 0);
+    }
     const data = pageData(drag.page);
     const isPhotoKey = drag.key === 'heroImg' || drag.key === 'secondaryImg';
     const bridgeZones = (typeof socialActive === 'function' && socialActive() && typeof socialIsContinuous === 'function' && socialIsContinuous())
@@ -68,7 +91,11 @@ function paintGhost(drag, slot) {
     drag.ghost.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;`;
     drag.ghost.classList.toggle('is-overlap', overlaps);
     const note = hitsPhoto ? '  ·  sobre imagen (se aplicará placa)' : (overlaps ? '  ·  se superpone' : '');
-    drag.ghost.setAttribute('data-label', `${slot.cs}×${slot.rs}  ·  col ${slot.c}, fila ${slot.r}${note}`);
+    const sides = { t: 'superior', b: 'inferior', l: 'izquierdo', r: 'derecho' };
+    const inMargin = over ? Object.keys(sides).filter(k => over[k]).map(k => `${sides[k]} +${over[k]} px`).join(', ') : '';
+    const edge = drag.limit ? (drag.limit === 'sheet' ? '  ·  borde de la hoja' : '  ·  límite de la retícula') : '';
+    drag.ghost.classList.toggle('is-margin', !!inMargin);
+    drag.ghost.setAttribute('data-label', `${slot.cs}×${slot.rs}  ·  col ${slot.c}, fila ${slot.r}${inMargin ? '  ·  invade el margen ' + inMargin : ''}${edge}${note}`);
 }
 
 // ---- Arrastre ---------------------------------------------------------------------------------------
@@ -77,17 +104,14 @@ function startLayoutDrag(event, mode, handle, cell) {
     const key = cell.getAttribute('data-mod-key');
     const data = pageData(page);
     if (!data.currentSlots[key]) return;
-    if (data.modules[key].locked) {
-        showToast('Un módulo bloqueado no se puede mover ni redimensionar');
-        return;
-    }
     event.preventDefault();
 
     const m = readGridMetrics(page);
     const start = Object.assign({}, data.currentSlots[key]);
     const at = cellAtPoint(m, event.clientX, event.clientY);
-    edit.drag = { mode, handle, page, key, m, start, slot: start, grab: { col: at.col - start.c, row: at.row - start.r }, ghost: createGhost(page), cell };
-    paintGhost(edit.drag, start);
+    const startOver = normalizeOverhang(start, data.modules[key].overhang, state.cols, state.rows);
+    edit.drag = { mode, handle, page, key, m, start, slot: start, over: startOver, startOver, edges: gridEdges(m), limit: null, grab: { col: at.col - start.c, row: at.row - start.r }, ghost: createGhost(page), cell };
+    paintGhost(edit.drag, start, startOver);
     cell.classList.add('is-editing');
     document.body.classList.add('layout-dragging');
     document.body.dataset.dragCursor = mode === 'move' ? 'grabbing' : handle;
@@ -106,7 +130,28 @@ function onLayoutPointerMove(event) {
     drag.slot = drag.mode === 'move'
         ? moveSlot(drag.start, at, drag.grab, state.cols, state.rows)
         : resizeSlot(drag.start, drag.handle, at, state.cols, state.rows);
-    paintGhost(drag, drag.slot);
+    // Estirar más allá de la última fila o columna: el módulo invade el margen hasta el borde de la hoja.
+    const p = sheetPoint(drag.m, event.clientX, event.clientY);
+    const E = drag.edges;
+    const over = Object.assign({}, drag.startOver || {});
+    if (drag.mode === 'resize') {
+        const h = drag.handle;
+        if (h.includes('s')) over.b = overhangAmount(p.y, E.bottom, E.room.b, 1);
+        if (h.includes('n')) over.t = overhangAmount(p.y, E.top, E.room.t, -1);
+        if (h.includes('e')) over.r = overhangAmount(p.x, E.right, E.room.r, 1);
+        if (h.includes('w')) over.l = overhangAmount(p.x, E.left, E.room.l, -1);
+    }
+    drag.over = normalizeOverhang(drag.slot, over, state.cols, state.rows);
+    // Aviso al llegar a un tope: el puntero ya no puede llevar el módulo más lejos.
+    let limit = null;
+    const pastGrid = p.y > E.bottom || p.y < E.top || p.x > E.right || p.x < E.left;
+    if (pastGrid) {
+        const sheetEdge = p.y >= E.bottom + E.room.b || p.y <= 0 || p.x >= E.right + E.room.r || p.x <= 0;
+        const absorbed = drag.mode === 'resize' && drag.over && ((p.y > E.bottom && drag.over.b) || (p.y < E.top && drag.over.t) || (p.x > E.right && drag.over.r) || (p.x < E.left && drag.over.l));
+        limit = sheetEdge ? 'sheet' : (absorbed ? null : 'grid');
+    }
+    drag.limit = limit;
+    paintGhost(drag, drag.slot, drag.over);
 }
 
 function endLayoutDrag() {
@@ -154,32 +199,44 @@ function onLayoutPointerUp(event) {
         const other = moduleUnderPoint(drag, event.clientX, event.clientY);
         if (other) { swapModuleSlots(drag.page, drag.key, other); return; }
     }
-    if (slotsEqual(drag.slot, drag.start)) return;
-    applySlotChange(drag.page, drag.key, drag.slot, drag.mode === 'move' ? 'movido' : 'redimensionado');
+    const sameOver = JSON.stringify(drag.over || null) === JSON.stringify(drag.startOver || null);
+    if (slotsEqual(drag.slot, drag.start) && sameOver) {
+        if (drag.limit) showToast(drag.limit === 'sheet' ? 'Borde de la hoja: no se puede estirar más' : 'Límite de la retícula: no se puede mover más allá de sus filas y columnas');
+        return;
+    }
+    applySlotChange(drag.page, drag.key, drag.slot, drag.mode === 'move' ? 'movido' : 'redimensionado', drag.over);
 }
 
-function applySlotChange(page, key, slot, verb) {
+/**
+ * Aplica una posición/tamaño hecho a mano y deja el módulo con el candado: así «Aleatorio», las plantillas y los textos o
+ * fotos automáticos no lo deshacen sin avisar. `over` es lo que invade del margen de la hoja (o null).
+ */
+function applySlotChange(page, key, slot, verb, over = undefined) {
     const data = pageData(page);
+    const mod = data.modules[key];
     const firstRects = captureModuleRects();
     data.currentSlots[key] = Object.assign({}, slot);
+    const oh = normalizeOverhang(slot, over === undefined ? mod.overhang : over, state.cols, state.rows);
+    if (oh) mod.overhang = oh; else delete mod.overhang;
+    const wasLocked = !!mod.locked;
+    mod.locked = true;
     saveStateToLocalStorage();
     renderA4Page(firstRects);
     renderInspectorList();
-    showToast(`${data.modules[key].label} ${verb}: ${slot.cs}×${slot.rs} en columna ${slot.c}, fila ${slot.r}`);
+    const sides = { t: 'superior', b: 'inferior', l: 'izquierdo', r: 'derecho' };
+    const margin = oh ? ' · invade el margen ' + Object.keys(sides).filter(k => oh[k]).map(k => sides[k] + ' (' + oh[k] + ' px)').join(' y ') : '';
+    showToast(`${mod.label} ${verb}: ${slot.cs}×${slot.rs} en columna ${slot.c}, fila ${slot.r}${margin}${wasLocked ? '' : ' · fijado con candado: Aleatorio no lo moverá (desbloquéalo para soltarlo)'}`);
 }
 
-/** Intercambia las posiciones de dos módulos de una misma página (no se admiten bloqueados). */
+/** Intercambia las posiciones de dos módulos de una misma página; ambos quedan con el candado. */
 function swapModuleSlots(page, keyA, keyB) {
     const data = pageData(page);
     if (!data.currentSlots[keyA] || !data.currentSlots[keyB]) return;
-    if (data.modules[keyA].locked || data.modules[keyB].locked) {
-        showToast('Un módulo bloqueado no se puede intercambiar');
-        return;
-    }
     const firstRects = captureModuleRects();
     const tmp = Object.assign({}, data.currentSlots[keyA]);
     data.currentSlots[keyA] = Object.assign({}, data.currentSlots[keyB]);
     data.currentSlots[keyB] = tmp;
+    [keyA, keyB].forEach(k => { data.modules[k].locked = true; delete data.modules[k].overhang; });
     saveStateToLocalStorage();
     renderA4Page(firstRects);
     renderInspectorList();
@@ -198,7 +255,6 @@ function onGripKeyDown(event, cell) {
     const data = pageData(page);
     const slot = data.currentSlots[key];
     if (!slot) return;
-    if (data.modules[key].locked) { showToast('Un módulo bloqueado no se puede mover ni redimensionar'); return; }
 
     const next = event.shiftKey
         ? resizeSlot(slot, 'se', { col: slot.c + slot.cs - 1 + delta[0], row: slot.r + slot.rs - 1 + delta[1] }, state.cols, state.rows)

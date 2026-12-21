@@ -1,0 +1,2392 @@
+{
+  "generator": "Atelier Modular Editorial Layout Engine",
+  "version": "3.0",
+  "date": "2026-12-21T14:18:21.090Z",
+  "state": {
+    "cols": 4,
+    "rows": 6,
+    "gap": 6,
+    "margin": 12,
+    "paperTheme": "white",
+    "showGridGuides": false,
+    "lockModeActive": false,
+    "fontPair": "avant",
+    "tracking": 0,
+    "leading": 1.32,
+    "wordSpacing": 0,
+    "bodyAlign": "left",
+    "hyphens": true,
+    "balance": true,
+    "dropCap": false,
+    "dropCapStyle": "none",
+    "photoTextShield": "frosted",
+    "currentTemplateIndex": 3,
+    "mirrorHorizontal": true,
+    "currentTheme": "technology",
+    "accentColor": "#027dbc",
+    "accentName": "Azul Atlas",
+    "imageFilter": "normal",
+    "showBaselineGrid": false,
+    "showRulers": false,
+    "viewMode": "single",
+    "paperFormat": "a7",
+    "baselineStep": 10,
+    "showBaselineSubgrid": true,
+    "snapToBaseline": true,
+    "gridFamily": "brockmann",
+    "customPaperBg": null,
+    "trendFonts": null,
+    "modules": {
+      "masthead": {
+        "id": "masthead",
+        "label": "Cabecera",
+        "locked": false,
+        "pub": "CLIMA EN FOCO",
+        "issue": "VOL. 58 — QUANTUM AI",
+        "date": "OCTUBRE 2026",
+        "meta": "LABORATORY LOG",
+        "customEdited": true
+      },
+      "headline": {
+        "id": "headline",
+        "label": "Titular",
+        "locked": false,
+        "text": "FRONTERAS DE LA INTELIGENCIA ARTIFICIAL"
+      },
+      "deck": {
+        "id": "deck",
+        "label": "Bajada",
+        "locked": false,
+        "kicker": "PÁG. 08 / 08",
+        "text": "La transición de las interfaces gráficas tradicionales hacia entornos computacionales fluidos e inteligentes."
+      },
+      "heroImg": {
+        "id": "heroImg",
+        "label": "Foto Principal",
+        "locked": false,
+        "url": "https://upload.wikimedia.org/wikipedia/commons/c/cb/Nepac_sst_oper0-Temp-sup-Oc-Pac%C3%ADfico-16-sep-2013.png?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+        "caption": "FIG. 15 — Nepac sst oper0-Temp-sup-Oc-Pacífico-16-sep-2013",
+        "credit": {
+          "title": "Nepac sst oper0-Temp-sup-Oc-Pacífico-16-sep-2013",
+          "author": "NOAA",
+          "license": "Public domain",
+          "source": "https://commons.wikimedia.org/wiki/File:Nepac_sst_oper0-Temp-sup-Oc-Pac%C3%ADfico-16-sep-2013.png"
+        }
+      },
+      "secondaryImg": {
+        "id": "secondaryImg",
+        "label": "Foto Secundaria",
+        "locked": false,
+        "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Alistan_seis_refugios_en_Piura_para_albergar_a_damnificados_%2833570223406%29.jpg/1280px-Alistan_seis_refugios_en_Piura_para_albergar_a_damnificados_%2833570223406%29.jpg?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+        "caption": "FIG. 16 — Alistan seis refugios en Piura para albergar a damnificados",
+        "credit": {
+          "title": "Alistan seis refugios en Piura para albergar a damnificados",
+          "author": "Galería del Ministerio de Defensa del Perú , Lima-Perú.",
+          "license": "CC BY 2.0",
+          "source": "https://commons.wikimedia.org/wiki/File:Alistan_seis_refugios_en_Piura_para_albergar_a_damnificados_(33570223406).jpg"
+        }
+      },
+      "body1": {
+        "id": "body1",
+        "label": "Cuerpo de Texto",
+        "locked": false,
+        "customEdited": false,
+        "text": "La descentralización de los modelos garantiza que la innovación permanezca distribuida y accesible para todos. El diseño modular de la información es el lenguaje universal que une la ingeniería de datos con la cognición humana. Los sistemas conexionistas aprenden representaciones latentes a través de miles de millones de parámetros entrenados."
+      },
+      "quote": {
+        "id": "quote",
+        "label": "Cita Destacada",
+        "locked": false,
+        "text": "«La información es información, ni materia ni energía. Quien no reconozca esto no entenderá el mundo.»",
+        "author": "NORBERT WIENER"
+      },
+      "colophon": {
+        "id": "colophon",
+        "label": "Colofón",
+        "locked": false,
+        "title": "FICHA TÉCNICA IA",
+        "text": "Publicación de divulgación científica y ambiental. Investigación editorial sobre el fenómeno ENSO y sus consecuencias en Argentina. Fuentes de referencia: Servicio Meteorológico Nacional, NOAA y organismos científicos especializados.",
+        "customEdited": true
+      },
+      "kpiStrip": {
+        "id": "kpiStrip",
+        "label": "KPIs & Métricas",
+        "locked": false,
+        "title": "Indicadores clave de lectura editorial",
+        "items": [
+          {
+            "value": "+34 %",
+            "label": "Velocidad de escaneo",
+            "delta": "↑ Tufte"
+          },
+          {
+            "value": "62 ch",
+            "label": "Medida óptima de línea",
+            "delta": "45–75"
+          },
+          {
+            "value": "1:1,41",
+            "label": "Proporción ISO A4 (√2)",
+            "delta": "Exacta"
+          }
+        ]
+      },
+      "chartPrimary": {
+        "id": "chartPrimary",
+        "label": "Gráfico Principal",
+        "locked": false,
+        "chartType": "bars",
+        "title": "Retención visual por sistema de retícula",
+        "subtitle": "Índice normalizado (base 0)",
+        "unit": "%",
+        "note": "Base 0 obligatoria (Lie Factor = 1.0 · síntesis didáctica).",
+        "series": [
+          {
+            "label": "Modular 4×6",
+            "value": 88,
+            "highlight": true
+          },
+          {
+            "label": "Brockmann",
+            "value": 84
+          },
+          {
+            "label": "Van de Graaf",
+            "value": 79
+          },
+          {
+            "label": "Marginalia",
+            "value": 72
+          },
+          {
+            "label": "Sin retícula",
+            "value": 46
+          }
+        ]
+      },
+      "chartSecondary": {
+        "id": "chartSecondary",
+        "label": "Gráfico Secundario",
+        "locked": false,
+        "chartType": "isotype",
+        "title": "Preferencia en pruebas de lectura impresa",
+        "subtitle": "Lectores cada 10 participantes",
+        "unit": "%",
+        "note": "Inspirado en el lenguaje pictográfico ISOTYPE (O. Neurath).",
+        "series": [
+          {
+            "label": "Claridad guía",
+            "value": 92
+          },
+          {
+            "label": "Ritmo vertical",
+            "value": 81
+          },
+          {
+            "label": "Contraste AA",
+            "value": 87
+          },
+          {
+            "label": "Blanco activo",
+            "value": 74
+          }
+        ]
+      },
+      "dataTimeline": {
+        "id": "dataTimeline",
+        "label": "Cronología / Pasos",
+        "locked": false,
+        "title": "Evolución del diseño de información",
+        "steps": [
+          {
+            "marker": "1928",
+            "title": "Sistema ISOTYPE",
+            "detail": "Otto Neurath formaliza pictogramas cuantitativos."
+          },
+          {
+            "marker": "1961",
+            "title": "Grid Systems",
+            "detail": "Müller-Brockmann ordena la página por líneas base."
+          },
+          {
+            "marker": "1983",
+            "title": "Data-Ink Ratio",
+            "detail": "Edward Tufte publica The Visual Display."
+          },
+          {
+            "marker": "2012",
+            "title": "Functional Art",
+            "detail": "Alberto Cairo une rigor estadístico y narrativa."
+          }
+        ]
+      }
+    },
+    "currentSlots": {
+      "secondaryImg": {
+        "c": 1,
+        "cs": 4,
+        "r": 1,
+        "rs": 3
+      },
+      "colophon": {
+        "c": 1,
+        "cs": 4,
+        "r": 4,
+        "rs": 2
+      },
+      "masthead": {
+        "c": 1,
+        "cs": 4,
+        "r": 6,
+        "rs": 1
+      }
+    },
+    "zine": {
+      "cur": 7,
+      "saved": {
+        "paperFormat": "a4",
+        "baselineStep": 16,
+        "margin": 20,
+        "gap": 10,
+        "cols": 4,
+        "rows": 8,
+        "viewMode": "single",
+        "page": {
+          "currentTemplateIndex": 0,
+          "mirrorHorizontal": false,
+          "modules": {
+            "masthead": {
+              "id": "masthead",
+              "label": "Cabecera",
+              "locked": false,
+              "pub": "ARCHIVIO VISUAL",
+              "issue": "EDICIÓN N.º 42 — OTOÑO",
+              "date": "OCTUBRE 2026",
+              "meta": "A4 • ISSN 2049-3630"
+            },
+            "headline": {
+              "id": "headline",
+              "label": "Titular",
+              "locked": false,
+              "text": "LA ARQUITECTURA DEL ESPACIO IMPRESO"
+            },
+            "deck": {
+              "id": "deck",
+              "label": "Bajada",
+              "locked": false,
+              "kicker": "ENSAYO EDITORIAL",
+              "text": "Un recorrido por los sistemas de proporciones que transformaron la prensa moderna en una disciplina de precisión óptica."
+            },
+            "heroImg": {
+              "id": "heroImg",
+              "label": "Foto Principal",
+              "locked": false,
+              "bankId": "arq-cubo-berlin",
+              "caption": "FIG. 01 — Fachada angular, Berlín"
+            },
+            "secondaryImg": {
+              "id": "secondaryImg",
+              "label": "Foto Secundaria",
+              "locked": false,
+              "bankId": "arq-escalera-viena",
+              "caption": "FIG. 02 — Escalera monumental, Viena"
+            },
+            "body1": {
+              "id": "body1",
+              "label": "Cuerpo de Texto",
+              "locked": false,
+              "customEdited": false,
+              "text": "La estructuración modular de la página constituye el núcleo fundamental del diseño editorial contemporáneo. Cada columna responde a un cálculo milimétrico que regula tanto el flujo de lectura como la respiración visual. El uso riguroso de retículas previene la fatiga ocular y otorga a las publicaciones un rigor formal inquebrantable. Los márgenes y canales actúan como silencios musicales que separan los distintos movimientos de la información. Cuando el texto y la imagen convergen en coordenadas proporcionales, la página adquiere una monumentalidad atemporal. La eliminación de líneas huérfanas y el control estricto del espaciado garantizan una experiencia fluida."
+            },
+            "quote": {
+              "id": "quote",
+              "label": "Cita Destacada",
+              "locked": false,
+              "text": "«El sistema de retículas es una actitud que busca alcanzar la claridad dentro de la complejidad.»",
+              "author": "JOSEF MÜLLER-BROCKMANN"
+            },
+            "colophon": {
+              "id": "colophon",
+              "label": "Colofón",
+              "locked": false,
+              "title": "COLOFÓN & FICHA",
+              "text": "Compuesto en matriz modular ortogonal sobre pliego A4 (1:1.4142). Control estricto de huérfanas, viudas y ríos tipográficos."
+            },
+            "kpiStrip": {
+              "id": "kpiStrip",
+              "label": "KPIs & Métricas",
+              "locked": false,
+              "title": "Indicadores clave de lectura editorial",
+              "items": [
+                {
+                  "value": "+34 %",
+                  "label": "Velocidad de escaneo",
+                  "delta": "↑ Tufte"
+                },
+                {
+                  "value": "62 ch",
+                  "label": "Medida óptima de línea",
+                  "delta": "45–75"
+                },
+                {
+                  "value": "1:1,41",
+                  "label": "Proporción ISO A4 (√2)",
+                  "delta": "Exacta"
+                }
+              ]
+            },
+            "chartPrimary": {
+              "id": "chartPrimary",
+              "label": "Gráfico Principal",
+              "locked": false,
+              "chartType": "bars",
+              "title": "Retención visual por sistema de retícula",
+              "subtitle": "Índice normalizado (base 0)",
+              "unit": "%",
+              "note": "Base 0 obligatoria (Lie Factor = 1.0 · síntesis didáctica).",
+              "series": [
+                {
+                  "label": "Modular 4×6",
+                  "value": 88,
+                  "highlight": true
+                },
+                {
+                  "label": "Brockmann",
+                  "value": 84
+                },
+                {
+                  "label": "Van de Graaf",
+                  "value": 79
+                },
+                {
+                  "label": "Marginalia",
+                  "value": 72
+                },
+                {
+                  "label": "Sin retícula",
+                  "value": 46
+                }
+              ]
+            },
+            "chartSecondary": {
+              "id": "chartSecondary",
+              "label": "Gráfico Secundario",
+              "locked": false,
+              "chartType": "isotype",
+              "title": "Preferencia en pruebas de lectura impresa",
+              "subtitle": "Lectores cada 10 participantes",
+              "unit": "%",
+              "note": "Inspirado en el lenguaje pictográfico ISOTYPE (O. Neurath).",
+              "series": [
+                {
+                  "label": "Claridad guía",
+                  "value": 92
+                },
+                {
+                  "label": "Ritmo vertical",
+                  "value": 81
+                },
+                {
+                  "label": "Contraste AA",
+                  "value": 87
+                },
+                {
+                  "label": "Blanco activo",
+                  "value": 74
+                }
+              ]
+            },
+            "dataTimeline": {
+              "id": "dataTimeline",
+              "label": "Cronología / Pasos",
+              "locked": false,
+              "title": "Evolución del diseño de información",
+              "steps": [
+                {
+                  "marker": "1928",
+                  "title": "Sistema ISOTYPE",
+                  "detail": "Otto Neurath formaliza pictogramas cuantitativos."
+                },
+                {
+                  "marker": "1961",
+                  "title": "Grid Systems",
+                  "detail": "Müller-Brockmann ordena la página por líneas base."
+                },
+                {
+                  "marker": "1983",
+                  "title": "Data-Ink Ratio",
+                  "detail": "Edward Tufte publica The Visual Display."
+                },
+                {
+                  "marker": "2012",
+                  "title": "Functional Art",
+                  "detail": "Alberto Cairo une rigor estadístico y narrativa."
+                }
+              ]
+            }
+          },
+          "currentSlots": {
+            "masthead": {
+              "c": 1,
+              "cs": 2,
+              "r": 1,
+              "rs": 1
+            },
+            "headline": {
+              "c": 1,
+              "cs": 4,
+              "r": 2,
+              "rs": 1
+            },
+            "deck": {
+              "c": 3,
+              "cs": 2,
+              "r": 3,
+              "rs": 1
+            },
+            "heroImg": {
+              "c": 1,
+              "cs": 2,
+              "r": 3,
+              "rs": 4
+            },
+            "body1": {
+              "c": 3,
+              "cs": 2,
+              "r": 4,
+              "rs": 2
+            },
+            "colophon": {
+              "c": 3,
+              "cs": 1,
+              "r": 6,
+              "rs": 1
+            }
+          }
+        }
+      },
+      "panels": [
+        {
+          "currentTemplateIndex": 0,
+          "mirrorHorizontal": false,
+          "modules": {
+            "masthead": {
+              "id": "masthead",
+              "label": "Cabecera",
+              "locked": false,
+              "pub": "CLIMA EN FOCO",
+              "issue": "PAPER 102 — TENSOR CORE",
+              "date": "NOV. 2026",
+              "meta": "PEER REVIEWED • OPEN"
+            },
+            "headline": {
+              "id": "headline",
+              "label": "Titular",
+              "locked": false,
+              "text": "EL NIÑO: EL FENÓMENO QUE TRANSFORMA EL CLIMA ARGENTINO"
+            },
+            "deck": {
+              "id": "deck",
+              "label": "Bajada",
+              "locked": false,
+              "kicker": "PÁG. 01 / 08",
+              "text": "Análisis sobre la convergencia de modelos masivos de lenguaje, agentes autónomos y diseño de sistemas complejos."
+            },
+            "heroImg": {
+              "id": "heroImg",
+              "label": "Foto Principal",
+              "locked": false,
+              "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Ni%C3%B1o_costero_%282016-2017%29.png/1280px-Ni%C3%B1o_costero_%282016-2017%29.png?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+              "caption": "FIG. 01 — Niño costero (2016-2017)",
+              "credit": {
+                "title": "Niño costero (2016-2017)",
+                "author": "Aspíllaga",
+                "license": "CC BY-SA 4.0",
+                "source": "https://commons.wikimedia.org/wiki/File:Ni%C3%B1o_costero_(2016-2017).png"
+              }
+            },
+            "secondaryImg": {
+              "id": "secondaryImg",
+              "label": "Foto Secundaria",
+              "locked": false,
+              "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/DAMNIFICADOS_DE_CARAPONGO_RECIBIERON_DESAYUNO_PREPARADO_POR_EL_EJ%C3%89RCITO_%2833298884600%29.jpg/1280px-DAMNIFICADOS_DE_CARAPONGO_RECIBIERON_DESAYUNO_PREPARADO_POR_EL_EJ%C3%89RCITO_%2833298884600%29.jpg?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+              "caption": "FIG. 02 — DAMNIFICADOS DE CARAPONGO RECIBIERON DESAYUNO PREPARADO POR EL EJÉRCITO",
+              "credit": {
+                "title": "DAMNIFICADOS DE CARAPONGO RECIBIERON DESAYUNO PREPARADO POR EL EJÉRCITO",
+                "author": "Galeria del Ministerio de Defensa del Perú",
+                "license": "CC BY 2.0",
+                "source": "https://commons.wikimedia.org/wiki/File:DAMNIFICADOS_DE_CARAPONGO_RECIBIERON_DESAYUNO_PREPARADO_POR_EL_EJ%C3%89RCITO_(33298884600).jpg"
+              }
+            },
+            "body1": {
+              "id": "body1",
+              "label": "Cuerpo de Texto",
+              "locked": false,
+              "customEdited": false,
+              "text": "Los sistemas conexionistas aprenden representaciones latentes a través de miles de millones de parámetros entrenados. La latencia milimétrica en la inferencia abre el camino hacia asistentes que dialogan en tiempo real sin pausas. El código fuente abierto se erige como el patrimonio intelectual colectivo más robusto de nuestra civilización."
+            },
+            "quote": {
+              "id": "quote",
+              "label": "Cita Destacada",
+              "locked": false,
+              "text": "«Solo podemos ver poco hacia adelante, pero lo suficiente para darnos cuenta de que hay mucho por hacer.»",
+              "author": "ALAN TURING"
+            },
+            "colophon": {
+              "id": "colophon",
+              "label": "Colofón",
+              "locked": false,
+              "title": "NOTAS DE PROTOCOLO",
+              "text": "Compilado bajo estándares abiertos de la web moderna. Microchips de arquitectura neuromórfica."
+            },
+            "kpiStrip": {
+              "id": "kpiStrip",
+              "label": "KPIs & Métricas",
+              "locked": false,
+              "title": "Indicadores clave de lectura editorial",
+              "items": [
+                {
+                  "value": "+34 %",
+                  "label": "Velocidad de escaneo",
+                  "delta": "↑ Tufte"
+                },
+                {
+                  "value": "62 ch",
+                  "label": "Medida óptima de línea",
+                  "delta": "45–75"
+                },
+                {
+                  "value": "1:1,41",
+                  "label": "Proporción ISO A4 (√2)",
+                  "delta": "Exacta"
+                }
+              ]
+            },
+            "chartPrimary": {
+              "id": "chartPrimary",
+              "label": "Gráfico Principal",
+              "locked": false,
+              "chartType": "bars",
+              "title": "Retención visual por sistema de retícula",
+              "subtitle": "Índice normalizado (base 0)",
+              "unit": "%",
+              "note": "Base 0 obligatoria (Lie Factor = 1.0 · síntesis didáctica).",
+              "series": [
+                {
+                  "label": "Modular 4×6",
+                  "value": 88,
+                  "highlight": true
+                },
+                {
+                  "label": "Brockmann",
+                  "value": 84
+                },
+                {
+                  "label": "Van de Graaf",
+                  "value": 79
+                },
+                {
+                  "label": "Marginalia",
+                  "value": 72
+                },
+                {
+                  "label": "Sin retícula",
+                  "value": 46
+                }
+              ]
+            },
+            "chartSecondary": {
+              "id": "chartSecondary",
+              "label": "Gráfico Secundario",
+              "locked": false,
+              "chartType": "isotype",
+              "title": "Preferencia en pruebas de lectura impresa",
+              "subtitle": "Lectores cada 10 participantes",
+              "unit": "%",
+              "note": "Inspirado en el lenguaje pictográfico ISOTYPE (O. Neurath).",
+              "series": [
+                {
+                  "label": "Claridad guía",
+                  "value": 92
+                },
+                {
+                  "label": "Ritmo vertical",
+                  "value": 81
+                },
+                {
+                  "label": "Contraste AA",
+                  "value": 87
+                },
+                {
+                  "label": "Blanco activo",
+                  "value": 74
+                }
+              ]
+            },
+            "dataTimeline": {
+              "id": "dataTimeline",
+              "label": "Cronología / Pasos",
+              "locked": false,
+              "title": "Evolución del diseño de información",
+              "steps": [
+                {
+                  "marker": "1928",
+                  "title": "Sistema ISOTYPE",
+                  "detail": "Otto Neurath formaliza pictogramas cuantitativos."
+                },
+                {
+                  "marker": "1961",
+                  "title": "Grid Systems",
+                  "detail": "Müller-Brockmann ordena la página por líneas base."
+                },
+                {
+                  "marker": "1983",
+                  "title": "Data-Ink Ratio",
+                  "detail": "Edward Tufte publica The Visual Display."
+                },
+                {
+                  "marker": "2012",
+                  "title": "Functional Art",
+                  "detail": "Alberto Cairo une rigor estadístico y narrativa."
+                }
+              ]
+            }
+          },
+          "currentSlots": {
+            "masthead": {
+              "c": 1,
+              "cs": 4,
+              "r": 1,
+              "rs": 1
+            },
+            "headline": {
+              "c": 1,
+              "cs": 4,
+              "r": 2,
+              "rs": 2
+            },
+            "heroImg": {
+              "c": 1,
+              "cs": 4,
+              "r": 4,
+              "rs": 3
+            }
+          }
+        },
+        {
+          "currentTemplateIndex": 1,
+          "mirrorHorizontal": true,
+          "modules": {
+            "masthead": {
+              "id": "masthead",
+              "label": "Cabecera",
+              "locked": false,
+              "pub": "CYBERNETICA",
+              "issue": "VOL. 58 — QUANTUM AI",
+              "date": "OCTUBRE 2026",
+              "meta": "LABORATORY LOG"
+            },
+            "headline": {
+              "id": "headline",
+              "label": "Titular",
+              "locked": false,
+              "text": "EL ORIGEN"
+            },
+            "deck": {
+              "id": "deck",
+              "label": "Bajada",
+              "locked": false,
+              "kicker": "PÁG. 02 / 08",
+              "text": "La transición de las interfaces gráficas tradicionales hacia entornos computacionales fluidos e inteligentes."
+            },
+            "heroImg": {
+              "id": "heroImg",
+              "label": "Foto Principal",
+              "locked": false,
+              "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/Babahoyo_en_el_Fen%C3%B3meno_del_Ni%C3%B1o.jpg/1280px-Babahoyo_en_el_Fen%C3%B3meno_del_Ni%C3%B1o.jpg?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+              "caption": "FIG. 03 — Babahoyo en el Fenómeno del Niño",
+              "credit": {
+                "title": "Babahoyo en el Fenómeno del Niño",
+                "author": "Etinar",
+                "license": "CC BY-SA 4.0",
+                "source": "https://commons.wikimedia.org/wiki/File:Babahoyo_en_el_Fen%C3%B3meno_del_Ni%C3%B1o.jpg"
+              }
+            },
+            "secondaryImg": {
+              "id": "secondaryImg",
+              "label": "Foto Secundaria",
+              "locked": false,
+              "url": "https://upload.wikimedia.org/wikipedia/commons/4/4d/Babylonokia.jpg?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+              "caption": "FIG. 04 — Babylonokia",
+              "credit": {
+                "title": "Babylonokia",
+                "author": "Karl Weingärtner (User:Kalligrafiemonk)",
+                "license": "CC BY-SA 4.0",
+                "source": "https://commons.wikimedia.org/wiki/File:Babylonokia.jpg"
+              }
+            },
+            "body1": {
+              "id": "body1",
+              "label": "Cuerpo de Texto",
+              "locked": false,
+              "customEdited": false,
+              "text": "El Niño es un fenómeno climático que comienza en el océano Pacífico ecuatorial, donde las aguas superficiales alcanzan temperaturas superiores a las habituales. Este calentamiento altera la circulación de los vientos y modifica los patrones de lluvia en diferentes partes del mundo. Aunque su origen se encuentra lejos de Sudamérica, sus efectos pueden sentirse en Argentina, influyendo en las precipitaciones, las temperaturas y la actividad económica."
+            },
+            "quote": {
+              "id": "quote",
+              "label": "Cita Destacada",
+              "locked": false,
+              "text": "«El clima funciona como un sistema conectado: lo que ocurre en un océano puede cambiar las condiciones de todo un continente.»",
+              "author": "CIENCIA CLIMÁTICA"
+            },
+            "colophon": {
+              "id": "colophon",
+              "label": "Colofón",
+              "locked": false,
+              "title": "FICHA TÉCNICA IA",
+              "text": "Modelos neuronales transformer multimodales ejecutados en clústeres de cómputo cuántico distribuido."
+            },
+            "kpiStrip": {
+              "id": "kpiStrip",
+              "label": "KPIs & Métricas",
+              "locked": false,
+              "title": "Indicadores clave de lectura editorial",
+              "items": [
+                {
+                  "value": "+34 %",
+                  "label": "Velocidad de escaneo",
+                  "delta": "↑ Tufte"
+                },
+                {
+                  "value": "62 ch",
+                  "label": "Medida óptima de línea",
+                  "delta": "45–75"
+                },
+                {
+                  "value": "1:1,41",
+                  "label": "Proporción ISO A4 (√2)",
+                  "delta": "Exacta"
+                }
+              ]
+            },
+            "chartPrimary": {
+              "id": "chartPrimary",
+              "label": "Gráfico Principal",
+              "locked": false,
+              "chartType": "bars",
+              "title": "Retención visual por sistema de retícula",
+              "subtitle": "Índice normalizado (base 0)",
+              "unit": "%",
+              "note": "Base 0 obligatoria (Lie Factor = 1.0 · síntesis didáctica).",
+              "series": [
+                {
+                  "label": "Modular 4×6",
+                  "value": 88,
+                  "highlight": true
+                },
+                {
+                  "label": "Brockmann",
+                  "value": 84
+                },
+                {
+                  "label": "Van de Graaf",
+                  "value": 79
+                },
+                {
+                  "label": "Marginalia",
+                  "value": 72
+                },
+                {
+                  "label": "Sin retícula",
+                  "value": 46
+                }
+              ]
+            },
+            "chartSecondary": {
+              "id": "chartSecondary",
+              "label": "Gráfico Secundario",
+              "locked": false,
+              "chartType": "isotype",
+              "title": "Preferencia en pruebas de lectura impresa",
+              "subtitle": "Lectores cada 10 participantes",
+              "unit": "%",
+              "note": "Inspirado en el lenguaje pictográfico ISOTYPE (O. Neurath).",
+              "series": [
+                {
+                  "label": "Claridad guía",
+                  "value": 92
+                },
+                {
+                  "label": "Ritmo vertical",
+                  "value": 81
+                },
+                {
+                  "label": "Contraste AA",
+                  "value": 87
+                },
+                {
+                  "label": "Blanco activo",
+                  "value": 74
+                }
+              ]
+            },
+            "dataTimeline": {
+              "id": "dataTimeline",
+              "label": "Cronología / Pasos",
+              "locked": false,
+              "title": "Evolución del diseño de información",
+              "steps": [
+                {
+                  "marker": "1928",
+                  "title": "Sistema ISOTYPE",
+                  "detail": "Otto Neurath formaliza pictogramas cuantitativos."
+                },
+                {
+                  "marker": "1961",
+                  "title": "Grid Systems",
+                  "detail": "Müller-Brockmann ordena la página por líneas base."
+                },
+                {
+                  "marker": "1983",
+                  "title": "Data-Ink Ratio",
+                  "detail": "Edward Tufte publica The Visual Display."
+                },
+                {
+                  "marker": "2012",
+                  "title": "Functional Art",
+                  "detail": "Alberto Cairo une rigor estadístico y narrativa."
+                }
+              ]
+            }
+          },
+          "currentSlots": {
+            "headline": {
+              "c": 1,
+              "cs": 4,
+              "r": 1,
+              "rs": 1
+            },
+            "heroImg": {
+              "c": 1,
+              "cs": 4,
+              "r": 2,
+              "rs": 2
+            },
+            "body1": {
+              "c": 1,
+              "cs": 4,
+              "r": 4,
+              "rs": 3
+            }
+          }
+        },
+        {
+          "currentTemplateIndex": 2,
+          "mirrorHorizontal": false,
+          "modules": {
+            "masthead": {
+              "id": "masthead",
+              "label": "Cabecera",
+              "locked": false,
+              "pub": "ALGO-GRAPHY",
+              "issue": "ISSUE 07 — SYNTHESIS",
+              "date": "EDICIÓN 2026",
+              "meta": "DIGITAL & PRINT"
+            },
+            "headline": {
+              "id": "headline",
+              "label": "Titular",
+              "locked": false,
+              "text": "UN CICLO GLOBAL"
+            },
+            "deck": {
+              "id": "deck",
+              "label": "Bajada",
+              "locked": false,
+              "kicker": "PÁG. 03 / 08",
+              "text": "Un ensayo riguroso sobre la preservación de la privacidad, la soberanía de datos y la ética del código abierto."
+            },
+            "heroImg": {
+              "id": "heroImg",
+              "label": "Foto Principal",
+              "locked": false,
+              "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Evan_%26_Greg_Spiridellis_of_JibJab.jpg/1280px-Evan_%26_Greg_Spiridellis_of_JibJab.jpg?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+              "caption": "FIG. 05 — Evan & Greg Spiridellis of JibJab",
+              "credit": {
+                "title": "Evan & Greg Spiridellis of JibJab",
+                "author": "Eric Chan from Hollywood, United States",
+                "license": "CC BY 2.0",
+                "source": "https://commons.wikimedia.org/wiki/File:Evan_%26_Greg_Spiridellis_of_JibJab.jpg"
+              }
+            },
+            "secondaryImg": {
+              "id": "secondaryImg",
+              "label": "Foto Secundaria",
+              "locked": false,
+              "url": "https://upload.wikimedia.org/wikipedia/commons/3/37/Even_Animals_Can_Get_RickRolled_%28cropped%29.jpg?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+              "caption": "FIG. 06 — Even Animals Can Get RickRolled (cropped)",
+              "credit": {
+                "title": "Even Animals Can Get RickRolled (cropped)",
+                "author": "Joseph Thornton",
+                "license": "CC BY-SA 2.0",
+                "source": "https://commons.wikimedia.org/wiki/File:Even_Animals_Can_Get_RickRolled_(cropped).jpg"
+              }
+            },
+            "body1": {
+              "id": "body1",
+              "label": "Cuerpo de Texto",
+              "locked": false,
+              "customEdited": false,
+              "text": "El Niño integra el fenómeno ENSO, una oscilación natural que presenta tres fases: El Niño, La Niña y neutral. Durante El Niño, los vientos alisios se debilitan y las aguas cálidas avanzan hacia el Pacífico central y oriental. Este proceso modifica la presión atmosférica y desplaza las zonas de formación de nubes y lluvias. Sus episodios pueden durar varios meses y variar considerablemente en intensidad."
+            },
+            "quote": {
+              "id": "quote",
+              "label": "Cita Destacada",
+              "locked": false,
+              "text": "«El Niño no es un evento aislado, sino una interacción permanente entre océano y atmósfera.»",
+              "author": "INVESTIGACIÓN METEOROLÓGICA"
+            },
+            "colophon": {
+              "id": "colophon",
+              "label": "Colofón",
+              "locked": false,
+              "title": "NOTAS DE PROTOCOLO",
+              "text": "Compilado bajo estándares abiertos de la web moderna. Microchips de arquitectura neuromórfica."
+            },
+            "kpiStrip": {
+              "id": "kpiStrip",
+              "label": "KPIs & Métricas",
+              "locked": false,
+              "title": "Indicadores clave de lectura editorial",
+              "items": [
+                {
+                  "value": "+34 %",
+                  "label": "Velocidad de escaneo",
+                  "delta": "↑ Tufte"
+                },
+                {
+                  "value": "62 ch",
+                  "label": "Medida óptima de línea",
+                  "delta": "45–75"
+                },
+                {
+                  "value": "1:1,41",
+                  "label": "Proporción ISO A4 (√2)",
+                  "delta": "Exacta"
+                }
+              ]
+            },
+            "chartPrimary": {
+              "id": "chartPrimary",
+              "label": "Gráfico Principal",
+              "locked": false,
+              "chartType": "bars",
+              "title": "Retención visual por sistema de retícula",
+              "subtitle": "Índice normalizado (base 0)",
+              "unit": "%",
+              "note": "Base 0 obligatoria (Lie Factor = 1.0 · síntesis didáctica).",
+              "series": [
+                {
+                  "label": "Modular 4×6",
+                  "value": 88,
+                  "highlight": true
+                },
+                {
+                  "label": "Brockmann",
+                  "value": 84
+                },
+                {
+                  "label": "Van de Graaf",
+                  "value": 79
+                },
+                {
+                  "label": "Marginalia",
+                  "value": 72
+                },
+                {
+                  "label": "Sin retícula",
+                  "value": 46
+                }
+              ]
+            },
+            "chartSecondary": {
+              "id": "chartSecondary",
+              "label": "Gráfico Secundario",
+              "locked": false,
+              "chartType": "isotype",
+              "title": "Preferencia en pruebas de lectura impresa",
+              "subtitle": "Lectores cada 10 participantes",
+              "unit": "%",
+              "note": "Inspirado en el lenguaje pictográfico ISOTYPE (O. Neurath).",
+              "series": [
+                {
+                  "label": "Claridad guía",
+                  "value": 92
+                },
+                {
+                  "label": "Ritmo vertical",
+                  "value": 81
+                },
+                {
+                  "label": "Contraste AA",
+                  "value": 87
+                },
+                {
+                  "label": "Blanco activo",
+                  "value": 74
+                }
+              ]
+            },
+            "dataTimeline": {
+              "id": "dataTimeline",
+              "label": "Cronología / Pasos",
+              "locked": false,
+              "title": "Evolución del diseño de información",
+              "steps": [
+                {
+                  "marker": "1928",
+                  "title": "Sistema ISOTYPE",
+                  "detail": "Otto Neurath formaliza pictogramas cuantitativos."
+                },
+                {
+                  "marker": "1961",
+                  "title": "Grid Systems",
+                  "detail": "Müller-Brockmann ordena la página por líneas base."
+                },
+                {
+                  "marker": "1983",
+                  "title": "Data-Ink Ratio",
+                  "detail": "Edward Tufte publica The Visual Display."
+                },
+                {
+                  "marker": "2012",
+                  "title": "Functional Art",
+                  "detail": "Alberto Cairo une rigor estadístico y narrativa."
+                }
+              ]
+            }
+          },
+          "currentSlots": {
+            "quote": {
+              "c": 1,
+              "cs": 4,
+              "r": 1,
+              "rs": 2
+            },
+            "body1": {
+              "c": 1,
+              "cs": 4,
+              "r": 3,
+              "rs": 4
+            }
+          }
+        },
+        {
+          "currentTemplateIndex": 1,
+          "mirrorHorizontal": true,
+          "modules": {
+            "masthead": {
+              "id": "masthead",
+              "label": "Cabecera",
+              "locked": false,
+              "pub": "NEURAL REVIEW",
+              "issue": "PAPER 102 — TENSOR CORE",
+              "date": "NOV. 2026",
+              "meta": "PEER REVIEWED • OPEN"
+            },
+            "headline": {
+              "id": "headline",
+              "label": "Titular",
+              "locked": false,
+              "text": "MÁS LLUVIAS"
+            },
+            "deck": {
+              "id": "deck",
+              "label": "Bajada",
+              "locked": false,
+              "kicker": "PÁG. 04 / 08",
+              "text": "Análisis sobre la convergencia de modelos masivos de lenguaje, agentes autónomos y diseño de sistemas complejos."
+            },
+            "heroImg": {
+              "id": "heroImg",
+              "label": "Foto Principal",
+              "locked": false,
+              "url": "https://upload.wikimedia.org/wikipedia/commons/5/5e/M2_tidal_constituent.jpg?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+              "caption": "FIG. 07 — M2 tidal constituent",
+              "credit": {
+                "title": "M2 tidal constituent",
+                "author": "R. Ray, NASA Goddard Space Flight Center, Jet Propulsion Laboratory, Scientific Visualizat",
+                "license": "Public domain",
+                "source": "https://commons.wikimedia.org/wiki/File:M2_tidal_constituent.jpg"
+              }
+            },
+            "secondaryImg": {
+              "id": "secondaryImg",
+              "label": "Foto Secundaria",
+              "locked": false,
+              "url": "https://upload.wikimedia.org/wikipedia/commons/2/2c/La_Tigresa_del_Oriente_-_Maracaibo.jpg?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+              "caption": "FIG. 08 — La Tigresa del Oriente - Maracaibo",
+              "credit": {
+                "title": "La Tigresa del Oriente - Maracaibo",
+                "author": "MusicologoVzla",
+                "license": "CC BY-SA 3.0",
+                "source": "https://commons.wikimedia.org/wiki/File:La_Tigresa_del_Oriente_-_Maracaibo.jpg"
+              }
+            },
+            "body1": {
+              "id": "body1",
+              "label": "Cuerpo de Texto",
+              "locked": false,
+              "customEdited": false,
+              "text": "En Argentina, uno de los efectos más conocidos de El Niño es el aumento de las precipitaciones en el centro y noreste del territorio. Regiones como el Litoral, la Mesopotamia y la provincia de Buenos Aires pueden registrar lluvias superiores a los promedios históricos. Este comportamiento favorece las crecidas de los grandes ríos y aumenta la posibilidad de inundaciones. Sin embargo, la intensidad de los impactos cambia en cada episodio."
+            },
+            "quote": {
+              "id": "quote",
+              "label": "Cita Destacada",
+              "locked": false,
+              "text": "«Las lluvias extraordinarias pueden convertirse en un problema cuando superan la capacidad del territorio para absorberlas.»",
+              "author": "OBSERVACIÓN CLIMÁTICA"
+            },
+            "colophon": {
+              "id": "colophon",
+              "label": "Colofón",
+              "locked": false,
+              "title": "FICHA TÉCNICA IA",
+              "text": "Modelos neuronales transformer multimodales ejecutados en clústeres de cómputo cuántico distribuido."
+            },
+            "kpiStrip": {
+              "id": "kpiStrip",
+              "label": "KPIs & Métricas",
+              "locked": false,
+              "title": "Indicadores clave de lectura editorial",
+              "items": [
+                {
+                  "value": "+34 %",
+                  "label": "Velocidad de escaneo",
+                  "delta": "↑ Tufte"
+                },
+                {
+                  "value": "62 ch",
+                  "label": "Medida óptima de línea",
+                  "delta": "45–75"
+                },
+                {
+                  "value": "1:1,41",
+                  "label": "Proporción ISO A4 (√2)",
+                  "delta": "Exacta"
+                }
+              ]
+            },
+            "chartPrimary": {
+              "id": "chartPrimary",
+              "label": "Gráfico Principal",
+              "locked": false,
+              "chartType": "bars",
+              "title": "Retención visual por sistema de retícula",
+              "subtitle": "Índice normalizado (base 0)",
+              "unit": "%",
+              "note": "Base 0 obligatoria (Lie Factor = 1.0 · síntesis didáctica).",
+              "series": [
+                {
+                  "label": "Modular 4×6",
+                  "value": 88,
+                  "highlight": true
+                },
+                {
+                  "label": "Brockmann",
+                  "value": 84
+                },
+                {
+                  "label": "Van de Graaf",
+                  "value": 79
+                },
+                {
+                  "label": "Marginalia",
+                  "value": 72
+                },
+                {
+                  "label": "Sin retícula",
+                  "value": 46
+                }
+              ]
+            },
+            "chartSecondary": {
+              "id": "chartSecondary",
+              "label": "Gráfico Secundario",
+              "locked": false,
+              "chartType": "isotype",
+              "title": "Preferencia en pruebas de lectura impresa",
+              "subtitle": "Lectores cada 10 participantes",
+              "unit": "%",
+              "note": "Inspirado en el lenguaje pictográfico ISOTYPE (O. Neurath).",
+              "series": [
+                {
+                  "label": "Claridad guía",
+                  "value": 92
+                },
+                {
+                  "label": "Ritmo vertical",
+                  "value": 81
+                },
+                {
+                  "label": "Contraste AA",
+                  "value": 87
+                },
+                {
+                  "label": "Blanco activo",
+                  "value": 74
+                }
+              ]
+            },
+            "dataTimeline": {
+              "id": "dataTimeline",
+              "label": "Cronología / Pasos",
+              "locked": false,
+              "title": "Evolución del diseño de información",
+              "steps": [
+                {
+                  "marker": "1928",
+                  "title": "Sistema ISOTYPE",
+                  "detail": "Otto Neurath formaliza pictogramas cuantitativos."
+                },
+                {
+                  "marker": "1961",
+                  "title": "Grid Systems",
+                  "detail": "Müller-Brockmann ordena la página por líneas base."
+                },
+                {
+                  "marker": "1983",
+                  "title": "Data-Ink Ratio",
+                  "detail": "Edward Tufte publica The Visual Display."
+                },
+                {
+                  "marker": "2012",
+                  "title": "Functional Art",
+                  "detail": "Alberto Cairo une rigor estadístico y narrativa."
+                }
+              ]
+            }
+          },
+          "currentSlots": {
+            "headline": {
+              "c": 1,
+              "cs": 4,
+              "r": 1,
+              "rs": 1
+            },
+            "heroImg": {
+              "c": 1,
+              "cs": 4,
+              "r": 2,
+              "rs": 2
+            },
+            "body1": {
+              "c": 1,
+              "cs": 4,
+              "r": 4,
+              "rs": 3
+            }
+          }
+        },
+        {
+          "currentTemplateIndex": 2,
+          "mirrorHorizontal": false,
+          "modules": {
+            "masthead": {
+              "id": "masthead",
+              "label": "Cabecera",
+              "locked": false,
+              "pub": "CYBERNETICA",
+              "issue": "VOL. 58 — QUANTUM AI",
+              "date": "OCTUBRE 2026",
+              "meta": "LABORATORY LOG"
+            },
+            "headline": {
+              "id": "headline",
+              "label": "Titular",
+              "locked": false,
+              "text": "EL CAMPO EN RIESGO"
+            },
+            "deck": {
+              "id": "deck",
+              "label": "Bajada",
+              "locked": false,
+              "kicker": "PÁG. 05 / 08",
+              "text": "La transición de las interfaces gráficas tradicionales hacia entornos computacionales fluidos e inteligentes."
+            },
+            "heroImg": {
+              "id": "heroImg",
+              "label": "Foto Principal",
+              "locked": false,
+              "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Logitech_Logimouse_Ball_1983.jpg/1280px-Logitech_Logimouse_Ball_1983.jpg?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+              "caption": "FIG. 09 — Logitech Logimouse Ball 1983",
+              "credit": {
+                "title": "Logitech Logimouse Ball 1983",
+                "author": "Swtpc6800 en:User:Swtpc6800 Michael Holley",
+                "license": "Public domain",
+                "source": "https://commons.wikimedia.org/wiki/File:Logitech_Logimouse_Ball_1983.jpg"
+              }
+            },
+            "secondaryImg": {
+              "id": "secondaryImg",
+              "label": "Foto Secundaria",
+              "locked": false,
+              "url": "https://upload.wikimedia.org/wikipedia/commons/4/4c/Lolcat.jpg?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+              "caption": "FIG. 10 — Lolcat",
+              "credit": {
+                "title": "Lolcat",
+                "author": "Mary Joanna",
+                "license": "CC BY-SA 4.0",
+                "source": "https://commons.wikimedia.org/wiki/File:Lolcat.jpg"
+              }
+            },
+            "body1": {
+              "id": "body1",
+              "label": "Cuerpo de Texto",
+              "locked": false,
+              "customEdited": false,
+              "text": "La agricultura argentina depende estrechamente de las condiciones meteorológicas. Durante episodios de El Niño, las lluvias abundantes pueden beneficiar algunos cultivos, pero también generar excesos de humedad, anegamientos y pérdidas de producción. La soja, el maíz y el trigo pueden enfrentar dificultades según la etapa de desarrollo y las condiciones del suelo. Los caminos rurales deteriorados y los campos inundados también complican la logística y el transporte de alimentos."
+            },
+            "quote": {
+              "id": "quote",
+              "label": "Cita Destacada",
+              "locked": false,
+              "text": "«El exceso de agua puede ser tan perjudicial para la producción como una sequía prolongada.»",
+              "author": "ANÁLISIS AGROCLIMÁTICO"
+            },
+            "colophon": {
+              "id": "colophon",
+              "label": "Colofón",
+              "locked": false,
+              "title": "NOTAS DE PROTOCOLO",
+              "text": "Compilado bajo estándares abiertos de la web moderna. Microchips de arquitectura neuromórfica."
+            },
+            "kpiStrip": {
+              "id": "kpiStrip",
+              "label": "KPIs & Métricas",
+              "locked": false,
+              "title": "Indicadores clave de lectura editorial",
+              "items": [
+                {
+                  "value": "+34 %",
+                  "label": "Velocidad de escaneo",
+                  "delta": "↑ Tufte"
+                },
+                {
+                  "value": "62 ch",
+                  "label": "Medida óptima de línea",
+                  "delta": "45–75"
+                },
+                {
+                  "value": "1:1,41",
+                  "label": "Proporción ISO A4 (√2)",
+                  "delta": "Exacta"
+                }
+              ]
+            },
+            "chartPrimary": {
+              "id": "chartPrimary",
+              "label": "Gráfico Principal",
+              "locked": false,
+              "chartType": "bars",
+              "title": "Retención visual por sistema de retícula",
+              "subtitle": "Índice normalizado (base 0)",
+              "unit": "%",
+              "note": "Base 0 obligatoria (Lie Factor = 1.0 · síntesis didáctica).",
+              "series": [
+                {
+                  "label": "Modular 4×6",
+                  "value": 88,
+                  "highlight": true
+                },
+                {
+                  "label": "Brockmann",
+                  "value": 84
+                },
+                {
+                  "label": "Van de Graaf",
+                  "value": 79
+                },
+                {
+                  "label": "Marginalia",
+                  "value": 72
+                },
+                {
+                  "label": "Sin retícula",
+                  "value": 46
+                }
+              ]
+            },
+            "chartSecondary": {
+              "id": "chartSecondary",
+              "label": "Gráfico Secundario",
+              "locked": false,
+              "chartType": "isotype",
+              "title": "Preferencia en pruebas de lectura impresa",
+              "subtitle": "Lectores cada 10 participantes",
+              "unit": "%",
+              "note": "Inspirado en el lenguaje pictográfico ISOTYPE (O. Neurath).",
+              "series": [
+                {
+                  "label": "Claridad guía",
+                  "value": 92
+                },
+                {
+                  "label": "Ritmo vertical",
+                  "value": 81
+                },
+                {
+                  "label": "Contraste AA",
+                  "value": 87
+                },
+                {
+                  "label": "Blanco activo",
+                  "value": 74
+                }
+              ]
+            },
+            "dataTimeline": {
+              "id": "dataTimeline",
+              "label": "Cronología / Pasos",
+              "locked": false,
+              "title": "Evolución del diseño de información",
+              "steps": [
+                {
+                  "marker": "1928",
+                  "title": "Sistema ISOTYPE",
+                  "detail": "Otto Neurath formaliza pictogramas cuantitativos."
+                },
+                {
+                  "marker": "1961",
+                  "title": "Grid Systems",
+                  "detail": "Müller-Brockmann ordena la página por líneas base."
+                },
+                {
+                  "marker": "1983",
+                  "title": "Data-Ink Ratio",
+                  "detail": "Edward Tufte publica The Visual Display."
+                },
+                {
+                  "marker": "2012",
+                  "title": "Functional Art",
+                  "detail": "Alberto Cairo une rigor estadístico y narrativa."
+                }
+              ]
+            }
+          },
+          "currentSlots": {
+            "quote": {
+              "c": 1,
+              "cs": 4,
+              "r": 1,
+              "rs": 2
+            },
+            "body1": {
+              "c": 1,
+              "cs": 4,
+              "r": 3,
+              "rs": 4
+            }
+          }
+        },
+        {
+          "currentTemplateIndex": 1,
+          "mirrorHorizontal": true,
+          "modules": {
+            "masthead": {
+              "id": "masthead",
+              "label": "Cabecera",
+              "locked": false,
+              "pub": "ALGO-GRAPHY",
+              "issue": "ISSUE 07 — SYNTHESIS",
+              "date": "EDICIÓN 2026",
+              "meta": "DIGITAL & PRINT"
+            },
+            "headline": {
+              "id": "headline",
+              "label": "Titular",
+              "locked": false,
+              "text": "CUYO Y LA SEQUÍA"
+            },
+            "deck": {
+              "id": "deck",
+              "label": "Bajada",
+              "locked": false,
+              "kicker": "PÁG. 06 / 08",
+              "text": "Un ensayo riguroso sobre la preservación de la privacidad, la soberanía de datos y la ética del código abierto."
+            },
+            "heroImg": {
+              "id": "heroImg",
+              "label": "Foto Principal",
+              "locked": false,
+              "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Spondylus_sp.%2C_Sea_Aquarium%2C_Bergen_aan_Zee%2C_the_Netherlands.jpg/1280px-Spondylus_sp.%2C_Sea_Aquarium%2C_Bergen_aan_Zee%2C_the_Netherlands.jpg?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+              "caption": "FIG. 11 — Spondylus sp., Sea Aquarium, Bergen aan Zee, the Netherlands",
+              "credit": {
+                "title": "Spondylus sp., Sea Aquarium, Bergen aan Zee, the Netherlands",
+                "author": "Bj.schoenmakers",
+                "license": "CC BY 4.0",
+                "source": "https://commons.wikimedia.org/wiki/File:Spondylus_sp.,_Sea_Aquarium,_Bergen_aan_Zee,_the_Netherlands.jpg"
+              }
+            },
+            "secondaryImg": {
+              "id": "secondaryImg",
+              "label": "Foto Secundaria",
+              "locked": false,
+              "url": "https://upload.wikimedia.org/wikipedia/commons/1/12/O_RLY.jpg?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+              "caption": "FIG. 12 — O RLY",
+              "credit": {
+                "title": "O RLY",
+                "author": "SPUI",
+                "license": "Public domain",
+                "source": "https://commons.wikimedia.org/wiki/File:O_RLY.jpg"
+              }
+            },
+            "body1": {
+              "id": "body1",
+              "label": "Cuerpo de Texto",
+              "locked": false,
+              "customEdited": false,
+              "text": "El impacto de El Niño no es uniforme en todo el país. En Cuyo, especialmente en San Juan y Mendoza, la relación entre este fenómeno y las precipitaciones es menos directa. La región depende principalmente del agua de deshielo de la cordillera y de la acumulación de nieve en los Andes. El Niño puede influir en las condiciones de nieve y lluvia, pero no garantiza mayores reservas hídricas. Por eso, el seguimiento de cada temporada resulta fundamental."
+            },
+            "quote": {
+              "id": "quote",
+              "label": "Cita Destacada",
+              "locked": false,
+              "text": "«En las regiones áridas, comprender la nieve cordillerana es tan importante como observar las lluvias.»",
+              "author": "CLIMATOLOGÍA DE CUYO"
+            },
+            "colophon": {
+              "id": "colophon",
+              "label": "Colofón",
+              "locked": false,
+              "title": "FICHA TÉCNICA IA",
+              "text": "Modelos neuronales transformer multimodales ejecutados en clústeres de cómputo cuántico distribuido."
+            },
+            "kpiStrip": {
+              "id": "kpiStrip",
+              "label": "KPIs & Métricas",
+              "locked": false,
+              "title": "Indicadores clave de lectura editorial",
+              "items": [
+                {
+                  "value": "+34 %",
+                  "label": "Velocidad de escaneo",
+                  "delta": "↑ Tufte"
+                },
+                {
+                  "value": "62 ch",
+                  "label": "Medida óptima de línea",
+                  "delta": "45–75"
+                },
+                {
+                  "value": "1:1,41",
+                  "label": "Proporción ISO A4 (√2)",
+                  "delta": "Exacta"
+                }
+              ]
+            },
+            "chartPrimary": {
+              "id": "chartPrimary",
+              "label": "Gráfico Principal",
+              "locked": false,
+              "chartType": "bars",
+              "title": "Retención visual por sistema de retícula",
+              "subtitle": "Índice normalizado (base 0)",
+              "unit": "%",
+              "note": "Base 0 obligatoria (Lie Factor = 1.0 · síntesis didáctica).",
+              "series": [
+                {
+                  "label": "Modular 4×6",
+                  "value": 88,
+                  "highlight": true
+                },
+                {
+                  "label": "Brockmann",
+                  "value": 84
+                },
+                {
+                  "label": "Van de Graaf",
+                  "value": 79
+                },
+                {
+                  "label": "Marginalia",
+                  "value": 72
+                },
+                {
+                  "label": "Sin retícula",
+                  "value": 46
+                }
+              ]
+            },
+            "chartSecondary": {
+              "id": "chartSecondary",
+              "label": "Gráfico Secundario",
+              "locked": false,
+              "chartType": "isotype",
+              "title": "Preferencia en pruebas de lectura impresa",
+              "subtitle": "Lectores cada 10 participantes",
+              "unit": "%",
+              "note": "Inspirado en el lenguaje pictográfico ISOTYPE (O. Neurath).",
+              "series": [
+                {
+                  "label": "Claridad guía",
+                  "value": 92
+                },
+                {
+                  "label": "Ritmo vertical",
+                  "value": 81
+                },
+                {
+                  "label": "Contraste AA",
+                  "value": 87
+                },
+                {
+                  "label": "Blanco activo",
+                  "value": 74
+                }
+              ]
+            },
+            "dataTimeline": {
+              "id": "dataTimeline",
+              "label": "Cronología / Pasos",
+              "locked": false,
+              "title": "Evolución del diseño de información",
+              "steps": [
+                {
+                  "marker": "1928",
+                  "title": "Sistema ISOTYPE",
+                  "detail": "Otto Neurath formaliza pictogramas cuantitativos."
+                },
+                {
+                  "marker": "1961",
+                  "title": "Grid Systems",
+                  "detail": "Müller-Brockmann ordena la página por líneas base."
+                },
+                {
+                  "marker": "1983",
+                  "title": "Data-Ink Ratio",
+                  "detail": "Edward Tufte publica The Visual Display."
+                },
+                {
+                  "marker": "2012",
+                  "title": "Functional Art",
+                  "detail": "Alberto Cairo une rigor estadístico y narrativa."
+                }
+              ]
+            }
+          },
+          "currentSlots": {
+            "headline": {
+              "c": 1,
+              "cs": 4,
+              "r": 1,
+              "rs": 1
+            },
+            "heroImg": {
+              "c": 1,
+              "cs": 4,
+              "r": 2,
+              "rs": 2
+            },
+            "body1": {
+              "c": 1,
+              "cs": 4,
+              "r": 4,
+              "rs": 3
+            }
+          }
+        },
+        {
+          "currentTemplateIndex": 2,
+          "mirrorHorizontal": false,
+          "modules": {
+            "masthead": {
+              "id": "masthead",
+              "label": "Cabecera",
+              "locked": false,
+              "pub": "NEURAL REVIEW",
+              "issue": "PAPER 102 — TENSOR CORE",
+              "date": "NOV. 2026",
+              "meta": "PEER REVIEWED • OPEN"
+            },
+            "headline": {
+              "id": "headline",
+              "label": "Titular",
+              "locked": false,
+              "text": "ANTICIPAR EL IMPACTO"
+            },
+            "deck": {
+              "id": "deck",
+              "label": "Bajada",
+              "locked": false,
+              "kicker": "PÁG. 07 / 08",
+              "text": "Análisis sobre la convergencia de modelos masivos de lenguaje, agentes autónomos y diseño de sistemas complejos."
+            },
+            "heroImg": {
+              "id": "heroImg",
+              "label": "Foto Principal",
+              "locked": false,
+              "url": "https://upload.wikimedia.org/wikipedia/commons/0/01/Shake_Weight.jpg?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+              "caption": "FIG. 13 — Shake Weight",
+              "credit": {
+                "title": "Shake Weight",
+                "author": "Flickr User: Herrea ; Artwork: Shake Weight",
+                "license": "CC BY 2.0",
+                "source": "https://commons.wikimedia.org/wiki/File:Shake_Weight.jpg"
+              }
+            },
+            "secondaryImg": {
+              "id": "secondaryImg",
+              "label": "Foto Secundaria",
+              "locked": false,
+              "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Wendy_Sulca_%282014%29.JPG/1280px-Wendy_Sulca_%282014%29.JPG?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+              "caption": "FIG. 14 — Wendy Sulca",
+              "credit": {
+                "title": "Wendy Sulca",
+                "author": "MusicologoVzla",
+                "license": "CC BY-SA 3.0",
+                "source": "https://commons.wikimedia.org/wiki/File:Wendy_Sulca_(2014).JPG"
+              }
+            },
+            "body1": {
+              "id": "body1",
+              "label": "Cuerpo de Texto",
+              "locked": false,
+              "customEdited": false,
+              "text": "La prevención es la principal herramienta frente a los efectos de El Niño. Los pronósticos estacionales permiten identificar tendencias y preparar respuestas ante posibles lluvias intensas. El mantenimiento de canales y desagües, la planificación urbana, los sistemas de alerta y el uso responsable del agua ayudan a reducir los riesgos. Productores, gobiernos y comunidades necesitan información actualizada para tomar decisiones. Aunque no es posible controlar el fenómeno, sí se pueden limitar sus consecuencias."
+            },
+            "quote": {
+              "id": "quote",
+              "label": "Cita Destacada",
+              "locked": false,
+              "text": "«Conocer los riesgos climáticos permite anticiparse y proteger vidas, recursos e infraestructura.»",
+              "author": "GESTIÓN AMBIENTAL"
+            },
+            "colophon": {
+              "id": "colophon",
+              "label": "Colofón",
+              "locked": false,
+              "title": "NOTAS DE PROTOCOLO",
+              "text": "Compilado bajo estándares abiertos de la web moderna. Microchips de arquitectura neuromórfica."
+            },
+            "kpiStrip": {
+              "id": "kpiStrip",
+              "label": "KPIs & Métricas",
+              "locked": false,
+              "title": "Indicadores clave de lectura editorial",
+              "items": [
+                {
+                  "value": "+34 %",
+                  "label": "Velocidad de escaneo",
+                  "delta": "↑ Tufte"
+                },
+                {
+                  "value": "62 ch",
+                  "label": "Medida óptima de línea",
+                  "delta": "45–75"
+                },
+                {
+                  "value": "1:1,41",
+                  "label": "Proporción ISO A4 (√2)",
+                  "delta": "Exacta"
+                }
+              ]
+            },
+            "chartPrimary": {
+              "id": "chartPrimary",
+              "label": "Gráfico Principal",
+              "locked": false,
+              "chartType": "bars",
+              "title": "Retención visual por sistema de retícula",
+              "subtitle": "Índice normalizado (base 0)",
+              "unit": "%",
+              "note": "Base 0 obligatoria (Lie Factor = 1.0 · síntesis didáctica).",
+              "series": [
+                {
+                  "label": "Modular 4×6",
+                  "value": 88,
+                  "highlight": true
+                },
+                {
+                  "label": "Brockmann",
+                  "value": 84
+                },
+                {
+                  "label": "Van de Graaf",
+                  "value": 79
+                },
+                {
+                  "label": "Marginalia",
+                  "value": 72
+                },
+                {
+                  "label": "Sin retícula",
+                  "value": 46
+                }
+              ]
+            },
+            "chartSecondary": {
+              "id": "chartSecondary",
+              "label": "Gráfico Secundario",
+              "locked": false,
+              "chartType": "isotype",
+              "title": "Preferencia en pruebas de lectura impresa",
+              "subtitle": "Lectores cada 10 participantes",
+              "unit": "%",
+              "note": "Inspirado en el lenguaje pictográfico ISOTYPE (O. Neurath).",
+              "series": [
+                {
+                  "label": "Claridad guía",
+                  "value": 92
+                },
+                {
+                  "label": "Ritmo vertical",
+                  "value": 81
+                },
+                {
+                  "label": "Contraste AA",
+                  "value": 87
+                },
+                {
+                  "label": "Blanco activo",
+                  "value": 74
+                }
+              ]
+            },
+            "dataTimeline": {
+              "id": "dataTimeline",
+              "label": "Cronología / Pasos",
+              "locked": false,
+              "title": "Evolución del diseño de información",
+              "steps": [
+                {
+                  "marker": "1928",
+                  "title": "Sistema ISOTYPE",
+                  "detail": "Otto Neurath formaliza pictogramas cuantitativos."
+                },
+                {
+                  "marker": "1961",
+                  "title": "Grid Systems",
+                  "detail": "Müller-Brockmann ordena la página por líneas base."
+                },
+                {
+                  "marker": "1983",
+                  "title": "Data-Ink Ratio",
+                  "detail": "Edward Tufte publica The Visual Display."
+                },
+                {
+                  "marker": "2012",
+                  "title": "Functional Art",
+                  "detail": "Alberto Cairo une rigor estadístico y narrativa."
+                }
+              ]
+            }
+          },
+          "currentSlots": {
+            "quote": {
+              "c": 1,
+              "cs": 4,
+              "r": 1,
+              "rs": 2
+            },
+            "body1": {
+              "c": 1,
+              "cs": 4,
+              "r": 3,
+              "rs": 4
+            }
+          }
+        },
+        null,
+        {
+          "currentTemplateIndex": 0,
+          "mirrorHorizontal": false,
+          "modules": {
+            "masthead": {
+              "id": "masthead",
+              "label": "Cabecera",
+              "locked": false,
+              "pub": "CLIMA EN FOCO",
+              "issue": "ISSUE 07 — SYNTHESIS",
+              "date": "EDICIÓN 2026",
+              "meta": "DIGITAL & PRINT"
+            },
+            "headline": {
+              "id": "headline",
+              "label": "Titular",
+              "locked": false,
+              "text": "EL NIÑO: CUANDO EL PACÍFICO CAMBIA EL DESTINO CLIMÁTICO DE ARGENTINA"
+            },
+            "deck": {
+              "id": "deck",
+              "label": "Bajada",
+              "locked": false,
+              "kicker": "REVERSO · CARTEL",
+              "text": "Un fenómeno oceánico de alcance mundial que modifica las lluvias, desafía la producción agrícola y pone a prueba la capacidad de prevención del país."
+            },
+            "heroImg": {
+              "id": "heroImg",
+              "label": "Foto Principal",
+              "locked": false,
+              "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Bolivia_entrega_segundo_env%C3%ADo_de_donaciones_para_damnificados_peruanos_%2833361145960%29.jpg/1280px-Bolivia_entrega_segundo_env%C3%ADo_de_donaciones_para_damnificados_peruanos_%2833361145960%29.jpg?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+              "caption": "FIG. 17 — Bolivia entrega segundo envío de donaciones para damnificados peruanos",
+              "credit": {
+                "title": "Bolivia entrega segundo envío de donaciones para damnificados peruanos",
+                "author": "Ministerio de Relaciones Exteriores from Perú",
+                "license": "CC BY-SA 2.0",
+                "source": "https://commons.wikimedia.org/wiki/File:Bolivia_entrega_segundo_env%C3%ADo_de_donaciones_para_damnificados_peruanos_(33361145960).jpg"
+              }
+            },
+            "secondaryImg": {
+              "id": "secondaryImg",
+              "label": "Foto Secundaria",
+              "locked": false,
+              "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Ni%C3%B1o_costero_%282016-2017%29.png/1280px-Ni%C3%B1o_costero_%282016-2017%29.png?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+              "caption": "FIG. 18 — Niño costero (2016-2017)",
+              "credit": {
+                "title": "Niño costero (2016-2017)",
+                "author": "Aspíllaga",
+                "license": "CC BY-SA 4.0",
+                "source": "https://commons.wikimedia.org/wiki/File:Ni%C3%B1o_costero_(2016-2017).png"
+              }
+            },
+            "body1": {
+              "id": "body1",
+              "label": "Cuerpo de Texto",
+              "locked": false,
+              "customEdited": false,
+              "text": "El Niño demuestra que ningún territorio está completamente aislado de los cambios del sistema climático global. Su influencia puede favorecer lluvias intensas en el centro y noreste argentino, provocar inundaciones y alterar los ciclos productivos. En Cuyo, sus efectos son más variables y requieren observar especialmente las condiciones de nieve en la cordillera. Comprender estas diferencias permite abandonar las generalizaciones y mejorar la planificación. La información científica, los pronósticos y la prevención son fundamentales para enfrentar un fenómeno natural que seguirá formando parte de la dinámica climática del planeta."
+            },
+            "quote": {
+              "id": "quote",
+              "label": "Cita Destacada",
+              "locked": false,
+              "text": "«La adaptación comienza cuando dejamos de reaccionar ante el clima y aprendemos a prepararnos para sus cambios.»",
+              "author": "DIVULGACIÓN CIENTÍFICA"
+            },
+            "colophon": {
+              "id": "colophon",
+              "label": "Colofón",
+              "locked": false,
+              "title": "NOTAS DE PROTOCOLO",
+              "text": "Compilado bajo estándares abiertos de la web moderna. Microchips de arquitectura neuromórfica."
+            },
+            "kpiStrip": {
+              "id": "kpiStrip",
+              "label": "KPIs & Métricas",
+              "locked": false,
+              "title": "Indicadores clave de lectura editorial",
+              "items": [
+                {
+                  "value": "+34 %",
+                  "label": "Velocidad de escaneo",
+                  "delta": "↑ Tufte"
+                },
+                {
+                  "value": "62 ch",
+                  "label": "Medida óptima de línea",
+                  "delta": "45–75"
+                },
+                {
+                  "value": "1:1,41",
+                  "label": "Proporción ISO A4 (√2)",
+                  "delta": "Exacta"
+                }
+              ]
+            },
+            "chartPrimary": {
+              "id": "chartPrimary",
+              "label": "Gráfico Principal",
+              "locked": false,
+              "chartType": "bars",
+              "title": "Retención visual por sistema de retícula",
+              "subtitle": "Índice normalizado (base 0)",
+              "unit": "%",
+              "note": "Base 0 obligatoria (Lie Factor = 1.0 · síntesis didáctica).",
+              "series": [
+                {
+                  "label": "Modular 4×6",
+                  "value": 88,
+                  "highlight": true
+                },
+                {
+                  "label": "Brockmann",
+                  "value": 84
+                },
+                {
+                  "label": "Van de Graaf",
+                  "value": 79
+                },
+                {
+                  "label": "Marginalia",
+                  "value": 72
+                },
+                {
+                  "label": "Sin retícula",
+                  "value": 46
+                }
+              ]
+            },
+            "chartSecondary": {
+              "id": "chartSecondary",
+              "label": "Gráfico Secundario",
+              "locked": false,
+              "chartType": "isotype",
+              "title": "Preferencia en pruebas de lectura impresa",
+              "subtitle": "Lectores cada 10 participantes",
+              "unit": "%",
+              "note": "Inspirado en el lenguaje pictográfico ISOTYPE (O. Neurath).",
+              "series": [
+                {
+                  "label": "Claridad guía",
+                  "value": 92
+                },
+                {
+                  "label": "Ritmo vertical",
+                  "value": 81
+                },
+                {
+                  "label": "Contraste AA",
+                  "value": 87
+                },
+                {
+                  "label": "Blanco activo",
+                  "value": 74
+                }
+              ]
+            },
+            "dataTimeline": {
+              "id": "dataTimeline",
+              "label": "Cronología / Pasos",
+              "locked": false,
+              "title": "Evolución del diseño de información",
+              "steps": [
+                {
+                  "marker": "1928",
+                  "title": "Sistema ISOTYPE",
+                  "detail": "Otto Neurath formaliza pictogramas cuantitativos."
+                },
+                {
+                  "marker": "1961",
+                  "title": "Grid Systems",
+                  "detail": "Müller-Brockmann ordena la página por líneas base."
+                },
+                {
+                  "marker": "1983",
+                  "title": "Data-Ink Ratio",
+                  "detail": "Edward Tufte publica The Visual Display."
+                },
+                {
+                  "marker": "2012",
+                  "title": "Functional Art",
+                  "detail": "Alberto Cairo une rigor estadístico y narrativa."
+                }
+              ]
+            }
+          },
+          "currentSlots": {
+            "masthead": {
+              "c": 1,
+              "cs": 4,
+              "r": 1,
+              "rs": 1
+            },
+            "headline": {
+              "c": 1,
+              "cs": 3,
+              "r": 2,
+              "rs": 2
+            },
+            "heroImg": {
+              "c": 1,
+              "cs": 3,
+              "r": 4,
+              "rs": 3
+            },
+            "deck": {
+              "c": 4,
+              "cs": 1,
+              "r": 2,
+              "rs": 2
+            },
+            "body1": {
+              "c": 4,
+              "cs": 1,
+              "r": 4,
+              "rs": 3
+            }
+          }
+        }
+      ]
+    },
+    "magazine": null,
+    "social": null,
+    "infographic": null,
+    "artDirection": {
+      "version": 1,
+      "specId": "ad_scientific_atlas_mxwvqa4s",
+      "conceptId": "scientific_atlas_1",
+      "conceptName": "Atlas Científico Contemporáneo",
+      "conceptSummary": "Retícula de alta precisión derivada de la línea base, módulos dedicados a KPIs, gráficos SVG y cronologías con rigurosa claridad.",
+      "mode": "zine",
+      "pageCount": 9,
+      "narrative": "data_story",
+      "pageRoles": [
+        "cover",
+        "opener",
+        "data_spread",
+        "feature",
+        "photo_essay",
+        "quote_feature",
+        "rest",
+        "closing",
+        "back"
+      ],
+      "referenceIds": [
+        "cat_news_design",
+        "cat_scientific_journal",
+        "cat_data_atlas"
+      ],
+      "generatedAt": 1797833639116
+    },
+    "riso": {
+      "enabled": true,
+      "inks": [
+        "fluo_orange",
+        "violet",
+        "fluo_pink"
+      ],
+      "offsetXMm": 0.3,
+      "offsetYMm": 0.4,
+      "opacity": 1,
+      "grain": true
+    },
+    "overprints": [],
+    "left": {
+      "currentTemplateIndex": 1,
+      "mirrorHorizontal": false,
+      "modules": {
+        "masthead": {
+          "id": "masthead",
+          "label": "Cabecera",
+          "locked": false,
+          "pub": "ARCHIVIO VISUAL",
+          "issue": "EDICIÓN N.º 42 — OTOÑO",
+          "date": "OCTUBRE 2026",
+          "meta": "A4 • ISSN 2049-3630"
+        },
+        "headline": {
+          "id": "headline",
+          "label": "Titular",
+          "locked": false,
+          "text": "LA ARQUITECTURA DEL ESPACIO IMPRESO"
+        },
+        "deck": {
+          "id": "deck",
+          "label": "Bajada",
+          "locked": false,
+          "kicker": "ENSAYO EDITORIAL",
+          "text": "Un recorrido por los sistemas de proporciones que transformaron la prensa moderna en una disciplina de precisión óptica."
+        },
+        "heroImg": {
+          "id": "heroImg",
+          "label": "Foto Principal",
+          "locked": false,
+          "bankId": "arq-cubo-berlin",
+          "caption": "FIG. 01 — Fachada angular, Berlín"
+        },
+        "secondaryImg": {
+          "id": "secondaryImg",
+          "label": "Foto Secundaria",
+          "locked": false,
+          "bankId": "arq-escalera-viena",
+          "caption": "FIG. 02 — Escalera monumental, Viena"
+        },
+        "body1": {
+          "id": "body1",
+          "label": "Cuerpo de Texto",
+          "locked": false,
+          "customEdited": false,
+          "text": "La estructuración modular de la página constituye el núcleo fundamental del diseño editorial contemporáneo. Cada columna responde a un cálculo milimétrico que regula tanto el flujo de lectura como la respiración visual. El uso riguroso de retículas previene la fatiga ocular y otorga a las publicaciones un rigor formal inquebrantable. Los márgenes y canales actúan como silencios musicales que separan los distintos movimientos de la información. Cuando el texto y la imagen convergen en coordenadas proporcionales, la página adquiere una monumentalidad atemporal. La eliminación de líneas huérfanas y el control estricto del espaciado garantizan una experiencia fluida."
+        },
+        "quote": {
+          "id": "quote",
+          "label": "Cita Destacada",
+          "locked": false,
+          "text": "«El sistema de retículas es una actitud que busca alcanzar la claridad dentro de la complejidad.»",
+          "author": "JOSEF MÜLLER-BROCKMANN"
+        },
+        "colophon": {
+          "id": "colophon",
+          "label": "Colofón",
+          "locked": false,
+          "title": "COLOFÓN & FICHA",
+          "text": "Compuesto en matriz modular ortogonal sobre pliego A4 (1:1.4142). Control estricto de huérfanas, viudas y ríos tipográficos."
+        },
+        "kpiStrip": {
+          "id": "kpiStrip",
+          "label": "KPIs & Métricas",
+          "locked": false,
+          "title": "Indicadores clave de lectura editorial",
+          "items": [
+            {
+              "value": "+34 %",
+              "label": "Velocidad de escaneo",
+              "delta": "↑ Tufte"
+            },
+            {
+              "value": "62 ch",
+              "label": "Medida óptima de línea",
+              "delta": "45–75"
+            },
+            {
+              "value": "1:1,41",
+              "label": "Proporción ISO A4 (√2)",
+              "delta": "Exacta"
+            }
+          ]
+        },
+        "chartPrimary": {
+          "id": "chartPrimary",
+          "label": "Gráfico Principal",
+          "locked": false,
+          "chartType": "bars",
+          "title": "Retención visual por sistema de retícula",
+          "subtitle": "Índice normalizado (base 0)",
+          "unit": "%",
+          "note": "Base 0 obligatoria (Lie Factor = 1.0 · síntesis didáctica).",
+          "series": [
+            {
+              "label": "Modular 4×6",
+              "value": 88,
+              "highlight": true
+            },
+            {
+              "label": "Brockmann",
+              "value": 84
+            },
+            {
+              "label": "Van de Graaf",
+              "value": 79
+            },
+            {
+              "label": "Marginalia",
+              "value": 72
+            },
+            {
+              "label": "Sin retícula",
+              "value": 46
+            }
+          ]
+        },
+        "chartSecondary": {
+          "id": "chartSecondary",
+          "label": "Gráfico Secundario",
+          "locked": false,
+          "chartType": "isotype",
+          "title": "Preferencia en pruebas de lectura impresa",
+          "subtitle": "Lectores cada 10 participantes",
+          "unit": "%",
+          "note": "Inspirado en el lenguaje pictográfico ISOTYPE (O. Neurath).",
+          "series": [
+            {
+              "label": "Claridad guía",
+              "value": 92
+            },
+            {
+              "label": "Ritmo vertical",
+              "value": 81
+            },
+            {
+              "label": "Contraste AA",
+              "value": 87
+            },
+            {
+              "label": "Blanco activo",
+              "value": 74
+            }
+          ]
+        },
+        "dataTimeline": {
+          "id": "dataTimeline",
+          "label": "Cronología / Pasos",
+          "locked": false,
+          "title": "Evolución del diseño de información",
+          "steps": [
+            {
+              "marker": "1928",
+              "title": "Sistema ISOTYPE",
+              "detail": "Otto Neurath formaliza pictogramas cuantitativos."
+            },
+            {
+              "marker": "1961",
+              "title": "Grid Systems",
+              "detail": "Müller-Brockmann ordena la página por líneas base."
+            },
+            {
+              "marker": "1983",
+              "title": "Data-Ink Ratio",
+              "detail": "Edward Tufte publica The Visual Display."
+            },
+            {
+              "marker": "2012",
+              "title": "Functional Art",
+              "detail": "Alberto Cairo une rigor estadístico y narrativa."
+            }
+          ]
+        }
+      },
+      "currentSlots": {
+        "masthead": {
+          "c": 2,
+          "cs": 3,
+          "r": 1,
+          "rs": 1
+        },
+        "headline": {
+          "c": 2,
+          "cs": 3,
+          "r": 2,
+          "rs": 1
+        },
+        "deck": {
+          "c": 2,
+          "cs": 3,
+          "r": 5,
+          "rs": 1
+        },
+        "heroImg": {
+          "c": 2,
+          "cs": 3,
+          "r": 3,
+          "rs": 2
+        },
+        "secondaryImg": {
+          "c": 1,
+          "cs": 1,
+          "r": 1,
+          "rs": 2
+        },
+        "body1": {
+          "c": 2,
+          "cs": 2,
+          "r": 6,
+          "rs": 1
+        },
+        "quote": {
+          "c": 1,
+          "cs": 1,
+          "r": 3,
+          "rs": 2
+        },
+        "colophon": {
+          "c": 4,
+          "cs": 1,
+          "r": 6,
+          "rs": 1
+        }
+      },
+      "overprints": []
+    }
+  }
+}

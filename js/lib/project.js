@@ -167,6 +167,23 @@
         return Object.keys(out).length ? out : null;
     }
 
+    const OVERHANG_SIDES = ['t', 'r', 'b', 'l'];
+    const MAX_OVERHANG = 600;
+
+    /** Cuánto invade un módulo el margen de la hoja por cada lado (px de diseño, enteros ≥ 0). null si no invade nada. */
+    function sanitizeOverhang(input) {
+        if (!isPlainObject(input)) return null;
+        const out = {};
+        for (const side of OVERHANG_SIDES) {
+            const v = input[side];
+            if (v === undefined || v === 0) continue;
+            if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) return null;
+            const n = Math.min(MAX_OVERHANG, Math.round(v));
+            if (n > 0) out[side] = n;
+        }
+        return Object.keys(out).length ? out : null;
+    }
+
     function sanitizeModule(key, input, warn) {
         const out = {};
         if (!isPlainObject(input)) {
@@ -198,6 +215,11 @@
             else warn(`${key}.locked ignorado: debe ser booleano`);
         }
         if (key === 'body1' && typeof input.customEdited === 'boolean') out.customEdited = input.customEdited;
+        if (hasOwn(input, 'overhang')) {
+            const oh = sanitizeOverhang(input.overhang);
+            if (oh) out.overhang = oh;
+            else if (input.overhang !== null) warn(`${key}.overhang ignorado: valores no válidos`);
+        }
         if (hasOwn(input, 'style')) {
             const style = sanitizeBlockStyle(input.style, (m) => warn(key + '.' + m));
             if (style) out.style = style;
@@ -1083,6 +1105,28 @@
         return { c: left, cs: right - left + 1, r: top, rs: bottom - top + 1 };
     }
 
+    /**
+     * El margen solo se puede invadir por los lados del módulo que tocan el borde de la retícula: un módulo que ya no
+     * llega al borde pierde ese lado. Devuelve {t,r,b,l} (solo los lados con valor) o null.
+     */
+    function normalizeOverhang(slot, over, cols, rows) {
+        const o = sanitizeOverhang(over);
+        if (!o || !slot) return null;
+        const out = {};
+        if (o.t && slot.r === 1) out.t = o.t;
+        if (o.b && slot.r + slot.rs - 1 === rows) out.b = o.b;
+        if (o.l && slot.c === 1) out.l = o.l;
+        if (o.r && slot.c + slot.cs - 1 === cols) out.r = o.r;
+        return Object.keys(out).length ? out : null;
+    }
+
+    /** Distancia (px, entera) que el puntero ha pasado del borde de la retícula hacia el borde de la hoja, acotada. */
+    function overhangAmount(pointer, edge, max, dir) {
+        const d = Math.round(dir * (pointer - edge));
+        if (!Number.isFinite(d)) return 0;
+        return Math.max(0, Math.min(Math.max(0, Math.round(max)), d));
+    }
+
     function slotsOverlap(a, b) {
         return a.c < b.c + b.cs && b.c < a.c + a.cs && a.r < b.r + b.rs && b.r < a.r + a.rs;
     }
@@ -1319,6 +1363,9 @@
         TEXT_ALIGNS,
         normalizeHex,
         sanitizeProject,
+        sanitizeOverhang,
+        normalizeOverhang,
+        overhangAmount,
         ZINE_PANEL_COUNT,
         BLOCK_FONTS,
         sanitizeBlockStyle,

@@ -489,6 +489,15 @@ function renderPage(page, firstRects = null) {
         cell.setAttribute('data-rect-key', `${page}:${key}`);
         cell.style.gridColumn = `${slot.c} / span ${slot.cs}`;
         cell.style.gridRow = `${slot.r} / span ${slot.rs}`;
+        // Estirado a mano hasta el borde de la hoja: el módulo invade el margen por los lados que tocan la retícula.
+        const oh = typeof normalizeOverhang === 'function' ? normalizeOverhang(slot, mod.overhang, state.cols, state.rows) : null;
+        if (oh) {
+            if (oh.t) cell.style.marginTop = -oh.t + 'px';
+            if (oh.b) cell.style.marginBottom = -oh.b + 'px';
+            if (oh.l) cell.style.marginLeft = -oh.l + 'px';
+            if (oh.r) cell.style.marginRight = -oh.r + 'px';
+            cell.setAttribute('data-overhang', '1');
+        }
         if (brutalist) {
             if (!mod.style || !mod.style.bg) cell.style.background = colors.paper;
             if (!mod.style || mod.style.pad === undefined) cell.style.padding = '6px';

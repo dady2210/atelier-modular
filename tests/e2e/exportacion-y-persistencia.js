@@ -85,19 +85,17 @@ const check = (name, cond, extra = '') => { (cond ? pass++ : fail++); console.lo
         check('recarga conserva texto editado limpio', after.head === 'Titular persistente de prueba', after.head);
         check('historial arranca limpio tras recargar', after.histBtn === true);
 
-        // Intercambio con módulo bloqueado
+        // Intercambio a mano: funciona aunque haya candado y deja ambos módulos fijados
         const dd = JSON.parse(await ev(`(() => {
             const keys = Object.keys(state.currentSlots);
             const [a, bKey] = keys;
             state.modules[a].locked = true;
+            state.modules[bKey].locked = false;
             const before = JSON.stringify(state.currentSlots);
             swapModuleSlots('right', a, bKey);
-            const lockedKept = before === JSON.stringify(state.currentSlots);
-            state.modules[a].locked = false;
-            swapModuleSlots('right', a, bKey);
-            return JSON.stringify({ lockedKept, swapped: before !== JSON.stringify(state.currentSlots) });
+            return JSON.stringify({ swapped: before !== JSON.stringify(state.currentSlots), bothLocked: !!(state.modules[a].locked && state.modules[bKey].locked) });
         })()`));
-        check('un módulo bloqueado no se intercambia', dd.lockedKept && dd.swapped, JSON.stringify(dd));
+        check('un módulo con candado se intercambia a mano y ambos quedan fijados', dd.swapped && dd.bothLocked, JSON.stringify(dd));
 
         check('sin errores en las pruebas', b.errors().length === 0, JSON.stringify(b.errors()));
     } catch (e) {

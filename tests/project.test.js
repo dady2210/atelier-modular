@@ -6,7 +6,8 @@ const vm = require('node:vm');
 const {
     MODULE_KEYS, sanitizeProject, createHistory, buildThemeTexts, normalizeHex, computeTemplateSlots,
     DESIGN_KEYS, extractDesign, sanitizeDesign, stableStringify, sanitizeFavorites,
-    trackAt, trackSpan, moveSlot, resizeSlot, slotsOverlap, slotsEqual, countDesignCombinations, FONT_PAIRS
+    trackAt, trackSpan, moveSlot, resizeSlot, slotsOverlap, slotsEqual, countDesignCombinations, FONT_PAIRS,
+    sanitizeOverhang, normalizeOverhang, overhangAmount
 } = require('../js/lib/project.js');
 
 // Los archivos de datos son scripts del navegador (const globales): se evalúan en un contexto aislado.
@@ -687,4 +688,47 @@ test('bankId no admite tipos que no sean texto ni identificadores largos', () =>
         doc.modules.heroImg.bankId = bad;
         assert.equal(sanitizeProject(doc, CTX).state.modules.heroImg.bankId, undefined, JSON.stringify(bad));
     }
+});
+
+// ---- Módulos estirados hasta el borde de la hoja (overhang) ------------------------------------------------------------
+
+test('sanitizeOverhang: enteros no negativos por lado, acotados, y null si no invade nada', () => {
+    assert.deepEqual(sanitizeOverhang({ b: 28.4, t: 0 }), { b: 28 });
+    assert.equal(sanitizeOverhang({ b: 0 }), null);
+    assert.equal(sanitizeOverhang({}), null);
+    assert.equal(sanitizeOverhang(null), null);
+    assert.equal(sanitizeOverhang({ b: -5 }), null);
+    assert.equal(sanitizeOverhang({ b: '10' }), null);
+    assert.equal(sanitizeOverhang({ b: 99999 }).b, 600);
+    assert.equal(sanitizeOverhang([1, 2]), null);
+});
+
+test('normalizeOverhang: solo se invade el margen por los lados que tocan el borde de la retícula', () => {
+    const last = { c: 1, cs: 4, r: 6, rs: 1 };
+    assert.deepEqual(normalizeOverhang(last, { b: 30, t: 10, l: 5, r: 7 }, 4, 6), { b: 30, l: 5, r: 7 });
+    assert.equal(normalizeOverhang({ c: 1, cs: 4, r: 5, rs: 1 }, { b: 30 }, 4, 6), null, 'ya no llega a la última fila');
+    assert.deepEqual(normalizeOverhang({ c: 2, cs: 1, r: 1, rs: 2 }, { t: 12, b: 8 }, 4, 6), { t: 12 });
+    assert.deepEqual(normalizeOverhang({ c: 1, cs: 4, r: 3, rs: 4 }, { b: 9 }, 4, 6), { b: 9 }, 'rs que llega a la fila 6');
+    assert.equal(normalizeOverhang(last, null, 4, 6), null);
+});
+
+test('overhangAmount: distancia pasada del borde, acotada por la holgura hasta el borde de la hoja', () => {
+    assert.equal(overhangAmount(250, 230, 48, 1), 20);
+    assert.equal(overhangAmount(500, 230, 48, 1), 48, 'no pasa del borde de la hoja');
+    assert.equal(overhangAmount(200, 230, 48, 1), 0, 'dentro de la retícula no invade');
+    assert.equal(overhangAmount(5, 20, 20, -1), 15, 'hacia arriba');
+    assert.equal(overhangAmount(-30, 20, 20, -1), 20);
+    assert.equal(overhangAmount(NaN, 20, 20, 1), 0);
+});
+
+test('sanitizeProject conserva overhang válido y descarta el inválido con aviso', () => {
+    const doc = validDoc();
+    doc.modules.headline.overhang = { b: 20 };
+    doc.modules.heroImg.overhang = { b: -3 };
+    const r = sanitizeProject(doc, CTX);
+    assert.deepEqual(r.state.modules.headline.overhang, { b: 20 });
+    assert.equal(r.state.modules.heroImg.overhang, undefined);
+    assert.ok(r.warnings.some(w => w.includes('overhang')));
+    const again = sanitizeProject(JSON.parse(JSON.stringify({ ...doc, modules: r.state.modules })), CTX);
+    assert.deepEqual(again.state.modules.headline.overhang, { b: 20 }, 'estable al repetir el ciclo');
 });

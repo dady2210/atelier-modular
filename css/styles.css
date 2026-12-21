@@ -687,6 +687,7 @@ body:not(.presenting) #present-caption { display: none; }
     background: rgba(0, 0, 0, 0.78); color: #fff; font: calc(9px * var(--ui-scale, 1))/1.4 'JetBrains Mono', monospace; white-space: nowrap;
 }
 .module-ghost.is-overlap { border-color: #f43f5e; background: rgba(244, 63, 94, 0.14); }
+.module-ghost.is-margin { border-color: #f59e0b; background: rgba(245, 158, 11, 0.14); }
 body.layout-dragging, body.layout-dragging * { user-select: none !important; }
 body.layout-dragging[data-drag-cursor="grabbing"], body.layout-dragging[data-drag-cursor="grabbing"] * { cursor: grabbing !important; }
 body.layout-dragging[data-drag-cursor="se"], body.layout-dragging[data-drag-cursor="se"] *, body.layout-dragging[data-drag-cursor="nw"], body.layout-dragging[data-drag-cursor="nw"] * { cursor: nwse-resize !important; }
