@@ -1761,7 +1761,7 @@
                         <input id="ad-topic" type="text" placeholder="Tema central (ej. Energía solar, Bauhaus…)" class="bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-[11px] text-zinc-100 outline-none focus:border-amber-500">
                         <input id="ad-title" type="text" placeholder="Titular principal (opcional)" class="md:col-span-2 bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-[11px] text-zinc-100 outline-none focus:border-amber-500">
                         <div class="flex gap-1.5">
-                            <select id="ad-mode" aria-label="Modo de publicación" class="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1.5 text-[10.5px] text-zinc-100 outline-none focus:border-amber-500">
+                            <select id="ad-mode" aria-label="Modo de publicación" onchange="onAdModeChange(this.value)" class="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1.5 text-[10.5px] text-zinc-100 outline-none focus:border-amber-500">
                                 <option value="magazine">Revista (2–16)</option>
                                 <option value="editorial">Editorial (1–2)</option>
                                 <option value="zine">Fanzine (9)</option>
@@ -1773,7 +1773,7 @@
                     </div>
                     <textarea id="ad-raw-text" rows="3" placeholder="Pega aquí textos, estadísticas (ej. Adopción: 72%), citas («...» — AUTOR) e hitos (2024 — Lanzamiento)…" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-[11px] text-zinc-100 outline-none focus:border-amber-500 leading-relaxed"></textarea>
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
-                        <select id="ad-format" aria-label="Formato de papel" class="bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-[10.5px] text-zinc-200">
+                        <select id="ad-format" aria-label="Formato de papel" onchange="onAdFormatChange()" class="bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-[10.5px] text-zinc-200">
                             <option value="a4">A4 (210 × 297 mm)</option>
                             <option value="a3">A3 (297 × 420 mm)</option>
                             <option value="a5">A5 (148 × 210 mm)</option>

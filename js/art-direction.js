@@ -3,6 +3,7 @@
 // Toda la lógica creativa y de validación vive en js/lib/art-director.js y js/lib/design-spec.js.
 
 const adState = {
+    formatTouched: false,
     autoFix: true,
     pendingSigs: new Set(),
     review: null,
@@ -49,6 +50,7 @@ function openArtDirectionModal() {
         else if (typeof socialActive === 'function' && socialActive()) modeSel.value = 'social';
         else if (typeof zineActive === 'function' && zineActive()) modeSel.value = 'zine';
         else if (typeof infographicActive === 'function' && infographicActive()) modeSel.value = 'infographic';
+        syncAdFormatToMode(modeSel.value);
     }
     const rawEl = document.getElementById('ad-raw-text');
     if (rawEl && !rawEl.value.trim()) loadEditorContentIntoArtDirection({ silent: true });
@@ -106,6 +108,54 @@ function loadEditorContentIntoArtDirection(opts = {}) {
     }
     if (rawEl) rawEl.value = chunks.filter(Boolean).join('\n\n');
     if (!opts.silent && typeof showToast === 'function') showToast('Contenido actual cargado en Dirección de Arte');
+}
+
+/** Formato de papel típico de cada modo, y los formatos que admite sin que el usuario tenga que cambiarlos. */
+const AD_MODE_FORMAT = { magazine: 'a4', editorial: 'a4', zine: 'a7', social: 'ig_portrait', infographic: 'a4' };
+const AD_MODE_FORMATS_OK = {
+    zine: ['a7', 'a5', 'a4'],
+    social: ['ig_portrait', 'ig_story', 'square'],
+    magazine: ['a4', 'a3', 'a5', 'letter', 'square', 'a4l', 'a3l'],
+    editorial: ['a4', 'a3', 'a5', 'letter', 'square', 'a4l', 'a3l'],
+    infographic: null // admite cualquiera
+};
+
+/**
+ * Al cambiar de modo, el formato de papel pasa solo al típico del modo (fanzine → A7, redes → Instagram 4:5…).
+ * Si el usuario ya eligió un formato a mano y sigue siendo válido para el nuevo modo, se respeta.
+ */
+function syncAdFormatToMode(mode) {
+    const sel = document.getElementById('ad-format');
+    if (!sel) return;
+    const def = AD_MODE_FORMAT[mode] || 'a4';
+    const ok = AD_MODE_FORMATS_OK[mode];
+    const keep = adState.formatTouched && (!ok || ok.includes(sel.value));
+    if (!keep) { sel.value = def; adState.formatTouched = false; }
+}
+
+/** Hay propuestas importadas de una IA externa: no se regeneran al cambiar de modo o de formato. */
+function adHasExternalProposals() {
+    return adState.proposals.some(p => typeof p.id === 'string' && p.id.startsWith('ext_'));
+}
+
+function onAdModeChange(mode) {
+    syncAdFormatToMode(mode);
+    if (!adState.analysis) return;
+    if (adHasExternalProposals()) {
+        // Se conservan las propuestas importadas; el análisis y el plan se rehacen con el nuevo modo.
+        adState.analysis = analyzeEditorialContent(readAdInputForm());
+        rebuildPreviewSpec();
+        renderArtDirectionState();
+    } else {
+        runContentAnalysis({ silent: true });
+    }
+}
+
+function onAdFormatChange() {
+    adState.formatTouched = true;
+    if (!adState.analysis) return;
+    rebuildPreviewSpec();
+    renderArtDirectionState();
 }
 
 function readAdInputForm() {
