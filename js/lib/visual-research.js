@@ -7,6 +7,8 @@
 //                             Es lo único que alimenta al Director de Arte y al Composition Engine.
 // El catálogo base contiene PRINCIPIOS generales de tradiciones de diseño, no obras concretas ni reproducciones. Las referencias
 // propias del usuario (imágenes) se analizan en local: solo se conservan los números y la miniatura, y su licencia queda anotada.
+// SESIÓN DE ESTUDIO: el usuario elige una tradición de diseño, se genera un prompt para una IA externa y la respuesta (principios
+// abstractos en JSON) se importa como referencias «pendientes». Solo las que el usuario aprueba llegan al Director de Arte.
 (function (root, factory) {
     const isNode = typeof module === 'object' && module.exports;
     const api = factory(isNode ? require('./chameleon.js') : root, isNode ? require('./text.js') : root);
@@ -426,6 +428,24 @@
         return base;
     }
 
+    /** Estado de una referencia que viene de una sesión de estudio: pendiente de aprobar o aprobada por el usuario. */
+    function sanitizeStudy(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        return {
+            status: raw.status === 'approved' ? 'approved' : 'pending',
+            topic: cleanStr(raw.topic, 120),
+            confidence: ['high', 'medium', 'low'].includes(raw.confidence) ? raw.confidence : 'medium',
+            caveats: cleanStr(raw.caveats, 300),
+            corrections: Array.isArray(raw.corrections) ? raw.corrections.map(c => cleanStr(c, 120)).filter(Boolean).slice(0, 8) : [],
+            importedAt: Number.isFinite(raw.importedAt) ? raw.importedAt : Date.now()
+        };
+    }
+
+    /** true si la referencia no viene de un estudio o ya fue aprobada: solo esas pueden influir en el Director de Arte. */
+    function isUsableReference(ref) {
+        return !(ref && ref.study && ref.study.status !== 'approved');
+    }
+
     /**
      * Valida y normaliza un registro de referencia del usuario. Exige título y devuelve `provenance.complete` según haya
      * fuente y licencia declaradas. Nunca acepta HTML: todo son cadenas limpias y URLs http(s).
@@ -456,6 +476,10 @@
             thumb,
             analysis
         };
+        const summary = cleanStr(raw.summary, 240);
+        if (summary) record.summary = summary;
+        const study = sanitizeStudy(raw.study);
+        if (study) record.study = study;
         record.pattern = sanitizePattern(Object.assign({}, raw.pattern, { name: raw.pattern && raw.pattern.name ? raw.pattern.name : title, publicationType: record.publicationType }), id);
         record.provenance = describeProvenance(record);
         return record;
@@ -520,7 +544,7 @@
         const c = content || {};
         const limit = clamp(parseInt(opts.limit, 10) || 3, 1, 8);
         const lib = Array.isArray(library) && library.length ? library : catalogReferences();
-        const scored = lib.map(ref => {
+        const scored = lib.filter(isUsableReference).map(ref => {
             let score = 40;
             const why = [];
             const fit = ref.fit;
@@ -571,7 +595,7 @@
 
     /** Forma mínima que consume el Director de Arte (`referencePatterns`). */
     function toDirectorPatterns(refs) {
-        return (Array.isArray(refs) ? refs : []).filter(r => r && r.pattern).map(r => ({
+        return (Array.isArray(refs) ? refs : []).filter(r => r && r.pattern && isUsableReference(r)).map(r => ({
             id: r.id,
             name: r.pattern.name || r.title,
             origin: r.origin,
@@ -584,7 +608,173 @@
         }));
     }
 
+    // ---- Sesión de estudio con una IA externa ------------------------------------------------------------------------------
+    const STUDY_TOPICS = [
+        'Estilo Tipográfico Internacional (suizo)', 'Müller-Brockmann y la retícula', 'Bauhaus y Nueva Tipografía', 'Constructivismo ruso',
+        'Diseño de revistas de moda de autor', 'Diseño informativo y periodístico', 'Publicación científica contemporánea', 'Posmodernismo y Memphis',
+        'Brutalismo gráfico y web', 'Fanzine fotocopiado y punk', 'Risografía y tintas planas', 'Cartelería polaca', 'Diseño de catálogos de arte',
+        'Tipografía experimental', 'Diagramación de libros de fotografía', 'Infografía de atlas y cartografía'
+    ];
+    const HIERARCHIES = ['single_dominant', 'two_tier', 'multi_level', 'flat'];
+    const IMAGE_TREATMENTS = ['none', 'normal', 'bw_high_contrast', 'duotone'];
+    const MAX_STUDY_PATTERNS = 8;
+
+    /** Hash corto y estable (FNV-1a) para que reimportar el mismo principio lo reemplace en vez de duplicarlo. */
+    function shortHash(str) {
+        let h = 0x811c9dc5;
+        for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+        return h.toString(36);
+    }
+
+    /** Prompt para que una IA externa describa los principios abstractos de una tradición de diseño. */
+    function buildStudyPrompt(opts = {}) {
+        const topic = cleanStr(opts.topic, 120) || 'Estilo Tipográfico Internacional (suizo)';
+        const type = PUBLICATION_TYPES.includes(opts.publicationType) ? opts.publicationType : 'magazine';
+        const count = clamp(parseInt(opts.count, 10) || 4, 1, MAX_STUDY_PATTERNS);
+        return [
+            'Eres un historiador y director de arte editorial. Responde ÚNICAMENTE con JSON válido (sin markdown ni texto extra).',
+            `Tema de estudio: "${topic}". Tipo de publicación al que se aplicará: ${PUBLICATION_TYPE_LABELS[type]}.`,
+            `Describe ${count} PRINCIPIOS DE COMPOSICIÓN distintos y reutilizables de esta tradición.`,
+            'Reglas: no cites obras, portadas ni textos concretos; no reproduzcas nada con derechos de autor; habla de principios generales.',
+            'Sé honesto: si algo no lo sabes con seguridad, baja "confidence" a "low" y explícalo en "caveats". No inventes datos ni autores.',
+            'Usa EXACTAMENTE estos valores permitidos (cualquier otro se corregirá y se te avisará):',
+            `  gridFamily: ${GRID_FAMILIES.join(' | ')}`,
+            `  density: ${DENSITIES.join(' | ')}`,
+            `  hierarchy: ${HIERARCHIES.join(' | ')}`,
+            `  imageTreatment: ${IMAGE_TREATMENTS.join(' | ')}`,
+            `  composeTags (prefer y avoid): ${COMPOSE_TAGS.join(' | ')}`,
+            'Estructura exacta de la respuesta:',
+            JSON.stringify({
+                topic,
+                patterns: [{
+                    name: 'Nombre corto del principio',
+                    summary: 'Una frase: qué resuelve y cómo',
+                    tradition: 'Escuela o corriente',
+                    publicationType: type,
+                    gridFamily: 'modular',
+                    columns: 4,
+                    density: 'balanced',
+                    whitespace: 0.3,
+                    hierarchy: 'single_dominant',
+                    photoShare: 0.35,
+                    asymmetry: 0.15,
+                    imageTreatment: 'normal',
+                    paletteTraits: { contrast: 'high | medium | low', saturation: 'high | medium | low', mood: 'palabra', accents: 1 },
+                    graphicDevices: ['rules', 'folios'],
+                    composeTags: { prefer: ['grid'], avoid: ['giant'] },
+                    typographyHint: 'Qué tipo de tipografía y cómo se usa',
+                    rules: ['Regla 1', 'Regla 2', 'Regla 3'],
+                    confidence: 'high | medium | low',
+                    caveats: 'Dudas o límites de este principio'
+                }]
+            }, null, 2),
+            'whitespace, photoShare y asymmetry van de 0 a 1; columns de 1 a 6.'
+        ].join('\n');
+    }
+
+    /**
+     * Lee la respuesta de la IA y la convierte en referencias PENDIENTES de aprobar. Devuelve también la lista de valores que
+     * no estaban permitidos y se corrigieron, para no sustituirlos en silencio.
+     */
+    function parseStudyReply(rawText, opts = {}) {
+        const fail = (msg) => ({ ok: false, references: [], corrections: [], errors: [msg], topic: '' });
+        if (typeof rawText !== 'string' || !rawText.trim()) return fail('La respuesta está vacía.');
+        let cleaned = rawText.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+        const firstObj = cleaned.indexOf('{'), lastObj = cleaned.lastIndexOf('}');
+        const firstArr = cleaned.indexOf('['), lastArr = cleaned.lastIndexOf(']');
+        if (firstObj >= 0 && lastObj > firstObj && (firstArr < 0 || firstObj < firstArr)) cleaned = cleaned.slice(firstObj, lastObj + 1);
+        else if (firstArr >= 0 && lastArr > firstArr) cleaned = cleaned.slice(firstArr, lastArr + 1);
+        let parsed;
+        try { parsed = JSON.parse(cleaned); } catch (err) { return fail('No se pudo leer el JSON: ' + err.message); }
+        const items = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.patterns) ? parsed.patterns : (parsed && parsed.name ? [parsed] : null));
+        if (!items || !items.length) return fail('El JSON no contiene "patterns" con principios.');
+        const topic = cleanStr((parsed && parsed.topic) || opts.topic, 120);
+        const references = [];
+        const corrections = [];
+        const now = Number.isFinite(opts.now) ? opts.now : Date.now();
+        items.slice(0, MAX_STUDY_PATTERNS).forEach((item, idx) => {
+            if (!item || typeof item !== 'object') return;
+            const name = cleanStr(item.name, 80);
+            if (!name) { corrections.push(`Principio ${idx + 1}: sin nombre, se omitió`); return; }
+            const mine = [];
+            const pickEnum = (field, list, fb) => {
+                const v = item[field];
+                if (v === undefined) return fb;
+                if (list.includes(v)) return v;
+                mine.push(`${field} «${cleanStr(String(v), 30)}» no es válido → ${fb}`);
+                return fb;
+            };
+            const num = (field, lo, hi, fb) => {
+                const v = item[field];
+                if (v === undefined) return fb;
+                if (typeof v === 'number' && Number.isFinite(v)) {
+                    if (v < lo || v > hi) mine.push(`${field} ${v} fuera de ${lo}–${hi} → ajustado`);
+                    return clamp(v, lo, hi);
+                }
+                mine.push(`${field} no es un número → ${fb}`);
+                return fb;
+            };
+            const tagList = (v, which) => {
+                if (!Array.isArray(v)) return [];
+                const ok = v.filter(t => COMPOSE_TAGS.includes(t));
+                const bad = v.filter(t => !COMPOSE_TAGS.includes(t));
+                if (bad.length) mine.push(`etiquetas ${which} desconocidas descartadas: ${bad.slice(0, 3).map(t => cleanStr(String(t), 20)).join(', ')}`);
+                return ok;
+            };
+            const tags = item.composeTags && typeof item.composeTags === 'object' ? item.composeTags : {};
+            const publicationType = pickEnum('publicationType', PUBLICATION_TYPES, PUBLICATION_TYPES.includes(opts.publicationType) ? opts.publicationType : 'independent');
+            const pattern = {
+                columns: Math.round(num('columns', 1, 6, 3)),
+                gridFamily: pickEnum('gridFamily', GRID_FAMILIES, 'modular'),
+                density: pickEnum('density', DENSITIES, 'balanced'),
+                hierarchy: pickEnum('hierarchy', HIERARCHIES, 'two_tier'),
+                imageTreatment: pickEnum('imageTreatment', IMAGE_TREATMENTS, 'normal'),
+                whitespace: num('whitespace', 0, 1, 0.3),
+                photoShare: num('photoShare', 0, 1, 0.3),
+                asymmetry: num('asymmetry', 0, 1, 0.15),
+                paletteTraits: item.paletteTraits,
+                graphicDevices: item.graphicDevices,
+                composeTags: { prefer: tagList(tags.prefer, 'a favorecer'), avoid: tagList(tags.avoid, 'a evitar') },
+                typographyHint: item.typographyHint,
+                rules: item.rules
+            };
+            const tradition = cleanStr(item.tradition, 100) || topic;
+            const label = `«${name}»: `;
+            mine.forEach(m => corrections.push(label + m));
+            const record = sanitizeReference({
+                id: `study_${shortHash(topic + '|' + name)}`,
+                title: name,
+                author: tradition,
+                source: 'Sesión de estudio · IA externa',
+                url: '',
+                license: 'educational',
+                publicationType,
+                summary: item.summary,
+                notes: cleanStr(item.summary, 200),
+                tags: ['estudio', topic].filter(Boolean),
+                createdAt: now,
+                analysis: Object.assign({}, pattern, { palette: undefined }),
+                pattern,
+                study: { status: 'pending', topic, confidence: item.confidence, caveats: item.caveats, corrections: mine.map(m => label + m), importedAt: now }
+            });
+            if (record) references.push(record);
+        });
+        if (!references.length) return fail('Ningún principio tenía nombre válido.');
+        return { ok: true, references, corrections, errors: [], topic };
+    }
+
+    /** Copia de la referencia con su estado de estudio cambiado (aprobada o pendiente). */
+    function setStudyStatus(ref, status) {
+        if (!ref || !ref.study) return ref;
+        return Object.assign({}, ref, { study: Object.assign({}, ref.study, { status: status === 'approved' ? 'approved' : 'pending' }) });
+    }
+
     return {
+        STUDY_TOPICS,
+        buildStudyPrompt,
+        parseStudyReply,
+        setStudyStatus,
+        isUsableReference,
         PUBLICATION_TYPES,
         PUBLICATION_TYPE_LABELS,
         LICENSES,

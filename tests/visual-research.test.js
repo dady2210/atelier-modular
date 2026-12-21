@@ -201,3 +201,116 @@ test('los patrones cambian la composición: un patrón aireado frente a uno monu
     assert.equal(airy.report.consecutiveRepeats, 0);
     assert.equal(loud.report.consecutiveRepeats, 0);
 });
+
+// ---- Sesión de estudio con una IA externa ------------------------------------------------------------------------------
+
+const studyReply = (patterns, topic = 'Bauhaus') => 'Claro, aquí tienes:\n```json\n' + JSON.stringify({ topic, patterns }, null, 2) + '\n```\nEspero que sirva.';
+const goodPattern = (over = {}) => Object.assign({
+    name: 'Geometría constructiva', summary: 'Bloques y diagonales organizan la lectura.', tradition: 'Bauhaus', publicationType: 'poster',
+    gridFamily: 'constructivist', columns: 3, density: 'dense', whitespace: 0.2, hierarchy: 'single_dominant', photoShare: 0.3, asymmetry: 0.3,
+    imageTreatment: 'duotone', paletteTraits: { contrast: 'high', saturation: 'high', mood: 'cálido', accents: 3 }, graphicDevices: ['rules'],
+    composeTags: { prefer: ['bold', 'asym'], avoid: ['classic'] }, typographyHint: 'Sans gruesa', rules: ['La forma organiza', 'Tres colores'], confidence: 'medium', caveats: ''
+}, over);
+
+test('buildStudyPrompt: pide principios abstractos con los valores permitidos y avisa de honestidad', () => {
+    const p = vr.buildStudyPrompt({ topic: 'Bauhaus', publicationType: 'poster', count: 5 });
+    assert.match(p, /Tema de estudio: "Bauhaus"/);
+    assert.match(p, /Describe 5 PRINCIPIOS/);
+    assert.match(p, /no cites obras/i);
+    assert.match(p, /confidence/);
+    GRIDS.forEach(g => assert.ok(p.includes(g), g));
+    assert.ok(vr.buildStudyPrompt({}).includes('Estilo Tipográfico Internacional'), 'tema por defecto');
+    assert.match(vr.buildStudyPrompt({ topic: 'x', count: 99 }), /Describe 8 PRINCIPIOS/, 'máximo 8');
+    assert.ok(vr.STUDY_TOPICS.length >= 10);
+});
+
+test('parseStudyReply: importa principios válidos como referencias pendientes con procedencia', () => {
+    const r = vr.parseStudyReply(studyReply([goodPattern(), goodPattern({ name: 'Tipografía como forma' })]));
+    assert.equal(r.ok, true);
+    assert.equal(r.references.length, 2);
+    assert.deepEqual(r.corrections, []);
+    const ref = r.references[0];
+    assert.equal(ref.study.status, 'pending');
+    assert.equal(ref.study.topic, 'Bauhaus');
+    assert.equal(ref.license, 'educational');
+    assert.equal(ref.origin, 'user');
+    assert.match(ref.source, /IA externa/);
+    assert.equal(ref.pattern.gridFamily, 'constructivist');
+    assert.deepEqual(ref.pattern.composeTags.prefer, ['bold', 'asym']);
+    assert.equal(ref.provenance.complete, true);
+    assert.equal(ref.summary, 'Bloques y diagonales organizan la lectura.');
+    assert.equal(ref.thumb, null, 'no hay imagen');
+});
+
+test('parseStudyReply: los valores no permitidos se corrigen y se informan, nunca en silencio', () => {
+    const r = vr.parseStudyReply(studyReply([goodPattern({ gridFamily: 'hexagonal', density: 'extrema', columns: 12, whitespace: 5, composeTags: { prefer: ['bold', 'mágico'], avoid: ['classic'] } })]));
+    assert.equal(r.ok, true);
+    const ref = r.references[0];
+    assert.equal(ref.pattern.gridFamily, 'modular');
+    assert.equal(ref.pattern.density, 'balanced');
+    assert.equal(ref.pattern.columns, 6);
+    assert.deepEqual(ref.pattern.composeTags.prefer, ['bold']);
+    ['gridFamily', 'density', 'columns', 'whitespace', 'mágico'].forEach(k => assert.ok(r.corrections.some(c => c.includes(k)), k + ': ' + JSON.stringify(r.corrections)));
+    assert.equal(ref.study.corrections.length, r.corrections.length, 'las correcciones viajan con la referencia');
+});
+
+test('parseStudyReply: acepta array suelto y objeto único, y rechaza lo que no sirve', () => {
+    assert.equal(vr.parseStudyReply(JSON.stringify([goodPattern()]), { topic: 'T' }).references.length, 1);
+    assert.equal(vr.parseStudyReply(JSON.stringify(goodPattern()), { topic: 'T' }).references.length, 1);
+    ['', '   ', 'No puedo ayudar', '{"patterns":[', '{"foo":1}', '{"patterns":[]}', '{"patterns":[{"summary":"sin nombre"}]}'].forEach(bad => {
+        const r = vr.parseStudyReply(bad);
+        assert.equal(r.ok, false, bad);
+        assert.equal(r.references.length, 0);
+        assert.ok(r.errors[0].length > 5);
+    });
+    assert.equal(vr.parseStudyReply(studyReply(Array.from({ length: 20 }, (_, i) => goodPattern({ name: 'P' + i })))).references.length, 8, 'máximo 8');
+});
+
+test('parseStudyReply: mismo tema y nombre = mismo id (reimportar reemplaza, no duplica) y se sanea el texto', () => {
+    const a = vr.parseStudyReply(studyReply([goodPattern()])).references[0];
+    const b = vr.parseStudyReply(studyReply([goodPattern({ summary: 'Otra frase' })])).references[0];
+    assert.equal(a.id, b.id);
+    assert.notEqual(vr.parseStudyReply(studyReply([goodPattern()], 'Otro tema')).references[0].id, a.id);
+    const evil = vr.parseStudyReply(studyReply([goodPattern({ name: '<img src=x onerror=alert(1)>', summary: '\u0000<script>x</script>'.repeat(40), rules: ['<b>a</b>'.repeat(60)] })])).references[0];
+    assert.ok(evil.title.length <= 80 && evil.summary.length <= 240);
+    assert.ok(evil.pattern.rules.every(r => r.length <= 120));
+});
+
+test('solo las referencias de estudio aprobadas influyen: ni coincidencias ni patrones del Director', () => {
+    const pending = vr.parseStudyReply(studyReply([goodPattern()])).references[0];
+    const approved = vr.setStudyStatus(pending, 'approved');
+    assert.equal(approved.study.status, 'approved');
+    assert.equal(pending.study.status, 'pending', 'no muta el original');
+    assert.equal(vr.isUsableReference(pending), false);
+    assert.equal(vr.isUsableReference(approved), true);
+    assert.equal(vr.isUsableReference({ origin: 'user', pattern: {} }), true, 'las referencias de imagen no cambian');
+    assert.equal(vr.toDirectorPatterns([pending]).length, 0);
+    assert.equal(vr.toDirectorPatterns([approved]).length, 1);
+    const content = { domain: 'avantgarde', mode: 'magazine', dataRichness: 0.1, visualRichness: 0.9, quoteRichness: 0 };
+    const lib = vr.buildLibrary([pending]);
+    assert.equal(lib.length, vr.catalogReferences().length + 1, 'aparece en la biblioteca para poder revisarla');
+    assert.ok(!vr.matchReferences(content, lib, { limit: 8 }).some(m => m.ref.id === pending.id), 'pendiente: no se sugiere');
+});
+
+test('el estado de estudio sobrevive a sanitizeReference y se puede exportar e importar', () => {
+    const ref = vr.parseStudyReply(studyReply([goodPattern({ confidence: 'low', caveats: 'No estoy seguro de las fechas' })])).references[0];
+    const again = vr.sanitizeReference(JSON.parse(JSON.stringify(vr.setStudyStatus(ref, 'approved'))));
+    assert.equal(again.study.status, 'approved');
+    assert.equal(again.study.confidence, 'low');
+    assert.equal(again.study.caveats, 'No estoy seguro de las fechas');
+    assert.equal(again.summary, ref.summary);
+    const bad = vr.sanitizeReference(Object.assign({}, JSON.parse(JSON.stringify(ref)), { study: { status: 'hacked', confidence: 'maxima', corrections: ['x'.repeat(500)] } }));
+    assert.equal(bad.study.status, 'pending', 'un estado desconocido cae a pendiente');
+    assert.equal(bad.study.confidence, 'medium');
+    assert.ok(bad.study.corrections[0].length <= 120);
+    assert.equal(vr.sanitizeReference({ title: 'Con imagen', analysis: {} }).study, undefined, 'las referencias normales no tienen estudio');
+});
+
+test('una referencia de estudio aprobada llega al Director de Arte', () => {
+    const approved = vr.setStudyStatus(vr.parseStudyReply(studyReply([goodPattern({ gridFamily: 'brutalist', density: 'dense' })])).references[0], 'approved');
+    const patterns = vr.toDirectorPatterns([approved]);
+    assert.equal(patterns[0].gridFamily, 'brutalist');
+    const a = ad.analyzeEditorialContent({ title: 'Prueba', rawText: 'Un texto de prueba.\n\nOtro párrafo.', pageCount: 6, mode: 'magazine', referencePatterns: patterns });
+    assert.equal(a.referencePatterns.length, 1);
+    assert.ok(ad.buildArtDirectionPrompt(a, { pageCount: 6, mode: 'magazine' }).includes(approved.pattern.name), 'el prompt de Dirección de Arte cita el patrón aprobado');
+});

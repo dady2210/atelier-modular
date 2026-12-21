@@ -494,6 +494,7 @@ async function initAdResearch() {
             adResearch.user = [];
         }
     }
+    initAdStudyForm();
     renderAdReferences();
 }
 
@@ -504,6 +505,8 @@ function onAdReferenceSelectionChanged() {
 }
 
 function toggleAdReference(id) {
+    const ref = adLibrary().find(r => r.id === id);
+    if (ref && ref.study && ref.study.status !== 'approved') { showToast('Aprueba el principio antes de usarlo: es de una IA externa y aún no lo has revisado'); return; }
     if (adResearch.selected.has(id)) adResearch.selected.delete(id);
     else if (adResearch.selected.size >= 6) { showToast('Máximo 6 referencias a la vez'); return; }
     else adResearch.selected.add(id);
@@ -535,11 +538,22 @@ function renderAdReferences() {
         const prov = ref.provenance || {};
         const tags = (ref.pattern && ref.pattern.composeTags ? ref.pattern.composeTags.prefer : []).slice(0, 4);
         const why = adResearch.lastWhy && adResearch.lastWhy[ref.id];
-        const badge = ref.origin === 'catalog'
+        const study = ref.study || null;
+        const pending = !!(study && study.status !== 'approved');
+        const badge = study
+            ? (pending
+                ? `<span class="px-1 rounded bg-amber-500/15 text-[8.5px] text-amber-300" title="Generado por una IA externa y sin revisar">estudio · pendiente</span>`
+                : `<span class="px-1 rounded bg-emerald-500/15 text-[8.5px] text-emerald-300" title="Principio de una IA externa, revisado y aprobado por ti">estudio · aprobado</span>`)
+            : ref.origin === 'catalog'
             ? '<span class="px-1 rounded bg-zinc-800 text-[8.5px] text-zinc-400">principio</span>'
             : `<span class="px-1 rounded text-[8.5px] ${prov.complete ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}" title="${escapeHtml((prov.notes || []).join('. ') || 'Procedencia completa')}">${escapeHtml(prov.licenseLabel || 'Sin especificar')}</span>`;
         const thumb = ref.thumb ? `<img src="${attrUrl(ref.thumb)}" alt="" class="w-9 h-12 object-cover rounded border border-zinc-700 shrink-0">` : '';
         const del = ref.origin === 'user' ? `<button type="button" onclick="event.stopPropagation(); deleteAdReference('${escapeHtml(ref.id)}')" title="Quitar de la biblioteca" class="text-[10px] text-zinc-500 hover:text-rose-400 shrink-0">✕</button>` : '';
+        const studyExtra = study
+            ? `<p class="text-[9px] ${study.confidence === 'low' ? 'text-rose-300/90' : 'text-zinc-500'} mt-0.5">Confianza de la IA: ${escapeHtml({ high: 'alta', medium: 'media', low: 'baja' }[study.confidence] || 'media')}${study.caveats ? ' · ' + escapeHtml(study.caveats) : ''}</p>` +
+              (study.corrections && study.corrections.length ? `<p class="text-[9px] text-amber-300/80 mt-0.5" title="${escapeHtml(study.corrections.join(' | '))}">${study.corrections.length} valor(es) corregido(s) por no estar permitidos</p>` : '') +
+              (pending ? `<div class="flex gap-1 mt-1"><button type="button" onclick="event.stopPropagation(); approveStudyRef('${escapeHtml(ref.id)}')" class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[9px] font-bold">Aprobar</button><button type="button" onclick="event.stopPropagation(); deleteAdReference('${escapeHtml(ref.id)}')" class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 text-zinc-300 text-[9px]">Descartar</button></div>` : '')
+            : '';
         return `<div role="button" tabindex="0" data-ad-ref="${escapeHtml(ref.id)}" onclick="toggleAdReference('${escapeHtml(ref.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleAdReference('${escapeHtml(ref.id)}')}" class="flex gap-2 rounded-lg border ${on ? 'border-cyan-500 bg-cyan-500/10' : 'border-zinc-800 bg-zinc-900/70 hover:border-zinc-600'} p-1.5 cursor-pointer">` +
             thumb +
             `<div class="min-w-0 flex-1">` +
@@ -548,6 +562,7 @@ function renderAdReferences() {
                 (ref.summary ? `<p class="text-[9.5px] text-zinc-400 leading-snug line-clamp-2 mt-0.5">${escapeHtml(ref.summary)}</p>` : `<p class="text-[9.5px] text-zinc-500 truncate mt-0.5">${escapeHtml([ref.author, ref.source].filter(Boolean).join(' · ') || 'Sin autoría indicada')}</p>`) +
                 `<div class="flex flex-wrap gap-1 mt-0.5">${tags.map(t => `<span class="px-1 rounded bg-zinc-950 border border-zinc-800 text-[8.5px] font-mono text-cyan-300/90">${escapeHtml(t)}</span>`).join('')}</div>` +
                 (why ? `<p class="text-[9px] text-cyan-400/80 mt-0.5">${why.score}/100 · ${escapeHtml(why.why.slice(0, 2).join('; '))}</p>` : '') +
+                studyExtra +
             `</div></div>`;
     }).join('');
     const selEl = document.getElementById('ad-ref-selected');
@@ -693,6 +708,74 @@ async function importAdReferences(fileList) {
     } catch (err) {
         showToast('El archivo no es una biblioteca válida');
     }
+}
+
+// ---- Sesión de estudio con una IA externa ---------------------------------------------------------------------------
+function initAdStudyForm() {
+    const dl = document.getElementById('ad-study-topics');
+    if (dl && !dl.children.length && typeof STUDY_TOPICS !== 'undefined') dl.innerHTML = STUDY_TOPICS.map(t => `<option value="${escapeHtml(t)}"></option>`).join('');
+    const sel = document.getElementById('ad-study-type');
+    if (sel && !sel.children.length && typeof PUBLICATION_TYPES !== 'undefined') {
+        sel.innerHTML = PUBLICATION_TYPES.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(PUBLICATION_TYPE_LABELS[t] || t)}</option>`).join('');
+    }
+}
+
+function copyStudyPrompt() {
+    initAdStudyForm();
+    const topic = (document.getElementById('ad-study-topic')?.value || '').trim();
+    if (!topic) { showToast('Escribe o elige primero la tradición o el diseñador que quieres estudiar'); return null; }
+    const prompt = buildStudyPrompt({ topic, publicationType: document.getElementById('ad-study-type')?.value });
+    const out = document.getElementById('ad-study-prompt');
+    if (out) out.value = prompt;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(prompt).catch(() => {});
+    showToast('Prompt de estudio copiado: pégalo en tu IA y trae su respuesta');
+    return prompt;
+}
+
+async function importStudyReply() {
+    const txt = document.getElementById('ad-study-reply')?.value || '';
+    const topic = (document.getElementById('ad-study-topic')?.value || '').trim();
+    const res = parseStudyReply(txt, { topic, publicationType: document.getElementById('ad-study-type')?.value });
+    const status = document.getElementById('ad-study-status');
+    if (!res.ok) {
+        if (status) status.innerHTML = `<p class="text-rose-400">${escapeHtml(res.errors[0])}</p>`;
+        showToast(res.errors[0]);
+        return false;
+    }
+    let replaced = 0;
+    for (const rec of res.references) {
+        const idx = adResearch.user.findIndex(r => r.id === rec.id);
+        if (idx >= 0) { adResearch.user[idx] = rec; replaced++; } else adResearch.user.push(rec);
+        if (typeof idbPutReference === 'function') { try { await idbPutReference(rec); } catch (err) { console.warn('No se pudo guardar el principio:', err); } }
+    }
+    renderAdReferences();
+    if (status) {
+        status.innerHTML = `<p class="text-emerald-300">✓ ${res.references.length} principio${res.references.length === 1 ? '' : 's'} importado${res.references.length === 1 ? '' : 's'} como pendiente${res.references.length === 1 ? '' : 's'}${replaced ? ` (${replaced} reemplaza${replaced === 1 ? '' : 'n'} a uno anterior)` : ''}. Revísalos en la lista de arriba y aprueba los que quieras usar.</p>` +
+            (res.corrections.length ? `<p class="text-amber-300">Se corrigieron ${res.corrections.length} valor(es) que no estaban permitidos:</p><ul class="list-disc pl-4 text-amber-200/80">${res.corrections.slice(0, 8).map(c => `<li>${escapeHtml(c)}</li>`).join('')}</ul>` : '');
+    }
+    const approveAll = document.getElementById('ad-study-approve-all');
+    if (approveAll) approveAll.classList.remove('hidden');
+    showToast(`${res.references.length} principio${res.references.length === 1 ? '' : 's'} de estudio pendiente${res.references.length === 1 ? '' : 's'} de tu aprobación`);
+    return true;
+}
+
+async function approveStudyRef(id, { silent = false } = {}) {
+    const idx = adResearch.user.findIndex(r => r.id === id);
+    if (idx < 0) return false;
+    adResearch.user[idx] = setStudyStatus(adResearch.user[idx], 'approved');
+    if (typeof idbPutReference === 'function') { try { await idbPutReference(adResearch.user[idx]); } catch (err) { console.warn('No se pudo guardar la aprobación:', err); } }
+    if (adResearch.selected.size < 6) adResearch.selected.add(id);
+    if (!silent) { onAdReferenceSelectionChanged(); showToast('Principio aprobado y activo'); }
+    return true;
+}
+
+async function approveAllStudyRefs() {
+    const pending = adResearch.user.filter(r => r.study && r.study.status !== 'approved');
+    for (const r of pending) await approveStudyRef(r.id, { silent: true });
+    onAdReferenceSelectionChanged();
+    const btn = document.getElementById('ad-study-approve-all');
+    if (btn) btn.classList.add('hidden');
+    showToast(pending.length ? `${pending.length} principio${pending.length === 1 ? '' : 's'} aprobado${pending.length === 1 ? '' : 's'}` : 'No hay principios pendientes');
 }
 
 // ---- Continuidad narrativa (Fase 5) ---------------------------------------------------------------------------------
