@@ -312,7 +312,11 @@ function fillBox(g, box, color, radius) {
 function drawBackgroundAndBorders(el, cs, box, fullBox, g, isRoot) {
     const radius = parseFloat(cs.borderTopLeftRadius) || 0;
     const isImageWrapper = /\bimg-mode-/.test(el.className || '');
-    if (!isImageWrapper) fillBox(g, fullBox, parseCssColor(cs.backgroundColor), radius);
+    let bgColor = parseCssColor(cs.backgroundColor);
+    // El degradado de legibilidad no existe en el PDF: se sustituye por su relleno plano equivalente.
+    const shieldFlat = el.getAttribute && el.getAttribute('data-shield-pdf');
+    if (shieldFlat && bgColor.a <= 0) bgColor = parseCssColor(shieldFlat);
+    if (!isImageWrapper) fillBox(g, fullBox, bgColor, radius);
     if (isRoot) return; // la hoja no lleva el filete ni la sombra de la vista
 
     const sides = {
@@ -373,9 +377,11 @@ async function drawImageElement(img, box, g) {
                 PDFLib.popGraphicsState()
             );
         } else {
-            const url = await bakeImageElement(img, pxPerPt, state.imageFilter, state.accentColor, !paperIsLight(), 'image/jpeg', 0.92, risoCfg);
+            // Con esquinas redondeadas o ajuste «entera» la foto lleva transparencia: PNG en lugar de JPEG.
+            const needsAlpha = parseFloat(img.dataset.radius || '0') > 0 || img.dataset.fit === 'contain';
+            const url = await bakeImageElement(img, pxPerPt, state.imageFilter, state.accentColor, !paperIsLight(), needsAlpha ? 'image/png' : 'image/jpeg', 0.92, risoCfg);
             if (!url) return;
-            const embedded = await g.ctx.doc.embedJpg(dataUrlToBytes(url));
+            const embedded = needsAlpha ? await g.ctx.doc.embedPng(dataUrlToBytes(url)) : await g.ctx.doc.embedJpg(dataUrlToBytes(url));
             g.page.drawImage(embedded, { x: box.x, y: g.H - box.y - box.h, width: box.w, height: box.h });
         }
     } catch (err) {

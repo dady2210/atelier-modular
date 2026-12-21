@@ -192,7 +192,8 @@ async function svgWalkElement(el, ctx, out, isRoot = false) {
                     dataUrl = el.currentSrc || el.src || '';
                 } else {
                     const risoCfg = typeof activeRisoBakeConfig === 'function' ? activeRisoBakeConfig() : null;
-                    dataUrl = await bakeImageElement(el, Math.min(2.5, 1600 / Math.max(frameBox.w, frameBox.h)), state.imageFilter, state.accentColor, !paperIsLight(), 'image/jpeg', 0.90, risoCfg);
+                    const needsAlpha = parseFloat((el.dataset && el.dataset.radius) || '0') > 0 || (el.dataset && el.dataset.fit === 'contain');
+                    dataUrl = await bakeImageElement(el, Math.min(2.5, 1600 / Math.max(frameBox.w, frameBox.h)), state.imageFilter, state.accentColor, !paperIsLight(), needsAlpha ? 'image/png' : 'image/jpeg', 0.90, risoCfg);
                 }
                 if (dataUrl) {
                     localOut.push(svgImageNode(dataUrl, frameBox, { preserveAspectRatio: 'none' }));

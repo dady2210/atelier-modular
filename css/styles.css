@@ -706,17 +706,17 @@ body.presenting #zoom-controls { display: none !important; }
 [data-trend-body] :is([data-fit-role="body-copy"], .ed-text-flow) { font-family: var(--trend-font-body); }
 [data-trend-deck] :is([data-fit-role="deck-copy"], [data-fit-role="quote-copy"]) { font-family: var(--trend-font-deck); }
 .module-cell[data-font] :is(h1, h2, p, blockquote, cite, [data-fit-role], .ed-editable-field) { font-family: var(--mod-font) !important; }
-/* Placa automática legible cuando un módulo de texto cae sobre una fotografía o foto puente */
+/* Escudos de legibilidad para texto sobre foto (por bloque o por documento); los valores los calcula computeShieldStyle */
 .module-cell.is-over-photo {
     z-index: 6;
-    background-color: var(--over-photo-bg, rgba(255, 255, 255, 0.90));
-    border: 1px solid var(--over-photo-border, rgba(9, 9, 11, 0.14));
+    background-color: var(--shield-bg, transparent);
+    background-image: var(--shield-image, none);
     border-radius: 2px;
-    padding: 8px 10px;
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+    backdrop-filter: var(--shield-blur, none);
+    -webkit-backdrop-filter: var(--shield-blur, none);
 }
+.module-cell.is-over-photo[data-shield="frosted"] { border: 1px solid var(--shield-border, transparent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.10); }
+.module-cell.is-over-photo[data-shield="knockout"] :is(h1, h2, p, blockquote, cite, span, div, [data-fit-role], .ed-editable-field):not(.lock-btn-overlay):not(.module-grip):not(.module-tag) { text-shadow: var(--shield-shadow); }
 .module-cell[data-bg] { background-color: var(--mod-bg) !important; }
 .module-cell[data-fg],
 .module-cell[data-fg] :is(h1, h2, p, blockquote, cite, span, div, [data-fit-role], .ed-editable-field):not(.lock-btn-overlay):not(.module-grip):not(.module-tag):not(.img-upload-btn):not(.lock-btn-overlay *):not(.module-grip *):not(.module-tag *):not(.img-upload-btn *) { color: var(--mod-fg) !important; }
@@ -1168,6 +1168,21 @@ body.presenting #magazine-strip { display: none !important; }
     outline: 1.5px dashed #f59e0b;
     outline-offset: 4px;
 }
+.overprint-image { cursor: move; }
+.overprint-handle {
+    position: absolute;
+    width: 11px;
+    height: 11px;
+    background: #f59e0b;
+    border: 1.5px solid #18181b;
+    border-radius: 2px;
+    z-index: 2;
+}
+.overprint-handle-nw { left: -7px; top: -7px; cursor: nwse-resize; }
+.overprint-handle-ne { right: -7px; top: -7px; cursor: nesw-resize; }
+.overprint-handle-sw { left: -7px; bottom: -7px; cursor: nesw-resize; }
+.overprint-handle-se { right: -7px; bottom: -7px; cursor: nwse-resize; }
+.is-photo-drop { box-shadow: inset 0 0 0 3px rgba(245, 158, 11, 0.85); }
 .overprint-controls {
     position: absolute;
     top: -18px;

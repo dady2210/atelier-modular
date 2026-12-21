@@ -47,6 +47,10 @@
 
     const FONT_PAIRS = ['highcontrast', 'brutalist_exp', 'hybrid_max', 'classic', 'swiss', 'brutalist', 'avant', 'editorial'];
     const DROP_CAP_STYLE_VALUES = ['auto', 'none', '2line', '3line', 'box', 'leadin'];
+    const PHOTO_TEXT_SHIELDS = ['frosted', 'scrim', 'gradient', 'highlight', 'knockout', 'none'];
+    const BLOCK_BACKDROPS = ['auto', ...PHOTO_TEXT_SHIELDS];
+    const MAX_IMAGE_DATA_LENGTH = 4 * 1024 * 1024;
+    const SAFE_FREE_IMAGE_RE = /^(?:https?:\/\/|blob:|data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=]+$)/i;
     const GRID_MATRICES = [[4, 6], [6, 8], [4, 5], [4, 8]]; // las dos últimas son de la familia Müller-Brockmann
     const MAX_TEXT_LENGTH = 20000;
     const MAX_URL_LENGTH = 12 * 1024 * 1024;
@@ -109,6 +113,17 @@
         num('radius', 0, 16, true);
         num('size', 6, 96, false, 0.5);
         num('lineHeight', 0.8, 2.2, false, 0.01);
+        num('columnGap', 6, 32, true);
+        num('backdropOpacity', 0.15, 0.98, false, 0.01);
+        num('backdropBlur', 0, 20, true);
+        if (hasOwn(input, 'columns')) {
+            if (typeof input.columns === 'number' && Number.isInteger(input.columns) && [1, 2, 3].includes(input.columns)) out.columns = input.columns;
+            else warn('style.columns ignorado: debe ser 1, 2 o 3');
+        }
+        if (hasOwn(input, 'backdrop')) {
+            if (BLOCK_BACKDROPS.includes(input.backdrop)) out.backdrop = input.backdrop;
+            else warn('style.backdrop ignorado: valor no permitido');
+        }
         if (hasOwn(input, 'weight')) {
             if (typeof input.weight === 'number' && Number.isInteger(input.weight) && TEXT_WEIGHTS.includes(input.weight)) out.weight = input.weight;
             else warn('style.weight ignorado: peso no admitido');
@@ -329,7 +344,7 @@
         return Object.keys(out).length ? out : null;
     }
 
-    const OVERPRINT_KINDS = ['serial', 'barcode', 'qr', 'target', 'arrow', 'tape', 'scrap', 'marker', 'sticker', 'svg'];
+    const OVERPRINT_KINDS = ['serial', 'barcode', 'qr', 'target', 'arrow', 'tape', 'scrap', 'marker', 'sticker', 'svg', 'image'];
     const RISO_INK_LIST = ['fluo_pink', 'federal_blue', 'sunflower', 'teal', 'bright_red', 'kelly_green', 'violet', 'fluo_orange', 'mint', 'black'];
 
     function sanitizePageOverprints(raw, warn, label) {
@@ -338,20 +353,45 @@
         const clamp = (v, lo, hi, fb) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : fb);
         for (const item of raw.slice(0, 24)) {
             if (!isPlainObject(item) || !OVERPRINT_KINDS.includes(item.kind)) continue;
+            const isImg = item.kind === 'image';
+            if (isImg) {
+                const rawImgUrl = typeof item.imgUrl === 'string' ? item.imgUrl.trim() : '';
+                const imgOk = !!rawImgUrl && rawImgUrl.length <= MAX_IMAGE_DATA_LENGTH && (
+                    rawImgUrl.startsWith('data:')
+                        ? SAFE_FREE_IMAGE_RE.test(rawImgUrl)
+                        : (/^https?:\/\//i.test(rawImgUrl) || /^blob:/i.test(rawImgUrl))
+                );
+                if (!imgOk) continue;
+            }
             const urlOk = typeof item.url === 'string' && /^https?:\/\//i.test(item.url.trim());
             const color = typeof item.color === 'string' ? normalizeHex(item.color) : null;
             const entry = {
                 id: typeof item.id === 'string' && item.id.trim() ? item.id.trim().slice(0, 32) : 'ov_' + out.length,
                 kind: item.kind,
-                x: clamp(item.x, 4, 96, 50),
-                y: clamp(item.y, 4, 96, 50),
+                x: clamp(item.x, isImg ? 0 : 4, isImg ? 100 : 96, 50),
+                y: clamp(item.y, isImg ? 0 : 4, isImg ? 100 : 96, 50),
                 scale: clamp(item.scale, 0.4, 2.5, 1),
                 rot: clamp(item.rot, -180, 180, 0),
                 text: typeof item.text === 'string' ? item.text.slice(0, 80) : '',
                 url: urlOk ? item.url.trim().slice(0, 160) : '',
                 color,
-                opacity: clamp(item.opacity, 0.15, 1, 0.96)
+                opacity: clamp(item.opacity, 0.15, 1, isImg ? 1 : 0.96)
             };
+            if (isImg) {
+                entry.imgUrl = item.imgUrl.trim();
+                entry.w = clamp(item.w, 6, 100, 36);
+                entry.h = clamp(item.h, 6, 100, 28);
+                entry.fit = item.fit === 'contain' ? 'contain' : 'cover';
+                entry.cropX = clamp(item.cropX, 0, 100, 50);
+                entry.cropY = clamp(item.cropY, 0, 100, 50);
+                entry.cropZoom = clamp(item.cropZoom, 1, 3, 1);
+                entry.radius = Math.round(clamp(item.radius, 0, 50, 0));
+                entry.filter = ['inherit', 'normal', 'bw', 'duotone'].includes(item.filter) ? item.filter : 'inherit';
+                entry.layer = item.layer === 'back' ? 'back' : 'front';
+                entry.blend = ['normal', 'multiply', 'screen'].includes(item.blend) ? item.blend : 'normal';
+                entry.shadow = !!item.shadow;
+                entry.border = !!item.border;
+            }
             if (typeof item.iconId === 'string' && /^[a-z0-9_-]{1,40}$/i.test(item.iconId)) {
                 entry.iconId = item.iconId;
             }
@@ -766,6 +806,7 @@
             fontPair: FONT_PAIRS,
             bodyAlign: TEXT_ALIGNS,
             dropCapStyle: DROP_CAP_STYLE_VALUES,
+            photoTextShield: PHOTO_TEXT_SHIELDS,
             imageFilter: ['normal', 'bw', 'duotone'],
             viewMode: ['single', 'spread'],
             paperFormat: ctx.paperFormats,
@@ -1042,7 +1083,7 @@
     // No incluye textos ni fotos: se puede aplicar a cualquier contenido.
     const DESIGN_KEYS = [
         'cols', 'rows', 'gap', 'margin', 'paperTheme', 'fontPair', 'tracking', 'leading', 'wordSpacing',
-        'bodyAlign', 'hyphens', 'balance', 'dropCap', 'dropCapStyle', 'accentColor', 'accentName', 'imageFilter',
+        'bodyAlign', 'hyphens', 'balance', 'dropCap', 'dropCapStyle', 'photoTextShield', 'accentColor', 'accentName', 'imageFilter',
         'paperFormat', 'baselineStep', 'showBaselineSubgrid', 'snapToBaseline', 'gridFamily',
         'currentTemplateIndex', 'mirrorHorizontal'
     ];
@@ -1172,7 +1213,73 @@
         return textKeys.filter(k => slots[k] && zones.some(z => slotsOverlap(slots[k], z)));
     }
 
+    /** Calcula la proporción [0..1] del área de `a` cubierta por `b`. Acepta `{left,top,right,bottom}` o `{x,y,width,height}`. */
+    function rectOverlapRatio(a, b) {
+        if (!a || !b) return 0;
+        const norm = (r) => {
+            const x1 = Number.isFinite(r.left) ? r.left : (Number.isFinite(r.x) ? r.x : 0);
+            const y1 = Number.isFinite(r.top) ? r.top : (Number.isFinite(r.y) ? r.y : 0);
+            const x2 = Number.isFinite(r.right) ? r.right : x1 + (Number.isFinite(r.width) ? r.width : 0);
+            const y2 = Number.isFinite(r.bottom) ? r.bottom : y1 + (Number.isFinite(r.height) ? r.height : 0);
+            return { x1, y1, x2, y2 };
+        };
+        const ra = norm(a);
+        const rb = norm(b);
+        const areaA = Math.max(0, ra.x2 - ra.x1) * Math.max(0, ra.y2 - ra.y1);
+        const areaB = Math.max(0, rb.x2 - rb.x1) * Math.max(0, rb.y2 - rb.y1);
+        if (areaA <= 0 || areaB <= 0) return 0;
+        const ix = Math.max(0, Math.min(ra.x2, rb.x2) - Math.max(ra.x1, rb.x1));
+        const iy = Math.max(0, Math.min(ra.y2, rb.y2) - Math.max(ra.y1, rb.y1));
+        return Math.min(1, (ix * iy) / areaA);
+    }
+
+    const SHIELD_DARK = [10, 10, 12];
+    const SHIELD_LIGHT_TEXT = '#fafafa';
+
+    /**
+     * Estilo de un escudo de legibilidad para texto sobre foto. Puro: devuelve valores CSS listos para aplicar
+     * (o null si no hay escudo). paper/ink son [r,g,b]; opacity y blur son opcionales (se acotan).
+     * 'pdfBg' es el relleno plano equivalente que usan las exportaciones que no soportan degradados ni desenfoque.
+     */
+    function computeShieldStyle(kind, opts = {}) {
+        if (!PHOTO_TEXT_SHIELDS.includes(kind) || kind === 'none') return null;
+        const paper = Array.isArray(opts.paper) ? opts.paper : [255, 255, 255];
+        const ink = Array.isArray(opts.ink) ? opts.ink : [9, 9, 11];
+        const num = (v, lo, hi, fb) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : fb);
+        const rgba = (c, a) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${Math.round(a * 1000) / 1000})`;
+        const hex = (c) => '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+        const out = { kind, bg: null, image: null, blur: null, fg: hex(ink), textShadow: null, border: null, pad: true, pdfBg: null };
+        if (kind === 'frosted') {
+            const op = num(opts.opacity, 0.15, 0.98, 0.62);
+            const bl = Math.round(num(opts.blur, 0, 20, 8));
+            out.bg = rgba(paper, op);
+            out.blur = bl > 0 ? `blur(${bl}px) saturate(1.15)` : null;
+            out.border = rgba(ink, 0.1);
+            out.pdfBg = out.bg;
+        } else if (kind === 'scrim') {
+            const op = num(opts.opacity, 0.15, 0.98, 0.55);
+            out.bg = rgba(SHIELD_DARK, op);
+            out.fg = SHIELD_LIGHT_TEXT;
+            out.pdfBg = out.bg;
+        } else if (kind === 'gradient') {
+            const op = num(opts.opacity, 0.15, 0.98, 0.8);
+            out.image = `linear-gradient(to top, ${rgba(SHIELD_DARK, op)} 0%, ${rgba(SHIELD_DARK, op * 0.6)} 55%, ${rgba(SHIELD_DARK, 0)} 100%)`;
+            out.fg = SHIELD_LIGHT_TEXT;
+            out.pdfBg = rgba(SHIELD_DARK, op * 0.5);
+        } else if (kind === 'highlight') {
+            const op = num(opts.opacity, 0.15, 0.98, 0.94);
+            out.bg = rgba(paper, op);
+            out.pdfBg = out.bg;
+        } else if (kind === 'knockout') {
+            const op = num(opts.opacity, 0.15, 0.98, 0.9);
+            out.textShadow = `0 0 2px ${rgba(paper, op)}, 0 0 8px ${rgba(paper, op)}, 0 0 16px ${rgba(paper, op * 0.8)}`;
+            out.pad = false;
+        }
+        return out;
+    }
+
     return {
+        computeShieldStyle,
         countDesignCombinations,
         trackAt,
         trackSpan,
@@ -1181,6 +1288,9 @@
         slotsOverlap,
         slotsEqual,
         findTextImageOverlaps,
+        rectOverlapRatio,
+        PHOTO_TEXT_SHIELDS,
+        BLOCK_BACKDROPS,
         DESIGN_KEYS,
         MAX_FAVORITES,
         extractDesign,

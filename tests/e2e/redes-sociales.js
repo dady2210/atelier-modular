@@ -357,7 +357,7 @@ const { launch, APP_URL } = require('./cdp.js');
             qaCheck: measureSocialAudit().audit.checks.find(c => c.id === 'photoOverlap') || null
         })`);
         assert.equal(overlapUi.hasPlate, true, 'bloque sobre foto recibe placa legible .is-over-photo');
-        assert.match(overlapUi.plateBg, /^rgba\(.*0\.9\)$/);
+        assert.match(overlapUi.plateBg, /^rgba\(.*0\.\d+\)$/, 'la placa es translúcida (escudo «cristal» por defecto)');
         assert.equal(overlapUi.hasFixBtn, true, 'QA muestra botón Separar texto de foto');
         assert.ok(overlapUi.qaCheck && overlapUi.qaCheck.ok === false);
 

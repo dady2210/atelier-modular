@@ -360,6 +360,76 @@ function activeBridgeZonesForPage(page) {
         : socialBridgeGridSlots(slideIdx, state.social.count, state.social.kind, true, state.social.bridgeOverrides);
 }
 
+/** Aplica a una celda de texto el escudo de legibilidad calculado por computeShieldStyle (no hace nada con «none»). */
+function applyShieldToCell(cell, mod, kind, colors) {
+    const shield = computeShieldStyle(kind, {
+        paper: hexToRgbArray(colors.paper),
+        ink: hexToRgbArray(colors.ink),
+        opacity: mod.style && mod.style.backdropOpacity,
+        blur: mod.style && mod.style.backdropBlur
+    });
+    if (!shield) return false;
+    cell.classList.add('is-over-photo');
+    cell.setAttribute('data-shield', shield.kind);
+    const sv = (name, v) => { if (v) cell.style.setProperty(name, v); };
+    sv('--shield-bg', shield.bg);
+    sv('--shield-image', shield.image);
+    sv('--shield-blur', shield.blur);
+    sv('--shield-border', shield.border);
+    sv('--shield-shadow', shield.textShadow);
+    if (!(mod.style && mod.style.fg !== undefined)) { cell.setAttribute('data-fg', '1'); cell.style.setProperty('--mod-fg', shield.fg); }
+    if (shield.pad && !(mod.style && mod.style.pad !== undefined)) cell.style.padding = '8px 10px';
+    if (shield.pdfBg) cell.setAttribute('data-shield-pdf', shield.pdfBg);
+    return true;
+}
+
+/** Quita el escudo que añadió la pasada geométrica (los de bloque o de rejilla no se tocan). */
+function clearGeometricShield(cell) {
+    cell.removeAttribute('data-shield-geo');
+    cell.removeAttribute('data-shield');
+    cell.removeAttribute('data-shield-pdf');
+    cell.classList.remove('is-over-photo');
+    ['--shield-bg', '--shield-image', '--shield-blur', '--shield-border', '--shield-shadow', '--mod-fg'].forEach(v => cell.style.removeProperty(v));
+    cell.removeAttribute('data-fg');
+    cell.style.padding = '';
+}
+
+/**
+ * Segunda pasada con la geometría real: un texto que visualmente toca una foto (foto puente, foto libre detrás del texto
+ * o un módulo de foto) recibe el escudo del documento aunque la rejilla no lo detecte (p. ej. fotos puente que sangran
+ * más allá de sus celdas). Respeta los bloques con fondo propio, con escudo explícito y los de «Ninguno».
+ */
+function applyGeometricShields(page) {
+    const sheet = pageEl(page, 'sheet');
+    const grid = pageEl(page, 'grid');
+    if (!sheet || !grid || typeof rectOverlapRatio !== 'function') return false;
+    let changed = false;
+    grid.querySelectorAll('.module-cell[data-shield-geo]').forEach(c => { clearGeometricShield(c); changed = true; });
+    const kind = state.photoTextShield || 'frosted';
+    if (kind === 'none') return changed;
+    const photoEls = [
+        ...sheet.querySelectorAll('#social-continuity-layer img, .module-cell[data-mod-key="heroImg"] img, .module-cell[data-mod-key="secondaryImg"] img'),
+        ...sheet.querySelectorAll('.overprint-image img')
+    ].filter(img => !img.closest('#overprint-layer-right, #overprint-layer-left') || img.closest('[id^="overprint-back-"]'));
+    if (!photoEls.length) return changed;
+    const rects = photoEls.map(i => i.getBoundingClientRect()).filter(r => r.width > 4 && r.height > 4);
+    const colors = paperColors();
+    const data = pageData(page);
+    grid.querySelectorAll('.module-cell').forEach(cell => {
+        const key = cell.getAttribute('data-mod-key');
+        const mod = data.modules[key];
+        if (!mod || cell.hasAttribute('data-shield') || cell.hasAttribute('data-opaque-surface') || key === 'heroImg' || key === 'secondaryImg') return;
+        if (mod.style && mod.style.backdrop && mod.style.backdrop !== 'auto') return;
+        if (cell.hasAttribute('data-bg')) return;
+        const r = cell.getBoundingClientRect();
+        if (rects.some(pr => rectOverlapRatio(r, pr) > 0.02) && applyShieldToCell(cell, mod, kind, colors)) {
+            cell.setAttribute('data-shield-geo', '1');
+            changed = true;
+        }
+    });
+    return changed;
+}
+
 function renderPage(page, firstRects = null) {
     const grid = pageEl(page, 'grid');
     if (!grid) return;
@@ -476,13 +546,11 @@ function renderPage(page, firstRects = null) {
             || brutalist
             || collage
             || (riot && tpl && ((Array.isArray(tpl.accentCells) && tpl.accentCells.includes(key)) || (Array.isArray(tpl.inkCells) && tpl.inkCells.includes(key))));
-        if (overPhotoKeys.has(key) && !hasOpaqueSurface) {
-            const bgRgb = hexToRgbArray(colors.paper);
-            const fgRgb = hexToRgbArray(colors.ink);
-            cell.classList.add('is-over-photo');
-            cell.style.setProperty('--over-photo-bg', `rgba(${bgRgb.join(', ')}, 0.90)`);
-            cell.style.setProperty('--over-photo-border', `rgba(${fgRgb.join(', ')}, 0.16)`);
-        }
+        // Escudo de legibilidad: el del bloque (backdrop) o, si es «auto», el del documento solo cuando cae sobre una foto.
+        if (hasOpaqueSurface) cell.setAttribute('data-opaque-surface', '1');
+        const blockShield = mod.style && mod.style.backdrop && mod.style.backdrop !== 'auto' ? mod.style.backdrop : null;
+        const shieldKind = blockShield || (overPhotoKeys.has(key) ? (state.photoTextShield || 'frosted') : 'none');
+        if (!hasOpaqueSurface && !isPhotoKey(key)) applyShieldToCell(cell, mod, shieldKind, colors);
         cell.style.setProperty('--handle-z', String(40 + 30 - Math.min(30, slot.cs * slot.rs)));
         const tilt = getModuleTilt(key, page);
         if (tilt) cell.style.rotate = `${tilt}deg`;
@@ -493,6 +561,7 @@ function renderPage(page, firstRects = null) {
     if (typeof renderOverprintLayer === 'function') renderOverprintLayer(page);
     if (typeof applyRisoToSheet === 'function') applyRisoToSheet(page);
     if (page === 'right' && typeof renderSocialContinuity === 'function') renderSocialContinuity();
+    applyGeometricShields(page);
     if (page === 'right' && typeof renderSocialSafeOverlay === 'function') renderSocialSafeOverlay();
     if (page === 'right' && typeof renderInfographicSafeOverlay === 'function') renderInfographicSafeOverlay();
     if (page === 'right' && typeof scheduleSocialStripRefresh === 'function') scheduleSocialStripRefresh();

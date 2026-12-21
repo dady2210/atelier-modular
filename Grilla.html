@@ -61,6 +61,8 @@
 <body class="bg-appbg text-zinc-100 font-sans h-screen flex flex-col overflow-hidden select-none">
 
     <input type="file" id="global-image-input" accept="image/*" class="hidden" onchange="processImageUpload(event)">
+    <input type="file" id="free-photo-input" accept="image/*" multiple class="hidden" onchange="addFreePhotoFiles(this.files, { page: freePhotoUploadPage }); this.value='';">
+    <input type="file" id="free-photo-replace-input" accept="image/*" class="hidden" onchange="replaceSelectedFreePhoto(this.files); this.value='';">
     <input type="file" id="album-files-input" accept="image/*" multiple class="hidden" onchange="handleAlbumFiles(this.files); this.value='';">
     <input type="file" id="project-json-input" accept=".json" class="hidden" onchange="handleProjectImport(event)">
 
@@ -685,6 +687,7 @@
                         <!-- Rejilla de línea base, guías y módulos: la hoja izquierda es una página modular como la derecha -->
                         <div id="spread-left-baseline-grid" class="absolute inset-0 pointer-events-none z-20 opacity-0 transition-opacity duration-200 baseline-grid-overlay"></div>
                         <div id="left-guides" class="absolute inset-0 pointer-events-none z-30 opacity-0 transition-opacity duration-200 grid"></div>
+                        <div id="overprint-back-left" class="absolute inset-0 pointer-events-none z-[5] overflow-hidden"></div>
                         <div id="editorial-grid-left" class="w-full h-full grid relative z-10"></div>
                         <div id="overprint-layer-left" class="absolute inset-0 pointer-events-none z-[25] overflow-hidden"></div>
                     </div>
@@ -703,6 +706,7 @@
                         <!-- Zonas seguras de Instagram (Carrusel 4:5 3:4 crop / Historias 9:16 / Reels UI) -->
                         <div id="social-safe-overlay" class="hidden absolute inset-0 pointer-events-none z-[35]"></div>
                         <!-- Módulos Interactivos -->
+                        <div id="overprint-back-right" class="absolute inset-0 pointer-events-none z-[5] overflow-hidden"></div>
                         <div id="editorial-grid" class="w-full h-full grid relative z-10"></div>
                         <!-- Capa frontal continua (folio, barra de progreso y conectores) -->
                         <div id="social-continuity-fg" class="hidden absolute inset-0 pointer-events-none z-[15] overflow-hidden"></div>
@@ -1008,6 +1012,62 @@
                                 <span id="lbl-wordspace" class="font-mono text-amber-400">0.00 em</span>
                             </div>
                             <input type="range" id="rng-wordspace" min="-0.06" max="0.15" step="0.01" value="0" oninput="applyTypographySettings()" class="w-full accent-amber-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer">
+                        </div>
+
+                        <!-- TEXTO SOBRE FOTO: ESCUDO GENERAL DEL DOCUMENTO -->
+                        <div class="pt-2 border-t border-zinc-800 space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[10.5px] font-semibold uppercase tracking-wider text-amber-400">Texto sobre foto</span>
+                                <select id="select-photo-shield" aria-label="Escudo de legibilidad del documento" onchange="setPhotoTextShield(this.value)" class="bg-zinc-950 border border-bordercol rounded px-1.5 py-0.5 text-[10.5px] text-zinc-200 focus:outline-none focus:border-amber-500">
+                                    <option value="frosted">Cristal esmerilado</option>
+                                    <option value="scrim">Velo oscuro</option>
+                                    <option value="gradient">Degradado</option>
+                                    <option value="highlight">Placa de papel</option>
+                                    <option value="knockout">Halo (sin caja)</option>
+                                    <option value="none">Ninguno</option>
+                                </select>
+                            </div>
+                            <p class="text-[10px] text-zinc-500">Se aplica solo a los textos que caen sobre una foto. Cada bloque puede tener el suyo.</p>
+                        </div>
+
+                        <!-- COLUMNAS DEL CUERPO DE TEXTO -->
+                        <div id="block-columns-controls" class="hidden pt-2 border-t border-zinc-800 space-y-2">
+                            <span class="text-[10.5px] font-semibold uppercase tracking-wider text-amber-400">Columnas del texto</span>
+                            <div class="grid grid-cols-4 gap-1.5">
+                                <button type="button" data-block-columns="auto" onclick="setBlockTextStyle({ columns: null })" title="Automático según el ancho" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-300 text-[10px]">Auto</button>
+                                <button type="button" data-block-columns="1" onclick="setBlockTextStyle({ columns: 1 })" title="Una columna" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-300 text-[10px]">1</button>
+                                <button type="button" data-block-columns="2" onclick="setBlockTextStyle({ columns: 2 })" title="Dos columnas" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-300 text-[10px]">2</button>
+                                <button type="button" data-block-columns="3" onclick="setBlockTextStyle({ columns: 3 })" title="Tres columnas" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-300 text-[10px]">3</button>
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-1">
+                                    <span class="text-zinc-300">Medianil entre columnas</span>
+                                    <span id="lbl-block-colgap" class="font-mono text-amber-400">14 px</span>
+                                </div>
+                                <input type="range" id="rng-block-colgap" min="6" max="32" step="1" value="14" oninput="setBlockTextStyle({ columnGap: parseInt(this.value, 10) })" class="w-full accent-amber-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer disabled:opacity-40">
+                            </div>
+                        </div>
+
+                        <!-- ESCUDO DE LEGIBILIDAD DEL BLOQUE -->
+                        <div id="block-shield-controls" class="hidden pt-2 border-t border-zinc-800 space-y-2">
+                            <span class="text-[10.5px] font-semibold uppercase tracking-wider text-amber-400">Fondo de legibilidad</span>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <button type="button" data-block-shield="auto" onclick="setBlockTextStyle({ backdrop: null })" title="Según el documento" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-300 text-[10px]">Auto</button>
+                                <button type="button" data-block-shield="frosted" onclick="setBlockTextStyle({ backdrop: 'frosted' })" title="Rectángulo translúcido con desenfoque" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-300 text-[10px]">Cristal</button>
+                                <button type="button" data-block-shield="scrim" onclick="setBlockTextStyle({ backdrop: 'scrim' })" title="Velo oscuro semitransparente" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-300 text-[10px]">Velo</button>
+                                <button type="button" data-block-shield="gradient" onclick="setBlockTextStyle({ backdrop: 'gradient' })" title="Degradado oscuro hacia el texto" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-300 text-[10px]">Degradado</button>
+                                <button type="button" data-block-shield="highlight" onclick="setBlockTextStyle({ backdrop: 'highlight' })" title="Placa de papel casi opaca" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-300 text-[10px]">Placa</button>
+                                <button type="button" data-block-shield="knockout" onclick="setBlockTextStyle({ backdrop: 'knockout' })" title="Halo claro alrededor de las letras" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-300 text-[10px]">Halo</button>
+                                <button type="button" data-block-shield="none" onclick="setBlockTextStyle({ backdrop: 'none' })" title="Sin fondo" class="py-1 rounded border border-bordercol bg-zinc-950 hover:border-amber-500 text-zinc-300 text-[10px]">Ninguno</button>
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-1"><span class="text-zinc-300">Opacidad</span><span id="lbl-shield-opacity" class="font-mono text-amber-400">62 %</span></div>
+                                <input type="range" id="rng-shield-opacity" min="0.15" max="0.98" step="0.01" value="0.62" oninput="setBlockTextStyle({ backdrop: (activeStyleView(selectedTarget()).backdrop || 'frosted'), backdropOpacity: parseFloat(this.value) })" class="w-full accent-amber-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer disabled:opacity-40">
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-1"><span class="text-zinc-300">Desenfoque del fondo</span><span id="lbl-shield-blur" class="font-mono text-amber-400">8 px</span></div>
+                                <input type="range" id="rng-shield-blur" min="0" max="20" step="1" value="8" oninput="setBlockTextStyle({ backdrop: (activeStyleView(selectedTarget()).backdrop || 'frosted'), backdropBlur: parseInt(this.value, 10) })" class="w-full accent-amber-500 h-1.5 bg-zinc-800 rounded-lg cursor-pointer disabled:opacity-40">
+                            </div>
                         </div>
 
                         <!-- CAJA, RELLENO, RADIO Y BORDE DEL BLOQUE SELECCIONADO -->
@@ -1430,6 +1490,20 @@
                     </button>
                 </div>
 
+                <!-- FOTOS LIBRES: CAPAS DE IMAGEN MOVIBLES Y EDITABLES -->
+                <div id="free-photos-card" class="p-3 rounded-xl bg-zinc-900/70 border border-amber-500/30 space-y-2">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 flex items-center justify-between" style="color: var(--ed-accent)">
+                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-images"></i> Fotos libres (capas)</span>
+                        <span id="free-photo-count" class="font-mono text-[9px] text-zinc-400">0</span>
+                    </div>
+                    <button type="button" id="free-photo-dropzone" onclick="triggerFreePhotoUpload('right')" class="w-full border border-dashed border-zinc-700 hover:border-amber-500 rounded-xl p-3 text-center text-[10.5px] text-zinc-400 hover:text-zinc-200 bg-zinc-950/60 transition-colors cursor-pointer">
+                        <i class="fa-solid fa-plus text-amber-400 mr-1.5"></i> Añadir foto a la hoja: clic o arrastra archivos aquí
+                    </button>
+                    <p class="text-[10px] text-zinc-500">Cada foto es una capa que mueves, escalas, recortas y giras sin tocar la maqueta. También puedes soltar archivos o miniaturas del álbum directamente sobre la hoja.</p>
+                    <div id="free-photo-list" class="grid grid-cols-4 gap-1.5"></div>
+                    <div id="free-photo-inspector" class="hidden space-y-2 pt-2 border-t border-zinc-800 text-[10.5px]"></div>
+                </div>
+
                 <!-- ÁLBUM LOCAL POR LOTE -->
                 <div class="p-3 rounded-xl bg-zinc-900/70 border border-bordercol space-y-2">
                     <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-400 flex items-center justify-between" style="color: var(--ed-accent)">
@@ -1647,8 +1721,9 @@
         <button type="button" onmousedown="event.preventDefault()" onclick="applyInlineSelectionFormat({ fg: '#e11d48' })" title="Rojo editorial" class="w-4 h-4 rounded-full bg-[#e11d48] border border-white/40"></button>
         <label class="w-5 h-5 rounded bg-zinc-800 border border-zinc-600 flex items-center justify-center cursor-pointer overflow-hidden" title="Color personalizado">
             <span class="text-[9px] text-zinc-200 pointer-events-none">A</span>
-            <input type="color" class="sr-only" oninput="applyInlineSelectionFormat({ fg: this.value })">
+            <input type="color" value="#e11d48" class="sr-only" aria-label="Color de texto personalizado" onclick="inlinePickerStart()" onchange="inlinePickerApply('fg', this.value)">
         </label>
+        <label class="w-5 h-5 rounded bg-zinc-800 border border-zinc-600 flex items-center justify-center cursor-pointer overflow-hidden" title="Color de resaltado personalizado"><span class="text-[9px] text-zinc-200 pointer-events-none" style="background:#fef08a;color:#000;padding:0 2px">A</span><input type="color" value="#fef08a" class="sr-only" aria-label="Color de resaltado personalizado" onclick="inlinePickerStart()" onchange="inlinePickerApply('bg', this.value)"></label>
         <button type="button" onmousedown="event.preventDefault()" onclick="applyInlineSelectionFormat({ bg: '#fef08a' })" title="Resaltar selección" class="w-6 h-6 rounded bg-yellow-300/90 hover:bg-yellow-200 text-black font-bold text-[10px]"><i class="fa-solid fa-highlighter"></i></button>
         <button type="button" onmousedown="event.preventDefault()" onclick="applyInlineSelectionFormat({ clear: true })" title="Quitar formato inline" class="px-1.5 h-6 rounded bg-zinc-800 hover:bg-rose-500/30 text-zinc-300 hover:text-rose-200 text-[10px]"><i class="fa-solid fa-eraser"></i></button>
     </div>

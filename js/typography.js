@@ -509,8 +509,11 @@ function fitSheet(page) {
         if (cell && box) {
             const slot = pageData(page).currentSlots.body1;
             const canUseTwoCols = !!(slot && slot.cs >= 2 && slot.rs >= 2 && box.clientWidth >= 205);
-            bodyEl.style.columnCount = canUseTwoCols ? '2' : '1';
-            bodyEl.style.columnGap = canUseTwoCols ? '14px' : '0px';
+            const colSt = modStyleOf('body1', 'text');
+            const colCount = colSt.columns !== undefined ? colSt.columns : (canUseTwoCols ? 2 : 1);
+            const colGap = colSt.columnGap !== undefined ? colSt.columnGap : 14;
+            bodyEl.style.columnCount = String(colCount);
+            bodyEl.style.columnGap = colCount > 1 ? colGap + 'px' : '0px';
 
             const applyDropCapMetrics = (el, bodyPx, lhPx) => {
                 const safeBody = Math.max(6, Number(bodyPx) || 10);
@@ -820,6 +823,8 @@ function describeStyleObject(st) {
     if (st.pad !== undefined && st.pad > 0) parts.push('relleno ' + st.pad + 'px');
     if (st.radius !== undefined && st.radius > 0) parts.push('radio ' + st.radius + 'px');
     if (st.border) parts.push('borde');
+    if (st.columns !== undefined) parts.push(st.columns + (st.columns === 1 ? ' columna' : ' columnas'));
+    if (st.backdrop) parts.push('escudo ' + st.backdrop);
     return parts;
 }
 
@@ -1000,6 +1005,52 @@ function syncTypoControls() {
             set('chk-block-border', 'checked', !!st.border);
         }
     }
+
+    // Columnas: solo el cuerpo de texto fluye en columnas.
+    const colBox = document.getElementById('block-columns-controls');
+    const isBody = !!(block && target && !isBridge && target.key === 'body1');
+    if (colBox) {
+        colBox.classList.toggle('hidden', !isBody);
+        if (isBody) {
+            const slot = pageData(target.page).currentSlots.body1;
+            const auto = !!(slot && slot.cs >= 2 && slot.rs >= 2);
+            document.querySelectorAll('[data-block-columns]').forEach(btn => {
+                const v = btn.getAttribute('data-block-columns');
+                const active = v === 'auto' ? st.columns === undefined : Number(v) === st.columns;
+                btn.classList.toggle('border-amber-500', active);
+                btn.classList.toggle('text-amber-400', active);
+            });
+            const gapVal = st.columnGap !== undefined ? st.columnGap : 14;
+            set('rng-block-colgap', 'value', gapVal);
+            set('lbl-block-colgap', 'textContent', gapVal + ' px');
+            set('rng-block-colgap', 'disabled', st.columns === 1 || (st.columns === undefined && !auto));
+        }
+    }
+
+    // Escudo de legibilidad (texto sobre foto)
+    const shBox = document.getElementById('block-shield-controls');
+    if (shBox) {
+        const showSh = !!(block && target && !isBridge && !['heroImg', 'secondaryImg'].includes(target.key));
+        shBox.classList.toggle('hidden', !showSh);
+        if (showSh) {
+            const cur = st.backdrop || 'auto';
+            document.querySelectorAll('[data-block-shield]').forEach(btn => {
+                const active = btn.getAttribute('data-block-shield') === cur;
+                btn.classList.toggle('border-amber-500', active);
+                btn.classList.toggle('text-amber-400', active);
+            });
+            const op = st.backdropOpacity !== undefined ? st.backdropOpacity : 0.62;
+            const bl = st.backdropBlur !== undefined ? st.backdropBlur : 8;
+            set('rng-shield-opacity', 'value', op);
+            set('lbl-shield-opacity', 'textContent', Math.round(op * 100) + ' %');
+            set('rng-shield-blur', 'value', bl);
+            set('lbl-shield-blur', 'textContent', bl + ' px');
+            set('rng-shield-opacity', 'disabled', cur === 'none');
+            set('rng-shield-blur', 'disabled', cur !== 'frosted' && cur !== 'auto');
+        }
+    }
+    const docShield = document.getElementById('select-photo-shield');
+    if (docShield) docShield.value = state.photoTextShield || 'frosted';
 }
 
 function markSelectedCell() {
@@ -1411,6 +1462,26 @@ function setBlockTextStyle(patch) {
         const r = Math.max(0, Math.min(16, Math.round(Number(patch.radius) || 0)));
         assign('radius', r, r === 0);
     }
+    if ('columns' in patch) {
+        const c = patch.columns === null ? null : Math.round(Number(patch.columns));
+        assign('columns', c, ![1, 2, 3].includes(c));
+    }
+    if ('columnGap' in patch) {
+        const g = patch.columnGap === null ? null : Math.max(6, Math.min(32, Math.round(Number(patch.columnGap))));
+        assign('columnGap', g, !Number.isFinite(g));
+    }
+    if ('backdrop' in patch) {
+        const allowed = typeof BLOCK_BACKDROPS !== 'undefined' ? BLOCK_BACKDROPS : ['auto'];
+        assign('backdrop', patch.backdrop, !allowed.includes(patch.backdrop) || patch.backdrop === 'auto');
+    }
+    if ('backdropOpacity' in patch) {
+        const o = patch.backdropOpacity === null ? null : Math.max(0.15, Math.min(0.98, Math.round(Number(patch.backdropOpacity) * 100) / 100));
+        assign('backdropOpacity', o, !Number.isFinite(o));
+    }
+    if ('backdropBlur' in patch) {
+        const b = patch.backdropBlur === null ? null : Math.max(0, Math.min(20, Math.round(Number(patch.backdropBlur))));
+        assign('backdropBlur', b, !Number.isFinite(b));
+    }
     pruneBlockStyle(target.mod);
     if (typeof populateBlockFontSelect === 'function') populateBlockFontSelect();
     syncTypoControls();
@@ -1584,7 +1655,22 @@ function showInlineFormatToolbar(info) {
     bar.style.top = Math.round(top) + 'px';
 }
 
+/** El selector de color nativo roba el foco y colapsa la selección: se guarda y se aplica al confirmar el color. */
+function inlinePickerStart() {
+    if (ui.inlineSel) ui.inlinePickerSel = Object.assign({}, ui.inlineSel);
+    ui.inlineColorPicking = true;
+}
+
+function inlinePickerApply(prop, value) {
+    const info = ui.inlinePickerSel;
+    ui.inlineColorPicking = false;
+    ui.inlinePickerSel = null;
+    if (!info || !/^#[0-9a-f]{6}$/i.test(value)) return;
+    applyInlineSelectionFormat({ [prop]: value }, info);
+}
+
 function updateInlineFormatToolbar() {
+    if (ui.inlineColorPicking) return;
     const sel = window.getSelection && window.getSelection();
     if (!sel || !sel.rangeCount || sel.isCollapsed) {
         ui.inlineSel = null;
@@ -1627,6 +1713,9 @@ function applyInlineSelectionFormat(patch, explicitInfo = null) {
         if (!Object.keys(mod.rich).length) delete mod.rich;
     }
     mod.customEdited = true;
+    // El campo viejo se destruye al renderizar: su onblur reextraería el DOM sin el formato nuevo y lo borraría.
+    el.onblur = null;
+    el.removeAttribute('onblur');
     saveStateToLocalStorage();
     renderA4Page();
     renderInspectorList();
@@ -1699,9 +1788,21 @@ function setupBlockSelection() {
     document.addEventListener('pointerdown', (e) => {
         const t = e.target;
         if (t && t.closest && t.closest('#inline-format-toolbar')) return;
+        ui.inlineColorPicking = false;
+        ui.inlinePickerSel = null;
         if (!t || !t.closest || !t.closest('.ed-editable-field[data-field]')) {
             ui.inlineSel = null;
             hideInlineFormatToolbar();
         }
     });
+}
+
+/** Escudo de legibilidad general para los textos que caen sobre una foto. */
+function setPhotoTextShield(value) {
+    const allowed = typeof PHOTO_TEXT_SHIELDS !== 'undefined' ? PHOTO_TEXT_SHIELDS : ['frosted'];
+    if (!allowed.includes(value)) return;
+    state.photoTextShield = value;
+    saveStateToLocalStorage();
+    renderA4Page();
+    renderInspectorList();
 }

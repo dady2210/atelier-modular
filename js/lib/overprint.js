@@ -17,11 +17,22 @@
         scrap:   { id: 'scrap',   label: 'Recorte Rasgado', text: 'MANIFIESTO PUNKS',      url: '', scale: 1, rot: 3  },
         marker:  { id: 'marker',  label: 'Rotulador',       text: 'REVISIÓN 01!',          url: '', scale: 1, rot: -4 },
         sticker: { id: 'sticker', label: 'Sticker Edición', text: 'RIOT / PRINT',          url: '', scale: 1, rot: 12 },
-        svg:     { id: 'svg',     label: 'Icono / SVG',     text: '',                      url: '', scale: 1.1, rot: 0 }
+        svg:     { id: 'svg',     label: 'Icono / SVG',     text: '',                      url: '', scale: 1.1, rot: 0 },
+        image:   { id: 'image',   label: 'Imagen libre',    text: '',                      url: '', scale: 1, rot: 0 }
     };
 
     const OVERPRINT_KIND_IDS = Object.keys(OVERPRINT_KINDS);
     const MAX_OVERPRINTS = 24;
+    const MAX_FREE_IMAGE_URL_LEN = 4 * 1024 * 1024;
+    const SAFE_IMAGE_URL_RE = /^(?:https?:\/\/|blob:|data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=]+$)/i;
+
+    function isSafeImageUrl(u) {
+        if (typeof u !== 'string') return false;
+        const clean = u.trim();
+        if (!clean || clean.length > MAX_FREE_IMAGE_URL_LEN) return false;
+        if (clean.startsWith('data:')) return /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=]+$/i.test(clean);
+        return /^https?:\/\//i.test(clean) || /^blob:/i.test(clean);
+    }
 
     function sanitizeCustomSvg(raw) {
         if (!raw || typeof raw !== 'object' || typeof raw.inner !== 'string') return null;
@@ -40,18 +51,34 @@
             ? opts.id.trim().slice(0, 32)
             : 'ov_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         const clamp = (v, lo, hi, fb) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : fb);
+        const isImg = spec.id === 'image';
         const out = {
             id,
             kind: spec.id,
-            x: clamp(opts.x, 4, 96, 50),
-            y: clamp(opts.y, 4, 96, 50),
+            x: clamp(opts.x, isImg ? 0 : 4, isImg ? 100 : 96, 50),
+            y: clamp(opts.y, isImg ? 0 : 4, isImg ? 100 : 96, 50),
             scale: clamp(opts.scale, 0.4, 2.5, spec.scale),
             rot: clamp(opts.rot, -180, 180, spec.rot),
             text: typeof opts.text === 'string' ? opts.text.slice(0, 80) : spec.text,
             url: typeof opts.url === 'string' ? opts.url.slice(0, 160) : spec.url,
             color: typeof opts.color === 'string' && /^#[0-9a-f]{6}$/i.test(opts.color) ? opts.color.toLowerCase() : null,
-            opacity: clamp(opts.opacity, 0.15, 1, 0.96)
+            opacity: clamp(opts.opacity, 0.15, 1, isImg ? 1 : 0.96)
         };
+        if (isImg) {
+            out.imgUrl = isSafeImageUrl(opts.imgUrl) ? opts.imgUrl.trim() : '';
+            out.w = clamp(opts.w, 6, 100, 36);
+            out.h = clamp(opts.h, 6, 100, 28);
+            out.fit = opts.fit === 'contain' ? 'contain' : 'cover';
+            out.cropX = clamp(opts.cropX, 0, 100, 50);
+            out.cropY = clamp(opts.cropY, 0, 100, 50);
+            out.cropZoom = clamp(opts.cropZoom, 1, 3, 1);
+            out.radius = Math.round(clamp(opts.radius, 0, 50, 0));
+            out.filter = ['inherit', 'normal', 'bw', 'duotone'].includes(opts.filter) ? opts.filter : 'inherit';
+            out.layer = opts.layer === 'back' ? 'back' : 'front';
+            out.blend = ['normal', 'multiply', 'screen'].includes(opts.blend) ? opts.blend : 'normal';
+            out.shadow = !!opts.shadow;
+            out.border = !!opts.border;
+        }
         if (typeof opts.iconId === 'string' && /^[a-z0-9_-]{1,40}$/i.test(opts.iconId)) out.iconId = opts.iconId;
         const customSvg = sanitizeCustomSvg(opts.customSvg);
         if (customSvg) out.customSvg = customSvg;
@@ -119,8 +146,9 @@
         for (const item of raw) {
             if (out.length >= MAX_OVERPRINTS) break;
             if (!item || typeof item !== 'object' || !OVERPRINT_KINDS[item.kind]) continue;
+            if (item.kind === 'image' && !isSafeImageUrl(item.imgUrl)) continue;
             const urlOk = typeof item.url === 'string' && /^https?:\/\//i.test(item.url.trim());
-            out.push(createOverprintItem(item.kind, {
+            const opts = {
                 id: item.id,
                 x: item.x,
                 y: item.y,
@@ -132,7 +160,25 @@
                 opacity: item.opacity,
                 iconId: item.iconId,
                 customSvg: item.customSvg
-            }));
+            };
+            if (item.kind === 'image') {
+                Object.assign(opts, {
+                    imgUrl: item.imgUrl,
+                    w: item.w,
+                    h: item.h,
+                    fit: item.fit,
+                    cropX: item.cropX,
+                    cropY: item.cropY,
+                    cropZoom: item.cropZoom,
+                    radius: item.radius,
+                    filter: item.filter,
+                    layer: item.layer,
+                    blend: item.blend,
+                    shadow: item.shadow,
+                    border: item.border
+                });
+            }
+            out.push(createOverprintItem(item.kind, opts));
         }
         return out;
     }
@@ -141,6 +187,7 @@
         OVERPRINT_KINDS,
         OVERPRINT_KIND_IDS,
         MAX_OVERPRINTS,
+        isSafeImageUrl,
         createOverprintItem,
         encodeCode39Bars,
         snapOverprintToCorners,

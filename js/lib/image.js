@@ -38,6 +38,20 @@
         };
     }
 
+    /** Ajuste "contain" centrado dentro de cw×ch sin recortar la imagen (opcionalmente con zoom >= 1). */
+    function containRect(iw, ih, cw, ch, zoom = 1) {
+        const z = Math.max(1, Number.isFinite(zoom) ? zoom : 1);
+        const scale = Math.min(cw / Math.max(1, iw), ch / Math.max(1, ih)) * z;
+        const dw = Math.max(1, iw * scale);
+        const dh = Math.max(1, ih * scale);
+        return {
+            dx: (cw - dw) / 2,
+            dy: (ch - dh) / 2,
+            dw,
+            dh
+        };
+    }
+
     function hexToRgbArray(hex) {
         let c = String(hex).replace('#', '');
         if (c.length === 3) c = c.split('').map(x => x + x).join('');
@@ -197,10 +211,19 @@
         const fx = img.dataset && img.dataset.focalX !== undefined ? parseFloat(img.dataset.focalX) : 0.5;
         const fy = img.dataset && img.dataset.focalY !== undefined ? parseFloat(img.dataset.focalY) : 0.5;
         const zoom = img.dataset && img.dataset.zoom !== undefined ? parseFloat(img.dataset.zoom) : 1;
-        const { sx, sy, sw, sh } = coverRect(source.naturalWidth, source.naturalHeight, cw, ch, fx, fy, zoom);
-        ctx.drawImage(source, sx, sy, sw, sh, 0, 0, cw, ch);
+        const fit = img.dataset && img.dataset.fit === 'contain' ? 'contain' : 'cover';
+        const effectiveMode = (img.dataset && img.dataset.filter && img.dataset.filter !== 'inherit')
+            ? img.dataset.filter
+            : mode;
+        if (fit === 'contain') {
+            const { dx, dy, dw, dh } = containRect(source.naturalWidth, source.naturalHeight, cw, ch, zoom);
+            ctx.drawImage(source, 0, 0, source.naturalWidth, source.naturalHeight, dx, dy, dw, dh);
+        } else {
+            const { sx, sy, sw, sh } = coverRect(source.naturalWidth, source.naturalHeight, cw, ch, fx, fy, zoom);
+            ctx.drawImage(source, sx, sy, sw, sh, 0, 0, cw, ch);
+        }
 
-        if (riso && riso.enabled && typeof composeRisoOverprint === 'function') {
+        if (riso && riso.enabled && typeof composeRisoOverprint === 'function' && effectiveMode !== 'normal') {
             const data = ctx.getImageData(0, 0, cw, ch);
             const composed = composeRisoOverprint(data.data, cw, ch, riso.inks, {
                 offsetXPx: Math.round((riso.offsetXMm || 0) * 2.8346 * scale),
@@ -211,10 +234,27 @@
             });
             data.data.set(composed);
             ctx.putImageData(data, 0, 0);
-        } else if (mode === 'bw' || mode === 'duotone') {
+        } else if (effectiveMode === 'bw' || effectiveMode === 'duotone') {
             const data = ctx.getImageData(0, 0, cw, ch);
-            processPixels(data.data, mode, hexToRgbArray(accentHex), onBlackPaper);
+            processPixels(data.data, effectiveMode, hexToRgbArray(accentHex), onBlackPaper);
             ctx.putImageData(data, 0, 0);
+        }
+        // Esquinas redondeadas (fotos libres): máscara con transparencia; con matte se rellena el fondo detrás.
+        const radiusPct = img.dataset && img.dataset.radius !== undefined ? parseFloat(img.dataset.radius) : 0;
+        if (radiusPct > 0 && typeof ctx.roundRect === 'function') {
+            const r = Math.min(cw, ch) * Math.min(50, radiusPct) / 100;
+            ctx.globalCompositeOperation = 'destination-in';
+            ctx.fillStyle = '#000000';
+            ctx.beginPath();
+            ctx.roundRect(0, 0, cw, ch, r);
+            ctx.fill();
+            ctx.globalCompositeOperation = 'source-over';
+            if (matte) {
+                ctx.globalCompositeOperation = 'destination-over';
+                ctx.fillStyle = matte;
+                ctx.fillRect(0, 0, cw, ch);
+                ctx.globalCompositeOperation = 'source-over';
+            }
         }
         return canvas;
     }
@@ -230,6 +270,7 @@
         fitWithin,
         computeExportScale,
         coverRect,
+        containRect,
         hexToRgbArray,
         processPixels,
         crc32,

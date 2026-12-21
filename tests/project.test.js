@@ -507,7 +507,7 @@ test('sanitizeFavorites respeta el límite y tolera entradas que no son listas',
 test('DESIGN_KEYS solo contiene claves que el proyecto sabe validar', () => {
     const r = sanitizeProject(Object.fromEntries([
         ['cols', 4], ['rows', 6], ['gap', 10], ['margin', 22], ['paperTheme', 'white'], ['fontPair', 'swiss'], ['tracking', 0], ['leading', 1.4],
-        ['wordSpacing', 0], ['bodyAlign', 'left'], ['hyphens', true], ['balance', true], ['dropCap', true], ['dropCapStyle', 'auto'], ['accentColor', '#112233'], ['accentName', 'x'],
+        ['wordSpacing', 0], ['bodyAlign', 'left'], ['hyphens', true], ['balance', true], ['dropCap', true], ['dropCapStyle', 'auto'], ['photoTextShield', 'frosted'], ['accentColor', '#112233'], ['accentName', 'x'],
         ['imageFilter', 'bw'], ['paperFormat', 'a4'], ['baselineStep', 18], ['showBaselineSubgrid', true], ['snapToBaseline', true],
         ['gridFamily', 'modular'], ['currentTemplateIndex', 0], ['mirrorHorizontal', false]
     ]), CTX);

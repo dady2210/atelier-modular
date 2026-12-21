@@ -265,10 +265,11 @@ function renderUserAlbum() {
     }
     grid.innerHTML = userAlbum.map(item =>
         `<div class="group relative rounded-lg overflow-hidden bg-zinc-950 border border-bordercol hover:border-amber-500 transition-colors aspect-[4/3]">` +
-        `<button type="button" onclick="placeAlbumPhoto(${item.id})" title="${escapeHtml(item.title)}" class="w-full h-full block cursor-pointer">` +
+        `<button type="button" draggable="true" ondragstart="event.dataTransfer.setData('application/x-atelier-album', '${item.id}'); event.dataTransfer.effectAllowed = 'copy'" onclick="placeAlbumPhoto(${item.id})" title="${escapeHtml(item.title)} · arrástrala a la hoja" class="w-full h-full block cursor-pointer">` +
         `<img src="${attrUrl(item.url)}" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">` +
         `</button>` +
         `<button type="button" onclick="event.stopPropagation(); removeAlbumPhoto(${item.id})" aria-label="Quitar del álbum" title="Quitar del álbum" class="absolute top-1 right-1 w-4 h-4 rounded-full bg-black/80 hover:bg-rose-500 text-white text-[9px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">×</button>` +
+        `<button type="button" onclick="event.stopPropagation(); placeAlbumAsFreePhoto(${item.id})" title="Añadir como foto libre sobre la hoja" class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/80 hover:bg-amber-500 hover:text-black text-white font-mono text-[9px] opacity-0 group-hover:opacity-100 transition-opacity">＋libre</button>` +
         `<button type="button" onclick="event.stopPropagation(); placeAlbumPhoto(${item.id}, 'secondaryImg')" title="Colocar en Foto Secundaria" class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/80 hover:bg-amber-500 hover:text-black text-white font-mono text-[9px] opacity-0 group-hover:opacity-100 transition-opacity">2ª</button>` +
         `</div>`
     ).join('');

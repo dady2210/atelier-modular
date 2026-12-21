@@ -218,7 +218,7 @@ function captureStageCanvas(scale, opts = {}) {
                 if (img.classList.contains('overprint-qr-img') || img.classList.contains('riso-sim-overlay')) return;
                 try {
                     const src = img.currentSrc || img.src || '';
-                    const keepAlpha = !risoCfg && state.imageFilter === 'normal' && src.startsWith('data:image/png');
+                    const keepAlpha = (!risoCfg && state.imageFilter === 'normal' && src.startsWith('data:image/png')) || parseFloat(img.dataset.radius || '0') > 0 || img.dataset.fit === 'contain';
                     const url = await bakeImageElement(img, scale, state.imageFilter, state.accentColor, onDarkPaper, keepAlpha ? 'image/png' : 'image/jpeg', 0.94, risoCfg);
                     if (url) baked.set(String(i), url);
                 } catch (err) {

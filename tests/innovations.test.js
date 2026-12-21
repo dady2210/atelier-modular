@@ -165,7 +165,7 @@ test('riso separa canales, compone sobreimpresión con descalce y genera placas 
 
 // ---- 5. Overprint Layer, Code-39, Imán y saneamiento en project.js ----------------------------------------------
 test('overprint codifica Code-39, aplica imán a esquinas y persiste en sanitizeProject', () => {
-    assert.equal(OVERPRINT_KIND_IDS.length, 10);
+    assert.equal(OVERPRINT_KIND_IDS.length, 11);
     const bars = encodeCode39Bars('TEST-01');
     assert.ok(bars.length > 30);
     assert.equal(bars[0].dark, true);
@@ -342,4 +342,96 @@ test('sequencer soporta configuración actual (current_exact / current_templates
     assert.equal(pSingle.docCount, 1);
     assert.equal(pSingle.recommendedCount, 4);
     assert.equal(pSingle.recommendedAspect, 'actual');
+});
+
+// ---- Fotos libres (overprint tipo imagen) ------------------------------------------------------------------
+test('overprint image: valores por defecto, límites y rechazo de URLs peligrosas', () => {
+    const { isSafeImageUrl } = require('../js/lib/overprint.js');
+    const png = 'data:image/png;base64,iVBORw0KGgo=';
+    assert.equal(isSafeImageUrl(png), true);
+    assert.equal(isSafeImageUrl('https://example.com/a.jpg'), true);
+    assert.equal(isSafeImageUrl('javascript:alert(1)'), false);
+    assert.equal(isSafeImageUrl('data:text/html;base64,PGI+'), false);
+    assert.equal(isSafeImageUrl('data:image/svg+xml;base64,PHN2Zz4='), false);
+
+    const it = createOverprintItem('image', { imgUrl: png, x: 150, y: -5, w: 500, h: 1, cropZoom: 9, radius: 99, filter: 'x', blend: 'x', layer: 'back' });
+    assert.equal(it.kind, 'image');
+    assert.equal(it.x, 100);
+    assert.equal(it.y, 0);
+    assert.equal(it.w, 100);
+    assert.equal(it.h, 6);
+    assert.equal(it.cropZoom, 3);
+    assert.equal(it.radius, 50);
+    assert.equal(it.filter, 'inherit');
+    assert.equal(it.blend, 'normal');
+    assert.equal(it.layer, 'back');
+    assert.equal(it.fit, 'cover');
+    assert.equal(createOverprintItem('image', { imgUrl: 'javascript:alert(1)' }).imgUrl, '');
+});
+
+test('sanitizeOverprints y sanitizeProject descartan fotos libres sin imagen segura y conservan las válidas', () => {
+    const png = 'data:image/png;base64,iVBORw0KGgo=';
+    const good = { kind: 'image', imgUrl: png, x: 30, y: 40, w: 25, h: 20, fit: 'contain', layer: 'back', shadow: true };
+    const bad = { kind: 'image', imgUrl: 'javascript:alert(1)' };
+    const out = sanitizeOverprints([good, bad]);
+    assert.equal(out.length, 1);
+    assert.equal(out[0].fit, 'contain');
+    assert.equal(out[0].layer, 'back');
+    assert.equal(out[0].shadow, true);
+
+    const { sanitizeProject } = require('../js/lib/project.js');
+    const res = sanitizeProject({ cols: 4, rows: 6, overprints: [good, bad] }, { paperFormats: [], gridFamilies: [], themes: [], paperTones: [] });
+    assert.equal(res.ok, true);
+    assert.equal(res.state.overprints.length, 1);
+    assert.equal(res.state.overprints[0].imgUrl, png);
+});
+
+test('containRect centra sin recortar y respeta el zoom', () => {
+    const { containRect } = require('../js/lib/image.js');
+    const r = containRect(200, 100, 100, 100);
+    assert.deepEqual(r, { dx: 0, dy: 25, dw: 100, dh: 50 });
+    const z = containRect(200, 100, 100, 100, 2);
+    assert.equal(z.dw, 200);
+    assert.equal(z.dx, -50);
+});
+
+// ---- Escudos de legibilidad y columnas por bloque -----------------------------------------------------------
+test('computeShieldStyle: cada escudo devuelve su estilo y los valores se acotan', () => {
+    const { computeShieldStyle, PHOTO_TEXT_SHIELDS } = require('../js/lib/project.js');
+    assert.equal(computeShieldStyle('none'), null);
+    assert.equal(computeShieldStyle('nope'), null);
+    const frosted = computeShieldStyle('frosted', { paper: [250, 250, 250], ink: [10, 10, 10], opacity: 5, blur: 99 });
+    assert.match(frosted.bg, /^rgba\(250, 250, 250, 0\.98\)$/);
+    assert.match(frosted.blur, /^blur\(20px\)/);
+    assert.equal(computeShieldStyle('frosted', { blur: 0 }).blur, null);
+    const scrim = computeShieldStyle('scrim');
+    assert.equal(scrim.fg, '#fafafa');
+    assert.match(scrim.bg, /^rgba\(10, 10, 12,/);
+    const grad = computeShieldStyle('gradient');
+    assert.match(grad.image, /^linear-gradient\(to top/);
+    assert.ok(grad.pdfBg, 'el degradado trae relleno plano para el PDF');
+    const knock = computeShieldStyle('knockout', { paper: [255, 255, 255] });
+    assert.equal(knock.bg, null);
+    assert.match(knock.textShadow, /rgba\(255, 255, 255/);
+    assert.equal(knock.pad, false);
+    for (const k of PHOTO_TEXT_SHIELDS.filter(x => x !== 'none')) assert.ok(computeShieldStyle(k), k);
+});
+
+test('sanitizeProject valida columns, backdrop y photoTextShield', () => {
+    const { sanitizeProject } = require('../js/lib/project.js');
+    const ctx = { paperFormats: [], gridFamilies: [], themes: [], paperTones: [] };
+    const ok = sanitizeProject({
+        cols: 4, rows: 6, photoTextShield: 'scrim',
+        modules: { body1: { text: 'x', style: { columns: 3, columnGap: 20, backdrop: 'frosted', backdropOpacity: 0.5, backdropBlur: 6 } } }
+    }, ctx);
+    assert.equal(ok.state.photoTextShield, 'scrim');
+    assert.deepEqual(ok.state.modules.body1.style, { columns: 3, columnGap: 20, backdrop: 'frosted', backdropOpacity: 0.5, backdropBlur: 6 });
+    const bad = sanitizeProject({
+        cols: 4, rows: 6, photoTextShield: 'raro',
+        modules: { body1: { text: 'x', style: { columns: 4, backdrop: 'neon' } } }
+    }, ctx);
+    assert.equal(bad.state.photoTextShield, undefined);
+    assert.equal(bad.state.modules.body1.style, undefined);
+    assert.ok(bad.warnings.some(w => /columns/.test(w)));
+    assert.ok(bad.warnings.some(w => /backdrop/.test(w)));
 });

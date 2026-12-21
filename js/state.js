@@ -15,7 +15,9 @@ const ui = {
     typoScope: 'block', // 'block' | 'doc': a qué afectan los ajustes tipográficos
     templateScope: 'both', // 'both' | 'left' | 'right': a qué hoja se aplica la plantilla en doble pliego
     bleedPreview: 0,   // 0 | 3 | 5 mm: vista de sangrado y marcas de corte en pantalla
-    inlineSel: null    // selección inline activa: { page, key, field, start, end, rect }
+    inlineSel: null,   // selección inline activa: { page, key, field, start, end, rect }
+    inlinePickerSel: null,
+    inlineColorPicking: false
 };
 
 // Fotos de partida: las que mejor encajan con el texto de partida entre las de la temática por defecto
@@ -44,6 +46,7 @@ let state = {
     balance: true,
     dropCap: true,
     dropCapStyle: 'auto',
+    photoTextShield: 'frosted',
     currentTemplateIndex: 0,
     mirrorHorizontal: false,
 
@@ -99,7 +102,7 @@ const MODULES_SKELETON = JSON.parse(JSON.stringify(state.modules));
 // Claves escalares que forman parte del documento (todo lo demás es transitorio).
 const PERSIST_KEYS = [
     'cols', 'rows', 'gap', 'margin', 'paperTheme', 'showGridGuides', 'lockModeActive', 'fontPair',
-    'tracking', 'leading', 'wordSpacing', 'bodyAlign', 'hyphens', 'balance', 'dropCap', 'dropCapStyle',
+    'tracking', 'leading', 'wordSpacing', 'bodyAlign', 'hyphens', 'balance', 'dropCap', 'dropCapStyle', 'photoTextShield',
     'currentTemplateIndex', 'mirrorHorizontal', 'currentTheme', 'accentColor', 'accentName',
     'imageFilter', 'showBaselineGrid', 'showRulers', 'viewMode', 'paperFormat', 'baselineStep',
     'showBaselineSubgrid', 'snapToBaseline', 'gridFamily', 'customPaperBg'

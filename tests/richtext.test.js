@@ -68,7 +68,7 @@ test('richtext: renderRichTextHtml escapa HTML y preserva NBSP/SHY y dropCap', (
     assert.match(html, /^<span class="ed-dropcap-char">L<\/span>/);
     assert.equal(html.includes('<b>casa</b>'), false, 'no debe inyectar HTML crudo');
     assert.match(html, /&lt;b&gt;casa&lt;\/b&gt;/);
-    assert.match(html, /class="ed-rt" data-rt-b="1" data-rt-fg="1" style="--rt-fg:#e11d48"/);
+    assert.match(html, /class="ed-rt" data-rt-b="1" data-rt-fg="1" style="color:#e11d48;--rt-fg:#e11d48"/);
 });
 
 test('richtext + project: sanitizeProject valida mod.rich y descarta campos no permitidos', () => {
@@ -96,7 +96,7 @@ test('richtext: renderRichTextHtml soporta dropCapStyle 2line, box y leadin con 
     const html2 = renderRichTextHtml('La casa editorial', [{ start: 0, end: 2, fg: '#e11d48' }], {
         dropCap: true, dropCapStyle: '2line', balance: false, hyphens: false
     });
-    assert.match(html2, /^<span class="ed-dropcap-char ed-dc-2line"><span class="ed-rt" data-rt-fg="1" style="--rt-fg:#e11d48">L<\/span><\/span>/);
+    assert.match(html2, /^<span class="ed-dropcap-char ed-dc-2line"><span class="ed-rt" data-rt-fg="1" style="color:#e11d48;--rt-fg:#e11d48">L<\/span><\/span>/);
 
     const htmlBox = renderRichTextHtml('Texto de prueba', [], {
         dropCap: true, dropCapStyle: 'box', balance: false, hyphens: false
@@ -113,6 +113,6 @@ test('richtext: renderRichTextHtml soporta dropCapStyle 2line, box y leadin con 
     });
     assert.equal(
         htmlLeadCross,
-        '<span class="ed-leadin-words">La casa <span class="ed-rt" data-rt-fg="1" style="--rt-fg:#e11d48">azul</span></span><span class="ed-rt" data-rt-fg="1" style="--rt-fg:#e11d48"> verde</span>'
+        '<span class="ed-leadin-words">La casa <span class="ed-rt" data-rt-fg="1" style="color:#e11d48;--rt-fg:#e11d48">azul</span></span><span class="ed-rt" data-rt-fg="1" style="color:#e11d48;--rt-fg:#e11d48"> verde</span>'
     );
 });

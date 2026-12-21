@@ -84,14 +84,16 @@ function updateSelectedOverprint(patch) {
     if (!item) return;
     Object.assign(item, patch);
     renderOverprintLayer(overprintUi.selectedPage);
-    syncOverprintInspector();
+    // Los deslizadores de una foto libre no reconstruyen el panel (perderían el arrastre).
+    const liveOnly = item.kind === 'image' && Object.keys(patch).every(k => FREE_PHOTO_LIVE_KEYS.includes(k));
+    if (!liveOnly) syncOverprintInspector();
     saveStateToLocalStorage();
 }
 
 function duplicateSelectedOverprint() {
     const item = activeOverprintItem();
     if (!item) return null;
-    return addOverprint(item.kind, {
+    const copy = {
         x: Math.min(92, item.x + 6),
         y: Math.min(92, item.y + 6),
         scale: item.scale,
@@ -102,7 +104,12 @@ function duplicateSelectedOverprint() {
         opacity: item.opacity,
         iconId: item.iconId,
         customSvg: item.customSvg ? Object.assign({}, item.customSvg) : undefined
-    }, overprintUi.selectedPage);
+    };
+    if (item.kind === 'image') {
+        ['imgUrl', 'w', 'h', 'fit', 'cropX', 'cropY', 'cropZoom', 'radius', 'filter', 'layer', 'blend', 'shadow', 'border']
+            .forEach(k => { copy[k] = item[k]; });
+    }
+    return addOverprint(item.kind, copy, overprintUi.selectedPage);
 }
 
 function deleteSelectedOverprint() {
@@ -157,15 +164,17 @@ function moveOverprintTo(id, page, xPct, yPct, { snap = overprintUi.magnet } = {
     const item = list.find(it => it.id === id);
     if (!item) return { snapped: false };
     const { w, h } = getSheetDesignSize();
-    let xPt = (Math.max(4, Math.min(96, xPct)) / 100) * w;
-    let yPt = (Math.max(4, Math.min(96, yPct)) / 100) * h;
+    const lo = item.kind === 'image' ? 0 : 3;
+    const hi = item.kind === 'image' ? 100 : 97;
+    let xPt = (Math.max(lo, Math.min(hi, xPct)) / 100) * w;
+    let yPt = (Math.max(lo, Math.min(hi, yPct)) / 100) * h;
     let snapped = false;
-    if (snap) {
+    if (snap && item.kind !== 'image') {
         const res = snapOverprintToCorners(xPt, yPt, collectSheetModuleCorners(page), 16);
         if (res.snapped) { xPt = res.x; yPt = res.y; snapped = true; }
     }
-    item.x = Math.round(Math.max(3, Math.min(97, (xPt / w) * 100)) * 10) / 10;
-    item.y = Math.round(Math.max(3, Math.min(97, (yPt / h) * 100)) * 10) / 10;
+    item.x = Math.round(Math.max(lo, Math.min(hi, (xPt / w) * 100)) * 10) / 10;
+    item.y = Math.round(Math.max(lo, Math.min(hi, (yPt / h) * 100)) * 10) / 10;
     renderOverprintLayer(page);
     saveStateToLocalStorage();
     return { snapped, x: item.x, y: item.y };
@@ -245,28 +254,59 @@ function overprintVisualHtml(item) {
     return `<div class="rounded-full flex items-center justify-center text-center font-mono font-black uppercase leading-tight" style="width:${dia}px;height:${dia}px;background-color:${accent};color:#111111;border:1.5px solid #111111;font-size:${f(7.2)};padding:${f(4)};">${txt || 'RIOT / PRINT'}</div>`;
 }
 
-function renderOverprintLayer(page = 'right') {
-    const hostId = page === 'left' ? 'overprint-layer-left' : 'overprint-layer-right';
-    const host = document.getElementById(hostId);
-    if (!host) return;
-    const list = getPageOverprints(page);
-    if (!list.length) {
-        host.innerHTML = '';
-        return;
-    }
+/** Foto libre: capa con recorte, ajuste, filtro, mezcla, sombra y borde. Los data-* los lee el horneado de exportación. */
+function overprintImageHtml(item, page = 'right') {
+    const filt = item.filter && item.filter !== 'inherit' ? item.filter : (state.imageFilter || 'normal');
+    const { w: sw, h: sh } = getSheetDesignSize();
+    const boxW = (item.w / 100) * sw;
+    const boxH = (item.h / 100) * sh;
+    const rPx = Math.round(Math.min(boxW, boxH) * (item.radius || 0) / 100 * 10) / 10;
+    const tone = typeof paperTone === 'function' ? paperTone() : { bg: '#ffffff', fg: '#111111' };
+    const cropX = item.cropX !== undefined ? item.cropX : 50;
+    const cropY = item.cropY !== undefined ? item.cropY : 50;
+    const zoom = item.cropZoom || 1;
+    const contain = item.fit === 'contain';
+    const origin = contain ? '50% 50%' : `${cropX}% ${cropY}%`;
+    const imgStyle = (contain ? 'object-fit:contain;' : `object-fit:cover;object-position:${cropX}% ${cropY}%;`)
+        + (zoom > 1 ? `transform:scale(${zoom});transform-origin:${origin};` : '')
+        + (filt === 'bw' ? 'filter:grayscale(1) contrast(1.08);' : '')
+        + (filt === 'duotone' ? 'filter:grayscale(1) contrast(1.1);mix-blend-mode:multiply;' : '');
+    const wrapStyle = [
+        'width:100%;height:100%;overflow:hidden;position:relative;box-sizing:border-box;isolation:isolate;',
+        `border-radius:${rPx}px;`,
+        filt === 'duotone' ? `background-color:${state.accentColor || '#f59e0b'};` : '',
+        item.shadow ? 'box-shadow:0 6px 18px rgba(0,0,0,0.28);' : '',
+        item.border ? `border:1.5px solid ${tone.fg || '#111111'};` : ''
+    ].join('');
+    return `<div class="overprint-photo" style="${wrapStyle}">` +
+        `<img src="${attrUrl(item.imgUrl)}" crossorigin="anonymous" alt="" draggable="false" class="block w-full h-full" ` +
+        `data-focal-x="${cropX / 100}" data-focal-y="${cropY / 100}" data-zoom="${zoom}" data-fit="${contain ? 'contain' : 'cover'}" ` +
+        `data-filter="${item.filter || 'inherit'}" data-radius="${item.radius || 0}" style="${imgStyle}" />` +
+    `</div>`;
+}
 
-    host.innerHTML = list.map(item => {
-        const sel = overprintUi.selectedId === item.id && overprintUi.selectedPage === page;
-        const controls = `<div class="overprint-controls">` +
-            `<button type="button" onclick="event.stopPropagation(); duplicateSelectedOverprint()" title="Duplicar" class="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[8px] font-mono text-zinc-200 hover:border-amber-400">Dup</button>` +
-            `<button type="button" onclick="event.stopPropagation(); deleteSelectedOverprint()" title="Eliminar" class="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[8px] font-mono text-rose-400 hover:border-rose-400">✕</button>` +
-            `</div>`;
-        return `<div class="overprint-item${sel ? ' is-selected' : ''}" data-overprint-id="${escapeHtml(item.id)}" data-overprint-page="${page}" style="left:${item.x}%;top:${item.y}%;rotate:${item.rot}deg;opacity:${item.opacity};">` +
-            controls +
-            overprintVisualHtml(item) +
+const OVERPRINT_RESIZE_HANDLES = ['nw', 'ne', 'sw', 'se'];
+
+function overprintItemHtml(item, page) {
+    const sel = overprintUi.selectedId === item.id && overprintUi.selectedPage === page;
+    const isImg = item.kind === 'image';
+    const controls = `<div class="overprint-controls">` +
+        `<button type="button" onclick="event.stopPropagation(); duplicateSelectedOverprint()" title="Duplicar" class="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[8px] font-mono text-zinc-200 hover:border-amber-400">Dup</button>` +
+        `<button type="button" onclick="event.stopPropagation(); deleteSelectedOverprint()" title="Eliminar" class="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[8px] font-mono text-rose-400 hover:border-rose-400">✕</button>` +
         `</div>`;
-    }).join('');
+    const handles = isImg && sel
+        ? OVERPRINT_RESIZE_HANDLES.map(c => `<span class="overprint-handle overprint-handle-${c}" data-resize="${c}"></span>`).join('')
+        : '';
+    const mix = isImg && item.blend && item.blend !== 'normal' ? `mix-blend-mode:${item.blend};` : '';
+    const box = isImg ? `width:${item.w}%;height:${item.h}%;` : '';
+    return `<div class="overprint-item${isImg ? ' overprint-image' : ''}${sel ? ' is-selected' : ''}" data-overprint-id="${escapeHtml(item.id)}" data-overprint-page="${page}" style="left:${item.x}%;top:${item.y}%;${box}rotate:${item.rot}deg;opacity:${item.opacity};${mix}">` +
+        controls +
+        handles +
+        (isImg ? overprintImageHtml(item, page) : overprintVisualHtml(item)) +
+    `</div>`;
+}
 
+function attachOverprintInteractions(host) {
     host.querySelectorAll('.overprint-item').forEach(el => {
         el.addEventListener('pointerdown', (e) => {
             if (e.target.closest('button')) return;
@@ -274,32 +314,45 @@ function renderOverprintLayer(page = 'right') {
             e.stopPropagation();
             const id = el.dataset.overprintId;
             const pg = el.dataset.overprintPage || 'right';
-            selectOverprint(id, pg);
+            const handle = e.target.closest('[data-resize]');
+            const wasSelected = overprintUi.selectedId === id && overprintUi.selectedPage === pg;
+            if (!wasSelected) selectOverprint(id, pg);
             const sheet = pageEl(pg, 'sheet');
             if (!sheet) return;
             const sr = sheet.getBoundingClientRect();
             const item = getPageOverprints(pg).find(it => it.id === id);
             if (!item) return;
-            const corners = collectSheetModuleCorners(pg);
-            const { w, h } = getSheetDesignSize();
+            const isImg = item.kind === 'image';
             const startClientX = e.clientX;
             const startClientY = e.clientY;
+
+            if (handle && isImg) {
+                startOverprintResize(item, pg, handle.dataset.resize, startClientX, startClientY, sr, e.shiftKey);
+                return;
+            }
+
+            const corners = isImg ? [] : collectSheetModuleCorners(pg);
+            const { w, h } = getSheetDesignSize();
+            const lo = isImg ? 0 : 4, hi = isImg ? 100 : 96;
             const startX = item.x;
             const startY = item.y;
+            // Tras seleccionar se vuelve a pintar la capa: el elemento arrastrado es el nuevo del DOM.
+            const live = () => host.ownerDocument.querySelector(`.overprint-item[data-overprint-id="${CSS.escape(id)}"][data-overprint-page="${pg}"]`) || el;
 
             const onMove = (ev) => {
                 const dxPct = ((ev.clientX - startClientX) / Math.max(1, sr.width)) * 100;
                 const dyPct = ((ev.clientY - startClientY) / Math.max(1, sr.height)) * 100;
-                let nxPt = (Math.max(4, Math.min(96, startX + dxPct)) / 100) * w;
-                let nyPt = (Math.max(4, Math.min(96, startY + dyPct)) / 100) * h;
-                if (overprintUi.magnet) {
+                let nxPt = (Math.max(lo, Math.min(hi, startX + dxPct)) / 100) * w;
+                let nyPt = (Math.max(lo, Math.min(hi, startY + dyPct)) / 100) * h;
+                if (overprintUi.magnet && !isImg) {
                     const snap = snapOverprintToCorners(nxPt, nyPt, corners, 16);
                     if (snap.snapped) { nxPt = snap.x; nyPt = snap.y; }
                 }
-                item.x = Math.round(Math.max(3, Math.min(97, (nxPt / w) * 100)) * 10) / 10;
-                item.y = Math.round(Math.max(3, Math.min(97, (nyPt / h) * 100)) * 10) / 10;
-                el.style.left = `${item.x}%`;
-                el.style.top = `${item.y}%`;
+                item.x = Math.round(Math.max(isImg ? 0 : 3, Math.min(isImg ? 100 : 97, (nxPt / w) * 100)) * 10) / 10;
+                item.y = Math.round(Math.max(isImg ? 0 : 3, Math.min(isImg ? 100 : 97, (nyPt / h) * 100)) * 10) / 10;
+                const t = live();
+                t.style.left = `${item.x}%`;
+                t.style.top = `${item.y}%`;
             };
             const onUp = () => {
                 window.removeEventListener('pointermove', onMove);
@@ -313,10 +366,67 @@ function renderOverprintLayer(page = 'right') {
     });
 }
 
+/** Redimensiona una foto libre desde una esquina: la esquina opuesta queda fija (Mayús = proporción). */
+function startOverprintResize(item, page, corner, startClientX, startClientY, sheetRect, keepRatio) {
+    const startW = item.w, startH = item.h, startX = item.x, startY = item.y;
+    const left0 = startX - startW / 2, right0 = startX + startW / 2;
+    const top0 = startY - startH / 2, bottom0 = startY + startH / 2;
+    const ratio = (startW * sheetRect.width) / Math.max(1, startH * sheetRect.height);
+    const onMove = (ev) => {
+        const dx = ((ev.clientX - startClientX) / Math.max(1, sheetRect.width)) * 100;
+        const dy = ((ev.clientY - startClientY) / Math.max(1, sheetRect.height)) * 100;
+        let left = left0, right = right0, top = top0, bottom = bottom0;
+        if (corner.includes('w')) left = Math.min(right0 - 6, left0 + dx); else right = Math.max(left0 + 6, right0 + dx);
+        if (corner.includes('n')) top = Math.min(bottom0 - 6, top0 + dy); else bottom = Math.max(top0 + 6, bottom0 + dy);
+        let nw = right - left, nh = bottom - top;
+        if (keepRatio || ev.shiftKey) {
+            nh = (nw * sheetRect.width / ratio) / sheetRect.height;
+            if (corner.includes('n')) top = bottom - nh; else bottom = top + nh;
+        }
+        nw = Math.max(6, Math.min(100, nw));
+        nh = Math.max(6, Math.min(100, nh));
+        item.w = Math.round(nw * 10) / 10;
+        item.h = Math.round(nh * 10) / 10;
+        item.x = Math.round((corner.includes('w') ? right - nw / 2 : left + nw / 2) * 10) / 10;
+        item.y = Math.round((corner.includes('n') ? bottom - nh / 2 : top + nh / 2) * 10) / 10;
+        renderOverprintLayer(page);
+    };
+    const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        syncOverprintInspector();
+        saveStateToLocalStorage();
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+}
+
+function renderOverprintLayer(page = 'right') {
+    const suffix = page === 'left' ? 'left' : 'right';
+    const host = document.getElementById('overprint-layer-' + suffix);
+    const back = document.getElementById('overprint-back-' + suffix);
+    if (!host) return;
+    const list = getPageOverprints(page);
+    const isBack = (it) => it.kind === 'image' && it.layer === 'back';
+    host.innerHTML = list.filter(it => !isBack(it)).map(it => overprintItemHtml(it, page)).join('');
+    if (back) back.innerHTML = list.filter(isBack).map(it => overprintItemHtml(it, page)).join('');
+    attachOverprintInteractions(host);
+    if (back) attachOverprintInteractions(back);
+    if (typeof syncFreePhotoList === 'function') syncFreePhotoList();
+    // Las fotos libres detrás del texto también pueden pedir escudo: se recalcula sin re-renderizar la página.
+    if (typeof applyGeometricShields === 'function' && applyGeometricShields(page) && typeof fitAllTextModules === 'function') fitAllTextModules();
+}
+
 function syncOverprintInspector() {
     const box = document.getElementById('overprint-inspector');
     if (!box) return;
     const item = activeOverprintItem();
+    syncFreePhotoInspector(item && item.kind === 'image' ? item : null);
+    if (item && item.kind === 'image') {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+    }
     if (!item) {
         box.classList.add('hidden');
         box.innerHTML = '';
@@ -349,11 +459,227 @@ function syncOverprintUI() {
     const list = getPageOverprints('right');
     if (countEl) countEl.textContent = String(list.length);
     if (pal && !pal.children.length) {
-        pal.innerHTML = OVERPRINT_KIND_IDS.map(id =>
+        pal.innerHTML = OVERPRINT_KIND_IDS.filter(id => id !== 'image').map(id =>
             `<button type="button" onclick="addOverprint('${id}')" data-overprint-add="${id}" class="py-1.5 px-1.5 rounded bg-zinc-950 hover:border-cyan-400 border border-bordercol text-zinc-200 text-[9.5px] font-medium truncate">${escapeHtml(OVERPRINT_KINDS[id].label)}</button>`
         ).join('');
     }
     const chk = document.getElementById('chk-overprint-magnet');
     if (chk) chk.checked = overprintUi.magnet;
     syncOverprintInspector();
+}
+
+// ---- Fotos libres: capas de imagen arrastrables y editables sobre (o bajo) la maqueta ------------------------
+const FREE_PHOTO_MAX_DIM = 1600;
+let freePhotoUploadPage = 'right';
+
+function pageForSheetElement(el) {
+    return el && el.closest && el.closest('#spread-left-page') ? 'left' : 'right';
+}
+
+/** Tamaño por defecto de una foto nueva: 40 % del ancho de la hoja, conservando la proporción (máx. 70 % del alto). */
+function defaultFreePhotoSize(naturalW, naturalH) {
+    const { w: sw, h: sh } = getSheetDesignSize();
+    let wPct = 40;
+    let hPct = (wPct * sw / Math.max(1, naturalW / Math.max(1, naturalH))) / sh;
+    if (hPct > 70) { hPct = 70; wPct = (hPct * sh * (naturalW / Math.max(1, naturalH))) / sw; }
+    return { w: Math.round(Math.max(6, Math.min(100, wPct)) * 10) / 10, h: Math.round(Math.max(6, Math.min(100, hPct)) * 10) / 10 };
+}
+
+async function addFreePhoto(url, opts = {}, page = 'right') {
+    if (!isSafeImageUrl(url)) { showToast('Imagen no válida'); return null; }
+    let nat = { w: 4, h: 3 };
+    try {
+        const im = await loadImageElement(url);
+        nat = { w: im.naturalWidth || 4, h: im.naturalHeight || 3 };
+    } catch (err) { /* se usa 4:3 */ }
+    const size = defaultFreePhotoSize(nat.w, nat.h);
+    const count = getPageOverprints(page).filter(it => it.kind === 'image').length;
+    const item = addOverprint('image', Object.assign({
+        imgUrl: url,
+        w: size.w,
+        h: size.h,
+        x: 50 + ((count * 7) % 21) - 10,
+        y: 50 + ((count * 9) % 25) - 12
+    }, opts), page);
+    return item;
+}
+
+async function addFreePhotoFiles(fileList, { page = 'right', xPct = null, yPct = null } = {}) {
+    const files = Array.from(fileList || []).filter(f => f && /^image\//i.test(f.type));
+    if (!files.length) { showToast('Elige o arrastra archivos de imagen válidos'); return; }
+    showToast(`Optimizando ${files.length} foto${files.length === 1 ? '' : 's'}…`);
+    let added = 0;
+    for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        if (file.size > IMAGE_MAX_FILE_BYTES) { showToast('La imagen supera 40 MB'); continue; }
+        try {
+            const url = await downscaleImageFile(file, FREE_PHOTO_MAX_DIM, 0.85);
+            const opts = {};
+            if (xPct !== null && yPct !== null) { opts.x = Math.min(100, xPct + i * 3); opts.y = Math.min(100, yPct + i * 3); }
+            const item = await addFreePhoto(url, opts, page);
+            if (item) added++;
+            else break;
+        } catch (err) {
+            console.warn('Foto libre omitida:', file.name, err);
+        }
+    }
+    if (added) showToast(`${added} foto${added === 1 ? '' : 's'} añadida${added === 1 ? '' : 's'} a la hoja`);
+}
+
+function triggerFreePhotoUpload(page = 'right') {
+    freePhotoUploadPage = page;
+    const input = document.getElementById('free-photo-input');
+    if (input) input.click();
+}
+
+function triggerFreePhotoReplace() {
+    const input = document.getElementById('free-photo-replace-input');
+    if (input) input.click();
+}
+
+async function replaceSelectedFreePhoto(fileList) {
+    const item = activeOverprintItem();
+    const file = fileList && fileList[0];
+    if (!item || item.kind !== 'image' || !file || !/^image\//i.test(file.type)) return;
+    try {
+        const url = await downscaleImageFile(file, FREE_PHOTO_MAX_DIM, 0.85);
+        if (!isSafeImageUrl(url)) throw new Error('url');
+        updateSelectedOverprint({ imgUrl: url });
+        showToast('Foto sustituida');
+    } catch (err) {
+        showToast('No se pudo leer la imagen');
+    }
+}
+
+/** Coloca una miniatura del álbum como capa libre (en una posición opcional de la hoja). */
+function placeAlbumAsFreePhoto(id, page = 'right', xPct = null, yPct = null) {
+    const photo = typeof userAlbum !== 'undefined' ? userAlbum.find(x => x.id === Number(id)) : null;
+    if (!photo) return;
+    const opts = (xPct !== null && yPct !== null) ? { x: xPct, y: yPct } : {};
+    addFreePhoto(photo.url, opts, page);
+}
+
+function setupFreePhotoDrop() {
+    ['a4-sheet', 'spread-left-page'].forEach(id => {
+        const sheet = document.getElementById(id);
+        if (!sheet) return;
+        sheet.addEventListener('dragover', (e) => {
+            const dt = e.dataTransfer;
+            if (!dt) return;
+            const hasFile = Array.from(dt.types || []).includes('Files');
+            const hasAlbum = Array.from(dt.types || []).includes('application/x-atelier-album');
+            if (!hasFile && !hasAlbum) return;
+            e.preventDefault();
+            dt.dropEffect = 'copy';
+            sheet.classList.add('is-photo-drop');
+        });
+        sheet.addEventListener('dragleave', (e) => {
+            if (e.relatedTarget && sheet.contains(e.relatedTarget)) return;
+            sheet.classList.remove('is-photo-drop');
+        });
+        sheet.addEventListener('drop', (e) => {
+            sheet.classList.remove('is-photo-drop');
+            const dt = e.dataTransfer;
+            if (!dt) return;
+            const albumId = dt.getData('application/x-atelier-album');
+            const hasFiles = dt.files && dt.files.length;
+            if (!albumId && !hasFiles) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const rect = sheet.getBoundingClientRect();
+            const xPct = Math.max(0, Math.min(100, ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100));
+            const yPct = Math.max(0, Math.min(100, ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100));
+            const page = pageForSheetElement(sheet);
+            if (albumId) placeAlbumAsFreePhoto(albumId, page, Math.round(xPct * 10) / 10, Math.round(yPct * 10) / 10);
+            else addFreePhotoFiles(dt.files, { page, xPct: Math.round(xPct * 10) / 10, yPct: Math.round(yPct * 10) / 10 });
+        });
+    });
+    const zone = document.getElementById('free-photo-dropzone');
+    if (zone) {
+        zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('border-amber-500', 'bg-amber-500/10'); });
+        zone.addEventListener('dragleave', () => zone.classList.remove('border-amber-500', 'bg-amber-500/10'));
+        zone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            zone.classList.remove('border-amber-500', 'bg-amber-500/10');
+            if (e.dataTransfer && e.dataTransfer.files) addFreePhotoFiles(e.dataTransfer.files, { page: 'right' });
+        });
+    }
+}
+
+/** Lista de fotos libres de las páginas visibles: miniatura, selección y capa. */
+function syncFreePhotoList() {
+    const grid = document.getElementById('free-photo-list');
+    const countEl = document.getElementById('free-photo-count');
+    if (!grid && !countEl) return;
+    const rows = [];
+    ['right', 'left'].forEach(pg => {
+        getPageOverprints(pg).forEach(it => { if (it.kind === 'image') rows.push({ it, pg }); });
+    });
+    if (countEl) countEl.textContent = String(rows.length);
+    if (!grid) return;
+    grid.innerHTML = rows.map(({ it, pg }, n) => {
+        const sel = overprintUi.selectedId === it.id && overprintUi.selectedPage === pg;
+        return `<button type="button" onclick="selectOverprint('${escapeHtml(it.id)}', '${pg}')" title="Foto libre ${n + 1}${it.layer === 'back' ? ' (detrás del texto)' : ''}" ` +
+            `class="relative rounded-lg overflow-hidden aspect-[4/3] bg-zinc-950 border ${sel ? 'border-amber-500' : 'border-bordercol'} hover:border-amber-500">` +
+            `<img src="${attrUrl(it.imgUrl)}" alt="" class="w-full h-full object-cover">` +
+            (it.layer === 'back' ? `<span class="absolute bottom-0.5 left-0.5 px-1 rounded bg-black/70 text-[8px] text-zinc-200 font-mono">fondo</span>` : '') +
+        `</button>`;
+    }).join('');
+}
+
+function syncFreePhotoInspector(item) {
+    const box = document.getElementById('free-photo-inspector');
+    if (!box) return;
+    if (!item) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+    }
+    box.classList.remove('hidden');
+    const slider = (label, valueLabel, min, max, step, value, patch, mult = 1, dec = 0, suffix = '') =>
+        `<label class="space-y-0.5 block"><div class="flex justify-between text-zinc-400"><span>${label}</span><span class="fp-val font-mono text-amber-400">${valueLabel}</span></div>` +
+        `<input type="range" min="${min}" max="${max}" step="${step}" value="${value}" data-mult="${mult}" data-dec="${dec}" data-suffix="${suffix}" oninput="updateSelectedOverprint(${patch}); freePhotoLabel(this)" class="w-full accent-amber-500 h-1 bg-zinc-800 rounded cursor-pointer"></label>`;
+    const seg = (prop, options) => `<div class="grid grid-cols-${options.length} gap-1">` + options.map(([v, label]) =>
+        `<button type="button" onclick="updateSelectedOverprint({ ${prop}: '${v}' })" class="py-1 rounded border ${item[prop] === v ? 'border-amber-500 text-amber-400' : 'border-bordercol text-zinc-300'} bg-zinc-950 hover:border-amber-500 text-[10px]">${label}</button>`
+    ).join('') + `</div>`;
+    const chk = (prop, label) => `<label class="flex items-center justify-between cursor-pointer"><span class="text-zinc-300">${label}</span><input type="checkbox" ${item[prop] ? 'checked' : ''} onchange="updateSelectedOverprint({ ${prop}: this.checked })" class="w-3.5 h-3.5 accent-amber-500 rounded cursor-pointer"></label>`;
+    box.innerHTML =
+        `<div class="flex items-center justify-between gap-1">` +
+            `<span class="font-bold text-amber-400 uppercase text-[10.5px]">Foto libre</span>` +
+            `<div class="flex items-center gap-1">` +
+                `<button type="button" onclick="triggerFreePhotoReplace()" class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[9.5px]">Cambiar foto</button>` +
+                `<button type="button" onclick="duplicateSelectedOverprint()" class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[9.5px]">Duplicar</button>` +
+                `<button type="button" onclick="deleteSelectedOverprint()" class="px-1.5 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[9.5px]">Eliminar</button>` +
+            `</div></div>` +
+        `<p class="text-[9.5px] text-zinc-500">Arrastra la foto para moverla y las esquinas para cambiar su tamaño (Mayús conserva la proporción).</p>` +
+        `<div><div class="text-zinc-400 mb-1">Capa</div>${seg('layer', [['front', 'Delante del texto'], ['back', 'Detrás del texto']])}</div>` +
+        `<div><div class="text-zinc-400 mb-1">Ajuste en el marco</div>${seg('fit', [['cover', 'Rellenar (recorta)'], ['contain', 'Entera']])}</div>` +
+        `<div class="grid grid-cols-2 gap-2">` +
+            slider('Ancho', Math.round(item.w) + ' %', 6, 100, 1, item.w, '{ w: parseFloat(this.value) }', 1, 0, ' %') +
+            slider('Alto', Math.round(item.h) + ' %', 6, 100, 1, item.h, '{ h: parseFloat(this.value) }', 1, 0, ' %') +
+            slider('Posición X', Math.round(item.x) + ' %', 0, 100, 0.5, item.x, '{ x: parseFloat(this.value) }', 1, 0, ' %') +
+            slider('Posición Y', Math.round(item.y) + ' %', 0, 100, 0.5, item.y, '{ y: parseFloat(this.value) }', 1, 0, ' %') +
+        `</div>` +
+        `<div class="grid grid-cols-3 gap-2">` +
+            slider('Encuadre X', Math.round(item.cropX) + '%', 0, 100, 1, item.cropX, '{ cropX: parseFloat(this.value) }', 1, 0, '%') +
+            slider('Encuadre Y', Math.round(item.cropY) + '%', 0, 100, 1, item.cropY, '{ cropY: parseFloat(this.value) }', 1, 0, '%') +
+            slider('Zoom', item.cropZoom.toFixed(2) + '×', 1, 3, 0.05, item.cropZoom, '{ cropZoom: parseFloat(this.value) }', 1, 2, '×') +
+        `</div>` +
+        `<div class="grid grid-cols-2 gap-2">` +
+            slider('Rotación', Math.round(item.rot) + '°', -180, 180, 1, item.rot, '{ rot: parseFloat(this.value) }', 1, 0, '°') +
+            slider('Opacidad', Math.round(item.opacity * 100) + ' %', 0.15, 1, 0.05, item.opacity, '{ opacity: parseFloat(this.value) }', 100, 0, ' %') +
+        `</div>` +
+        slider('Esquinas redondeadas', Math.round(item.radius) + ' %', 0, 50, 1, item.radius, '{ radius: parseInt(this.value, 10) }', 1, 0, ' %') +
+        `<div><div class="text-zinc-400 mb-1">Tratamiento</div>${seg('filter', [['inherit', 'Del doc.'], ['normal', 'Color'], ['bw', 'B/N'], ['duotone', 'Duotono']])}</div>` +
+        `<div><div class="text-zinc-400 mb-1">Mezcla</div>${seg('blend', [['normal', 'Normal'], ['multiply', 'Multiplicar'], ['screen', 'Trama']])}</div>` +
+        chk('shadow', 'Sombra') + chk('border', 'Borde fino');
+}
+
+const FREE_PHOTO_LIVE_KEYS = ['w', 'h', 'x', 'y', 'cropX', 'cropY', 'cropZoom', 'rot', 'opacity', 'radius'];
+
+function freePhotoLabel(input) {
+    const out = input.parentElement && input.parentElement.querySelector('.fp-val');
+    if (!out) return;
+    const v = parseFloat(input.value) * parseFloat(input.dataset.mult || 1);
+    out.textContent = v.toFixed(parseInt(input.dataset.dec || 0, 10)) + (input.dataset.suffix || '');
 }

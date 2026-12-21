@@ -188,8 +188,8 @@
         if (st.i) attrs.push('data-rt-i="1"');
         if (st.u) attrs.push('data-rt-u="1"');
         if (st.strike) attrs.push('data-rt-s="1"');
-        if (st.fg) { attrs.push('data-rt-fg="1"'); styles.push(`--rt-fg:${st.fg}`); }
-        if (st.bg) { attrs.push('data-rt-bg="1"'); styles.push(`--rt-bg:${st.bg}`); }
+        if (st.fg) { attrs.push('data-rt-fg="1"'); styles.push(`color:${st.fg}`, `--rt-fg:${st.fg}`); }
+        if (st.bg) { attrs.push('data-rt-bg="1"'); styles.push(`background-color:${st.bg}`, `--rt-bg:${st.bg}`); }
         if (styles.length) attrs.push(`style="${styles.join(';')}"`);
         return `<span ${attrs.join(' ')}>`;
     }

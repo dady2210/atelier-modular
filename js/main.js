@@ -93,6 +93,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupBlockSelection();
     setupLayoutEditing();
     if (typeof setupAlbumDropzone === 'function') setupAlbumDropzone();
+    if (typeof setupFreePhotoDrop === 'function') setupFreePhotoDrop();
     saveNow(); // primera entrada del historial = estado de partida
     hydrateDocumentImages();
     if (typeof initProjectStorage === 'function') initProjectStorage();
