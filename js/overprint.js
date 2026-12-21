@@ -2,6 +2,10 @@
 
 const overprintUi = { selectedId: null, selectedPage: 'right', magnet: true };
 const QR_DATAURL_CACHE = new Map();
+// Tipos con caja (w, h en % de la hoja), tipos colocables en todo el lienzo y tamaños mínimos de cada caja.
+const OVERPRINT_MIN_BOX = { image: [6, 6], rule: [2, 0.1], shape: [2, 0.5], band: [10, 2] };
+const isBoxOverprint = (item) => !!item && !!OVERPRINT_MIN_BOX[item.kind];
+const isFreeOverprint = (item) => !!item && (isBoxOverprint(item) || item.kind === 'folio');
 
 function qrDataUrlFor(text, fgHex = '#111111') {
     const key = `${text}|${fgHex}`;
@@ -85,7 +89,8 @@ function updateSelectedOverprint(patch) {
     Object.assign(item, patch);
     renderOverprintLayer(overprintUi.selectedPage);
     // Los deslizadores de una foto libre no reconstruyen el panel (perderían el arrastre).
-    const liveOnly = item.kind === 'image' && Object.keys(patch).every(k => FREE_PHOTO_LIVE_KEYS.includes(k));
+    const liveOnly = (item.kind === 'image' && Object.keys(patch).every(k => FREE_PHOTO_LIVE_KEYS.includes(k)))
+        || (isBoxOverprint(item) && item.kind !== 'image' && Object.keys(patch).every(k => ['w', 'h', 'x', 'y'].includes(k)));
     if (!liveOnly) syncOverprintInspector();
     saveStateToLocalStorage();
 }
@@ -105,8 +110,8 @@ function duplicateSelectedOverprint() {
         iconId: item.iconId,
         customSvg: item.customSvg ? Object.assign({}, item.customSvg) : undefined
     };
-    if (item.kind === 'image') {
-        ['imgUrl', 'w', 'h', 'fit', 'cropX', 'cropY', 'cropZoom', 'radius', 'filter', 'layer', 'blend', 'shadow', 'border']
+    if (isBoxOverprint(item)) {
+        ['imgUrl', 'w', 'h', 'fit', 'cropX', 'cropY', 'cropZoom', 'radius', 'filter', 'layer', 'blend', 'shadow', 'border', 'shape', 'outline']
             .forEach(k => { copy[k] = item[k]; });
     }
     return addOverprint(item.kind, copy, overprintUi.selectedPage);
@@ -164,12 +169,12 @@ function moveOverprintTo(id, page, xPct, yPct, { snap = overprintUi.magnet } = {
     const item = list.find(it => it.id === id);
     if (!item) return { snapped: false };
     const { w, h } = getSheetDesignSize();
-    const lo = item.kind === 'image' ? 0 : 3;
-    const hi = item.kind === 'image' ? 100 : 97;
+    const lo = isFreeOverprint(item) ? 0 : 3;
+    const hi = isFreeOverprint(item) ? 100 : 97;
     let xPt = (Math.max(lo, Math.min(hi, xPct)) / 100) * w;
     let yPt = (Math.max(lo, Math.min(hi, yPct)) / 100) * h;
     let snapped = false;
-    if (snap && item.kind !== 'image') {
+    if (snap && !isFreeOverprint(item)) {
         const res = snapOverprintToCorners(xPt, yPt, collectSheetModuleCorners(page), 16);
         if (res.snapped) { xPt = res.x; yPt = res.y; snapped = true; }
     }
@@ -187,6 +192,26 @@ function overprintVisualHtml(item) {
     const accent = item.color || state.accentColor || '#f59e0b';
     const f = (px) => (px * sc).toFixed(1) + 'px';
     const txt = escapeHtml(item.text || '');
+
+    if (item.kind === 'rule') {
+        return `<div style="width:100%;height:100%;background-color:${item.color || ink};"></div>`;
+    }
+
+    if (item.kind === 'shape') {
+        const c = item.color || accent;
+        return `<div style="width:100%;height:100%;box-sizing:border-box;border-radius:${item.shape === 'circle' ? '50%' : '0'};${item.outline ? `border:2px solid ${c};background-color:transparent;` : `background-color:${c};`}"></div>`;
+    }
+
+    if (item.kind === 'band') {
+        const c = item.color || accent;
+        const rgb = typeof hexToRgbArray === 'function' ? hexToRgbArray(c) : [0, 0, 0];
+        const fg = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255 > 0.55 ? '#09090b' : '#fafafa';
+        return `<div class="font-mono font-bold uppercase tracking-widest leading-none" style="width:100%;height:100%;box-sizing:border-box;background-color:${c};color:${fg};display:flex;align-items:center;padding:0 ${f(10)};font-size:${f(7.5)};overflow:hidden;white-space:nowrap;">${txt}</div>`;
+    }
+
+    if (item.kind === 'folio') {
+        return `<div class="font-sans font-black leading-none tracking-tighter" style="color:${item.color || ink};font-size:${f(34)};">${txt || '01'}</div>`;
+    }
 
     if (item.kind === 'qr') {
         const qrSrc = qrDataUrlFor(item.url || item.text || 'https://atelier.studio', '#111111');
@@ -290,16 +315,17 @@ const OVERPRINT_RESIZE_HANDLES = ['nw', 'ne', 'sw', 'se'];
 function overprintItemHtml(item, page) {
     const sel = overprintUi.selectedId === item.id && overprintUi.selectedPage === page;
     const isImg = item.kind === 'image';
+    const isBox = isBoxOverprint(item);
     const controls = `<div class="overprint-controls">` +
         `<button type="button" onclick="event.stopPropagation(); duplicateSelectedOverprint()" title="Duplicar" class="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[8px] font-mono text-zinc-200 hover:border-amber-400">Dup</button>` +
         `<button type="button" onclick="event.stopPropagation(); deleteSelectedOverprint()" title="Eliminar" class="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[8px] font-mono text-rose-400 hover:border-rose-400">✕</button>` +
         `</div>`;
-    const handles = isImg && sel
+    const handles = isBox && sel
         ? OVERPRINT_RESIZE_HANDLES.map(c => `<span class="overprint-handle overprint-handle-${c}" data-resize="${c}"></span>`).join('')
         : '';
     const mix = isImg && item.blend && item.blend !== 'normal' ? `mix-blend-mode:${item.blend};` : '';
-    const box = isImg ? `width:${item.w}%;height:${item.h}%;` : '';
-    return `<div class="overprint-item${isImg ? ' overprint-image' : ''}${sel ? ' is-selected' : ''}" data-overprint-id="${escapeHtml(item.id)}" data-overprint-page="${page}" style="left:${item.x}%;top:${item.y}%;${box}rotate:${item.rot}deg;opacity:${item.opacity};${mix}">` +
+    const box = isBox ? `width:${item.w}%;height:${item.h}%;` : '';
+    return `<div class="overprint-item${isImg ? ' overprint-image' : ''}${isBox && !isImg ? ' overprint-box' : ''}${sel ? ' is-selected' : ''}" data-overprint-id="${escapeHtml(item.id)}" data-overprint-page="${page}" style="left:${item.x}%;top:${item.y}%;${box}rotate:${item.rot}deg;opacity:${item.opacity};${mix}">` +
         controls +
         handles +
         (isImg ? overprintImageHtml(item, page) : overprintVisualHtml(item)) +
@@ -322,11 +348,11 @@ function attachOverprintInteractions(host) {
             const sr = sheet.getBoundingClientRect();
             const item = getPageOverprints(pg).find(it => it.id === id);
             if (!item) return;
-            const isImg = item.kind === 'image';
+            const isImg = isFreeOverprint(item);
             const startClientX = e.clientX;
             const startClientY = e.clientY;
 
-            if (handle && isImg) {
+            if (handle && isBoxOverprint(item)) {
                 startOverprintResize(item, pg, handle.dataset.resize, startClientX, startClientY, sr, e.shiftKey);
                 return;
             }
@@ -376,15 +402,16 @@ function startOverprintResize(item, page, corner, startClientX, startClientY, sh
         const dx = ((ev.clientX - startClientX) / Math.max(1, sheetRect.width)) * 100;
         const dy = ((ev.clientY - startClientY) / Math.max(1, sheetRect.height)) * 100;
         let left = left0, right = right0, top = top0, bottom = bottom0;
-        if (corner.includes('w')) left = Math.min(right0 - 6, left0 + dx); else right = Math.max(left0 + 6, right0 + dx);
-        if (corner.includes('n')) top = Math.min(bottom0 - 6, top0 + dy); else bottom = Math.max(top0 + 6, bottom0 + dy);
+        const [minW, minH] = OVERPRINT_MIN_BOX[item.kind] || [6, 6];
+        if (corner.includes('w')) left = Math.min(right0 - minW, left0 + dx); else right = Math.max(left0 + minW, right0 + dx);
+        if (corner.includes('n')) top = Math.min(bottom0 - minH, top0 + dy); else bottom = Math.max(top0 + minH, bottom0 + dy);
         let nw = right - left, nh = bottom - top;
         if (keepRatio || ev.shiftKey) {
             nh = (nw * sheetRect.width / ratio) / sheetRect.height;
             if (corner.includes('n')) top = bottom - nh; else bottom = top + nh;
         }
-        nw = Math.max(6, Math.min(100, nw));
-        nh = Math.max(6, Math.min(100, nh));
+        nw = Math.max(minW, Math.min(100, nw));
+        nh = Math.max(minH, Math.min(100, nh));
         item.w = Math.round(nw * 10) / 10;
         item.h = Math.round(nh * 10) / 10;
         item.x = Math.round((corner.includes('w') ? right - nw / 2 : left + nw / 2) * 10) / 10;
@@ -407,7 +434,7 @@ function renderOverprintLayer(page = 'right') {
     const back = document.getElementById('overprint-back-' + suffix);
     if (!host) return;
     const list = getPageOverprints(page);
-    const isBack = (it) => it.kind === 'image' && it.layer === 'back';
+    const isBack = (it) => isBoxOverprint(it) && it.layer === 'back';
     host.innerHTML = list.filter(it => !isBack(it)).map(it => overprintItemHtml(it, page)).join('');
     if (back) back.innerHTML = list.filter(isBack).map(it => overprintItemHtml(it, page)).join('');
     attachOverprintInteractions(host);
@@ -443,6 +470,7 @@ function syncOverprintInspector() {
         `<div class="flex items-center gap-1"><button type="button" onclick="duplicateSelectedOverprint()" class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[9.5px]">Duplicar</button><button type="button" onclick="deleteSelectedOverprint()" class="px-1.5 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[9.5px]">Eliminar</button></div></div>` +
         `<label class="block space-y-0.5"><span class="text-zinc-400">Texto / Código</span><input type="text" value="${escapeHtml(item.text || '')}" oninput="updateSelectedOverprint({ text: this.value })" class="w-full bg-zinc-950 border border-bordercol rounded px-2 py-1 text-zinc-100 text-[10.5px] outline-none"></label>` +
         urlRow +
+        (isBoxOverprint(item) ? overprintBoxRowsHtml(item) : '') +
         `<div class="grid grid-cols-2 gap-2">` +
             `<label class="space-y-0.5"><div class="flex justify-between text-zinc-400"><span>Escala</span><span class="font-mono text-amber-400">${item.scale.toFixed(1)}×</span></div><input type="range" min="0.5" max="2.2" step="0.1" value="${item.scale}" oninput="updateSelectedOverprint({ scale: parseFloat(this.value) })" class="w-full accent-cyan-400 h-1 bg-zinc-800 rounded cursor-pointer"></label>` +
             `<label class="space-y-0.5"><div class="flex justify-between text-zinc-400"><span>Rotación</span><span class="font-mono text-amber-400">${Math.round(item.rot)}°</span></div><input type="range" min="-45" max="45" step="1" value="${item.rot}" oninput="updateSelectedOverprint({ rot: parseFloat(this.value) })" class="w-full accent-cyan-400 h-1 bg-zinc-800 rounded cursor-pointer"></label>` +
@@ -613,7 +641,7 @@ function syncFreePhotoList() {
     if (!grid && !countEl) return;
     const rows = [];
     ['right', 'left'].forEach(pg => {
-        getPageOverprints(pg).forEach(it => { if (it.kind === 'image') rows.push({ it, pg }); });
+        getPageOverprints(pg).forEach(it => { if (isBoxOverprint(it)) rows.push({ it, pg }); });
     });
     if (countEl) countEl.textContent = String(rows.length);
     if (!grid) return;
@@ -621,10 +649,40 @@ function syncFreePhotoList() {
         const sel = overprintUi.selectedId === it.id && overprintUi.selectedPage === pg;
         return `<button type="button" onclick="selectOverprint('${escapeHtml(it.id)}', '${pg}')" title="Foto libre ${n + 1}${it.layer === 'back' ? ' (detrás del texto)' : ''}" ` +
             `class="relative rounded-lg overflow-hidden aspect-[4/3] bg-zinc-950 border ${sel ? 'border-amber-500' : 'border-bordercol'} hover:border-amber-500">` +
-            `<img src="${attrUrl(it.imgUrl)}" alt="" class="w-full h-full object-cover">` +
+            (it.kind === 'image'
+                ? `<img src="${attrUrl(it.imgUrl)}" alt="" class="w-full h-full object-cover">`
+                : `<span class="flex w-full h-full items-center justify-center text-[9px] font-mono text-zinc-200" style="background:${it.color || state.accentColor || '#f59e0b'}33">${escapeHtml(OVERPRINT_KINDS[it.kind].label)}</span>`) +
             (it.layer === 'back' ? `<span class="absolute bottom-0.5 left-0.5 px-1 rounded bg-black/70 text-[8px] text-zinc-200 font-mono">fondo</span>` : '') +
         `</button>`;
     }).join('');
+}
+
+/** Deslizador con etiqueta viva para los paneles de capas (no reconstruye el panel mientras se arrastra). */
+function ovSlider(label, valueLabel, min, max, step, value, patch, mult = 1, dec = 0, suffix = '') {
+    return `<label class="space-y-0.5 block"><div class="flex justify-between text-zinc-400"><span>${label}</span><span class="fp-val font-mono text-amber-400">${valueLabel}</span></div>` +
+        `<input type="range" min="${min}" max="${max}" step="${step}" value="${value}" data-mult="${mult}" data-dec="${dec}" data-suffix="${suffix}" oninput="updateSelectedOverprint(${patch}); freePhotoLabel(this)" class="w-full accent-amber-500 h-1 bg-zinc-800 rounded cursor-pointer"></label>`;
+}
+
+function ovSeg(item, prop, options) {
+    return `<div class="grid grid-cols-${options.length} gap-1">` + options.map(([v, label]) =>
+        `<button type="button" onclick="updateSelectedOverprint({ ${prop}: '${v}' })" class="py-1 rounded border ${item[prop] === v ? 'border-amber-500 text-amber-400' : 'border-bordercol text-zinc-300'} bg-zinc-950 hover:border-amber-500 text-[10px]">${label}</button>`
+    ).join('') + '</div>';
+}
+
+/** Filas extra del inspector para las primitivas con caja (filete, forma, banda): tamaño, capa y forma. */
+function overprintBoxRowsHtml(item) {
+    const rows = [
+        '<div class="grid grid-cols-2 gap-2">',
+        ovSlider('Ancho', Math.round(item.w * 10) / 10 + ' %', OVERPRINT_MIN_BOX[item.kind][0], 100, 0.5, item.w, '{ w: parseFloat(this.value) }', 1, 1, ' %'),
+        ovSlider('Alto', Math.round(item.h * 10) / 10 + ' %', OVERPRINT_MIN_BOX[item.kind][1], 100, item.kind === 'rule' ? 0.1 : 0.5, item.h, '{ h: parseFloat(this.value) }', 1, 1, ' %'),
+        '</div>',
+        '<div><div class="text-zinc-400 mb-1">Capa</div>' + ovSeg(item, 'layer', [['front', 'Delante del texto'], ['back', 'Detrás del texto']]) + '</div>'
+    ];
+    if (item.kind === 'shape') {
+        rows.push('<div><div class="text-zinc-400 mb-1">Forma</div>' + ovSeg(item, 'shape', [['rect', 'Rectángulo'], ['circle', 'Círculo']]) + '</div>');
+        rows.push(`<label class="flex items-center justify-between cursor-pointer"><span class="text-zinc-300">Solo contorno</span><input type="checkbox" ${item.outline ? 'checked' : ''} onchange="updateSelectedOverprint({ outline: this.checked })" class="w-3.5 h-3.5 accent-amber-500 rounded cursor-pointer"></label>`);
+    }
+    return rows.join('');
 }
 
 function syncFreePhotoInspector(item) {
@@ -636,12 +694,8 @@ function syncFreePhotoInspector(item) {
         return;
     }
     box.classList.remove('hidden');
-    const slider = (label, valueLabel, min, max, step, value, patch, mult = 1, dec = 0, suffix = '') =>
-        `<label class="space-y-0.5 block"><div class="flex justify-between text-zinc-400"><span>${label}</span><span class="fp-val font-mono text-amber-400">${valueLabel}</span></div>` +
-        `<input type="range" min="${min}" max="${max}" step="${step}" value="${value}" data-mult="${mult}" data-dec="${dec}" data-suffix="${suffix}" oninput="updateSelectedOverprint(${patch}); freePhotoLabel(this)" class="w-full accent-amber-500 h-1 bg-zinc-800 rounded cursor-pointer"></label>`;
-    const seg = (prop, options) => `<div class="grid grid-cols-${options.length} gap-1">` + options.map(([v, label]) =>
-        `<button type="button" onclick="updateSelectedOverprint({ ${prop}: '${v}' })" class="py-1 rounded border ${item[prop] === v ? 'border-amber-500 text-amber-400' : 'border-bordercol text-zinc-300'} bg-zinc-950 hover:border-amber-500 text-[10px]">${label}</button>`
-    ).join('') + `</div>`;
+    const slider = ovSlider;
+    const seg = (prop, options) => ovSeg(item, prop, options);
     const chk = (prop, label) => `<label class="flex items-center justify-between cursor-pointer"><span class="text-zinc-300">${label}</span><input type="checkbox" ${item[prop] ? 'checked' : ''} onchange="updateSelectedOverprint({ ${prop}: this.checked })" class="w-3.5 h-3.5 accent-amber-500 rounded cursor-pointer"></label>`;
     box.innerHTML =
         `<div class="flex items-center justify-between gap-1">` +

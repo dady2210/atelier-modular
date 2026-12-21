@@ -7,17 +7,19 @@
         isNode ? require('./text.js') : root,
         isNode ? require('./fonts.js') : root,
         isNode ? require('./chameleon.js') : root,
-        isNode ? require('./design-spec.js') : root
+        isNode ? require('./design-spec.js') : root,
+        isNode ? require('./composition-engine.js') : root
     );
     if (isNode) module.exports = api;
     else Object.assign(root, api);
-})(typeof self !== 'undefined' ? self : globalThis, function (textLib, fontsLib, chamLib, dsLib) {
+})(typeof self !== 'undefined' ? self : globalThis, function (textLib, fontsLib, chamLib, dsLib, compLib) {
     const recommendFontsForTrend = fontsLib && fontsLib.recommendFontsForTrend;
     const contrastRatioHex = (chamLib && chamLib.contrastRatioHex) || (() => 10);
     const ensureContrast = (chamLib && chamLib.ensureContrast) || ((c) => c);
     const DESIGN_SPEC_VERSION = (dsLib && dsLib.DESIGN_SPEC_VERSION) || 1;
     const validateDesignSpec = dsLib && dsLib.validateDesignSpec;
     const compileDesignSpecToProjectPatch = dsLib && dsLib.compileDesignSpecToProjectPatch;
+    const composePublication = compLib && compLib.composePublication;
 
     const ART_DIRECTOR_ADAPTERS = [
         { id: 'offline', label: 'Local Offline', desc: 'Motor heurístico determinista en el navegador (sin claves ni red).' },
@@ -807,6 +809,9 @@
         const plan = (p.pageBehavior && p.pageBehavior.length === pageCount) ? p.pageBehavior : buildPageBehaviorPlan(pageCount, a, p);
         const paperFormat = opts.paperFormat || a.paperFormat || (mode === 'social' ? 'ig_portrait' : (mode === 'zine' ? 'a7' : 'a4'));
 
+        // Composition Engine (Fase 3): una variante compositiva distinta por página; si no está cargado se usa el plan fijo.
+        const composed = composePublication ? composePublication({ analysis: a, proposal: p, plan, seed: opts.seed }) : null;
+
         const rawSpec = {
             version: DESIGN_SPEC_VERSION,
             document: {
@@ -849,11 +854,11 @@
                 number: idx + 1,
                 role: entry.role,
                 title: entry.intent,
-                density: entry.role === 'rest' ? 'airy' : p.density,
+                density: composed ? composed.pages[idx].density : (entry.role === 'rest' ? 'airy' : p.density),
                 templateIndex: idx % 5,
                 mirrorHorizontal: idx % 2 === 1,
-                continuityNote: `${p.narrativeStrategy} (${idx + 1}/${plan.length})`,
-                elements: buildPageElements(entry.role, idx, plan.length, a, p)
+                continuityNote: `${p.narrativeStrategy} (${idx + 1}/${plan.length})${composed ? ` · ${composed.pages[idx].variantId}` : ''}`,
+                elements: composed ? composed.pages[idx].elements : buildPageElements(entry.role, idx, plan.length, a, p)
             }))
         };
 
@@ -863,7 +868,8 @@
             spec: compiled && compiled.spec ? compiled.spec : rawSpec,
             compiled,
             errors: compiled ? compiled.errors : [],
-            warnings: compiled ? compiled.warnings : []
+            warnings: compiled ? compiled.warnings : [],
+            composition: composed ? composed.report : null
         };
     }
 

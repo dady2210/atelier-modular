@@ -344,7 +344,9 @@
         return Object.keys(out).length ? out : null;
     }
 
-    const OVERPRINT_KINDS = ['serial', 'barcode', 'qr', 'target', 'arrow', 'tape', 'scrap', 'marker', 'sticker', 'svg', 'image'];
+    const OVERPRINT_KINDS = ['serial', 'barcode', 'qr', 'target', 'arrow', 'tape', 'scrap', 'marker', 'sticker', 'svg', 'image', 'rule', 'shape', 'band', 'folio'];
+    const OVERPRINT_FREE_KINDS = ['image', 'rule', 'shape', 'band', 'folio'];
+    const OVERPRINT_BOX_DEFAULTS = { rule: [2, 0.1, 60, 0.4], shape: [2, 0.5, 24, 17], band: [10, 2, 100, 6] };
     const RISO_INK_LIST = ['fluo_pink', 'federal_blue', 'sunflower', 'teal', 'bright_red', 'kelly_green', 'violet', 'fluo_orange', 'mint', 'black'];
 
     function sanitizePageOverprints(raw, warn, label) {
@@ -354,6 +356,7 @@
         for (const item of raw.slice(0, 24)) {
             if (!isPlainObject(item) || !OVERPRINT_KINDS.includes(item.kind)) continue;
             const isImg = item.kind === 'image';
+            const isFree = OVERPRINT_FREE_KINDS.includes(item.kind);
             if (isImg) {
                 const rawImgUrl = typeof item.imgUrl === 'string' ? item.imgUrl.trim() : '';
                 const imgOk = !!rawImgUrl && rawImgUrl.length <= MAX_IMAGE_DATA_LENGTH && (
@@ -368,8 +371,8 @@
             const entry = {
                 id: typeof item.id === 'string' && item.id.trim() ? item.id.trim().slice(0, 32) : 'ov_' + out.length,
                 kind: item.kind,
-                x: clamp(item.x, isImg ? 0 : 4, isImg ? 100 : 96, 50),
-                y: clamp(item.y, isImg ? 0 : 4, isImg ? 100 : 96, 50),
+                x: clamp(item.x, isFree ? 0 : 4, isFree ? 100 : 96, 50),
+                y: clamp(item.y, isFree ? 0 : 4, isFree ? 100 : 96, 50),
                 scale: clamp(item.scale, 0.4, 2.5, 1),
                 rot: clamp(item.rot, -180, 180, 0),
                 text: typeof item.text === 'string' ? item.text.slice(0, 80) : '',
@@ -391,6 +394,16 @@
                 entry.blend = ['normal', 'multiply', 'screen'].includes(item.blend) ? item.blend : 'normal';
                 entry.shadow = !!item.shadow;
                 entry.border = !!item.border;
+            }
+            if (OVERPRINT_BOX_DEFAULTS[item.kind]) {
+                const [minW, minH, defW, defH] = OVERPRINT_BOX_DEFAULTS[item.kind];
+                entry.w = clamp(item.w, minW, 100, defW);
+                entry.h = clamp(item.h, minH, 100, defH);
+                entry.layer = item.layer === 'front' ? 'front' : (item.layer === 'back' || item.kind !== 'rule' ? 'back' : 'front');
+                if (item.kind === 'shape') {
+                    entry.shape = item.shape === 'circle' ? 'circle' : 'rect';
+                    entry.outline = !!item.outline;
+                }
             }
             if (typeof item.iconId === 'string' && /^[a-z0-9_-]{1,40}$/i.test(item.iconId)) {
                 entry.iconId = item.iconId;

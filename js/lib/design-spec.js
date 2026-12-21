@@ -206,11 +206,21 @@
             const py = isObj(raw.position)
                 ? (raw.position.y > 1 ? raw.position.y : raw.position.y * 100)
                 : (typeof raw.y === 'number' ? raw.y : 50);
+            // Primitivas geométricas: pueden ir en cualquier punto del lienzo y llevan caja (size normalizado 0..1 o w/h en %).
+            const freeKind = ['rule', 'shape', 'band', 'folio'].includes(kind);
+            const pct = (v) => (typeof v === 'number' && Number.isFinite(v) ? (v <= 1 ? v * 100 : v) : undefined);
+            const boxW = isObj(raw.size) ? pct(raw.size.w) : pct(raw.w);
+            const boxH = isObj(raw.size) ? pct(raw.size.h) : pct(raw.h);
             const item = createOverprintItem
                 ? createOverprintItem(kind, {
                     id: cleanId(raw.id, `ov_${idx}`, 32),
-                    x: Number.isFinite(px) ? clamp(px, 4, 96) : 50,
-                    y: Number.isFinite(py) ? clamp(py, 4, 96) : 50,
+                    x: Number.isFinite(px) ? clamp(px, freeKind ? 0 : 4, freeKind ? 100 : 96) : 50,
+                    y: Number.isFinite(py) ? clamp(py, freeKind ? 0 : 4, freeKind ? 100 : 96) : 50,
+                    w: boxW,
+                    h: boxH,
+                    layer: raw.layer,
+                    shape: raw.shape,
+                    outline: raw.outline === true,
                     scale: typeof raw.scale === 'number' && Number.isFinite(raw.scale) ? clamp(raw.scale, 0.4, 2.5) : undefined,
                     rot: typeof raw.rot === 'number' && Number.isFinite(raw.rot) ? clamp(raw.rot, -180, 180) : undefined,
                     text: typeof raw.text === 'string' ? raw.text : undefined,

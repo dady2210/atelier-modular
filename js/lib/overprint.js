@@ -18,7 +18,23 @@
         marker:  { id: 'marker',  label: 'Rotulador',       text: 'REVISIÓN 01!',          url: '', scale: 1, rot: -4 },
         sticker: { id: 'sticker', label: 'Sticker Edición', text: 'RIOT / PRINT',          url: '', scale: 1, rot: 12 },
         svg:     { id: 'svg',     label: 'Icono / SVG',     text: '',                      url: '', scale: 1.1, rot: 0 },
-        image:   { id: 'image',   label: 'Imagen libre',    text: '',                      url: '', scale: 1, rot: 0 }
+        image:   { id: 'image',   label: 'Imagen libre',    text: '',                      url: '', scale: 1, rot: 0 },
+        // Primitivas editoriales geométricas: dan lenguaje gráfico y continuidad entre páginas (se exportan como cajas con color)
+        rule:    { id: 'rule',    label: 'Filete',          text: '',                      url: '', scale: 1, rot: 0 },
+        shape:   { id: 'shape',   label: 'Forma',           text: '',                      url: '', scale: 1, rot: 0 },
+        band:    { id: 'band',    label: 'Banda',           text: 'SECCIÓN',               url: '', scale: 1, rot: 0 },
+        folio:   { id: 'folio',   label: 'Folio',           text: '01',                    url: '', scale: 1, rot: 0 }
+    };
+
+    /** Tipos con caja propia (w, h en % de la hoja, capa delante/detrás) y tipos que se pueden colocar en cualquier punto. */
+    const OVERPRINT_BOX_KINDS = ['image', 'rule', 'shape', 'band'];
+    const OVERPRINT_FREE_KINDS = [...OVERPRINT_BOX_KINDS, 'folio'];
+    const OVERPRINT_SHAPES = ['rect', 'circle'];
+    const BOX_DEFAULTS = {
+        image: { w: 36, h: 28, minW: 6, minH: 6 },
+        rule:  { w: 60, h: 0.4, minW: 2, minH: 0.1 },
+        shape: { w: 24, h: 17, minW: 2, minH: 0.5 },
+        band:  { w: 100, h: 6, minW: 10, minH: 2 }
     };
 
     const OVERPRINT_KIND_IDS = Object.keys(OVERPRINT_KINDS);
@@ -52,11 +68,13 @@
             : 'ov_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         const clamp = (v, lo, hi, fb) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : fb);
         const isImg = spec.id === 'image';
+        const isFree = OVERPRINT_FREE_KINDS.includes(spec.id);
+        const isBox = OVERPRINT_BOX_KINDS.includes(spec.id);
         const out = {
             id,
             kind: spec.id,
-            x: clamp(opts.x, isImg ? 0 : 4, isImg ? 100 : 96, 50),
-            y: clamp(opts.y, isImg ? 0 : 4, isImg ? 100 : 96, 50),
+            x: clamp(opts.x, isFree ? 0 : 4, isFree ? 100 : 96, 50),
+            y: clamp(opts.y, isFree ? 0 : 4, isFree ? 100 : 96, 50),
             scale: clamp(opts.scale, 0.4, 2.5, spec.scale),
             rot: clamp(opts.rot, -180, 180, spec.rot),
             text: typeof opts.text === 'string' ? opts.text.slice(0, 80) : spec.text,
@@ -64,6 +82,16 @@
             color: typeof opts.color === 'string' && /^#[0-9a-f]{6}$/i.test(opts.color) ? opts.color.toLowerCase() : null,
             opacity: clamp(opts.opacity, 0.15, 1, isImg ? 1 : 0.96)
         };
+        if (isBox && !isImg) {
+            const d = BOX_DEFAULTS[spec.id];
+            out.w = clamp(opts.w, d.minW, 100, d.w);
+            out.h = clamp(opts.h, d.minH, 100, d.h);
+            out.layer = opts.layer === 'front' ? 'front' : (opts.layer === 'back' || spec.id !== 'rule' ? 'back' : 'front');
+            if (spec.id === 'shape') {
+                out.shape = OVERPRINT_SHAPES.includes(opts.shape) ? opts.shape : 'rect';
+                out.outline = !!opts.outline;
+            }
+        }
         if (isImg) {
             out.imgUrl = isSafeImageUrl(opts.imgUrl) ? opts.imgUrl.trim() : '';
             out.w = clamp(opts.w, 6, 100, 36);
@@ -178,6 +206,9 @@
                     border: item.border
                 });
             }
+            if (OVERPRINT_BOX_KINDS.includes(item.kind) && item.kind !== 'image') {
+                Object.assign(opts, { w: item.w, h: item.h, layer: item.layer, shape: item.shape, outline: item.outline });
+            }
             out.push(createOverprintItem(item.kind, opts));
         }
         return out;
@@ -186,6 +217,9 @@
     return {
         OVERPRINT_KINDS,
         OVERPRINT_KIND_IDS,
+        OVERPRINT_BOX_KINDS,
+        OVERPRINT_FREE_KINDS,
+        OVERPRINT_SHAPES,
         MAX_OVERPRINTS,
         isSafeImageUrl,
         createOverprintItem,

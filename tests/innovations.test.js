@@ -165,7 +165,7 @@ test('riso separa canales, compone sobreimpresión con descalce y genera placas 
 
 // ---- 5. Overprint Layer, Code-39, Imán y saneamiento en project.js ----------------------------------------------
 test('overprint codifica Code-39, aplica imán a esquinas y persiste en sanitizeProject', () => {
-    assert.equal(OVERPRINT_KIND_IDS.length, 11);
+    assert.equal(OVERPRINT_KIND_IDS.length, 15);
     const bars = encodeCode39Bars('TEST-01');
     assert.ok(bars.length > 30);
     assert.equal(bars[0].dark, true);

@@ -73,7 +73,7 @@
      * Evalúa una composición. slots: { módulo: { c, cs, r, rs } }; grid: { colW, fieldH, gap } para las proporciones.
      * Devuelve { score (0–100), criteria: [{ id, label, value (0–1), hint }] }.
      */
-    function scoreLayout(slots, cols, rows, grid) {
+    function scoreLayout(slots, cols, rows, grid, weights = null) {
         const keys = Object.keys(slots);
         const n = keys.length;
         const value = {};
@@ -134,7 +134,10 @@
             value.cohesion = regions <= 1 ? 1 : regions === 2 ? 0.8 : regions === 3 ? 0.5 : 0.2;
         }
         const criteria = CRITERIA.map(c => ({ id: c.id, label: c.label, hint: c.hint, value: value[c.id] }));
-        const score = Math.round(100 * CRITERIA.reduce((s, c) => s + c.weight * value[c.id], 0));
+        // Los pesos por dirección artística se normalizan: solo cambian el reparto, nunca la escala 0–100.
+        const w = (c) => (weights && Number.isFinite(weights[c.id]) && weights[c.id] >= 0 ? weights[c.id] : c.weight);
+        const wTotal = CRITERIA.reduce((s, c) => s + w(c), 0) || 1;
+        const score = Math.round(100 * CRITERIA.reduce((s, c) => s + (w(c) / wTotal) * value[c.id], 0));
         return { score, criteria };
     }
 
@@ -151,14 +154,19 @@
             secondaryImg: [range(1, 2), range(1, Math.ceil(rows / 2))],
             body1: [range(2, Math.ceil(cols * 0.75)), range(2, Math.ceil(rows * 0.6))],
             quote: [range(1, 2), range(1, Math.ceil(rows / 2))],
-            colophon: [range(1, 2), [1]]
+            colophon: [range(1, 2), [1]],
+            // Módulos de datos (infografía): tiras anchas, gráficos grandes y cronologías horizontales
+            kpiStrip: [range(Math.max(2, half), cols), [1]],
+            chartPrimary: [range(2, cols), range(2, Math.max(2, Math.ceil(rows * 0.7)))],
+            chartSecondary: [range(1, half), range(2, Math.max(2, Math.ceil(rows / 2)))],
+            dataTimeline: [range(Math.max(2, half), cols), range(1, Math.max(1, Math.ceil(rows / 3)))]
         }[key] || [[1], [1]];
         const out = [];
         spec[0].forEach(cs => spec[1].forEach(rs => { if (cs <= cols && rs <= rows) out.push([cs, rs]); }));
         return out;
     }
 
-    const PLACEMENT_ORDER = ['headline', 'heroImg', 'body1', 'deck', 'quote', 'secondaryImg', 'masthead', 'colophon'];
+    const PLACEMENT_ORDER = ['headline', 'heroImg', 'body1', 'deck', 'quote', 'secondaryImg', 'masthead', 'colophon', 'kpiStrip', 'chartPrimary', 'chartSecondary', 'dataTimeline'];
 
     function fits(taken, c, r, cs, rs) {
         for (let y = r; y < r + rs; y++) for (let x = c; x < c + cs; x++) if (taken[y - 1][x - 1]) return false;
@@ -180,6 +188,8 @@
         if (key === 'colophon') p += slot.r + slot.rs - 1 === rows ? 3 : -0.5;
         if (key === 'headline') p += slot.r <= Math.ceil(rows / 3) ? 2.5 : -1;
         if (key === 'body1' || key === 'deck') p += slot.r >= 2 ? 0.6 : -0.6;
+        if (key === 'kpiStrip') p += slot.r <= 2 ? 2 : -0.8;
+        if (key === 'dataTimeline') p += slot.r + slot.rs - 1 === rows ? 2 : -0.4;
         return Math.max(0.05, p);
     }
 
@@ -191,6 +201,27 @@
     }
 
     /**
+     * Perfiles de composición por escuela de dirección artística. Parametrizan la evaluación y la generación:
+     *   criteria   · pesos de los siete criterios (se normalizan)
+     *   sizeBias   · >0 favorece tamaños grandes del módulo, <0 pequeños
+     *   optionalChance · probabilidad de incluir módulos opcionales (más bajo = más blanco)
+     *   preferTags / avoidTags · etiquetas de arquetipo que el Composition Engine premia o penaliza
+     */
+    const LAYOUT_PROFILES = {
+        swiss_international: { criteria: { alineacion: 0.32, blanco: 0.15, jerarquia: 0.2, equilibrio: 0.1, proporciones: 0.1, lectura: 0.08, cohesion: 0.05 }, sizeBias: { heroImg: 0.2 }, optionalChance: 0.7, preferTags: ['grid', 'swiss', 'classic'], avoidTags: ['giant', 'overlay'] },
+        cultural_experimental: { criteria: { alineacion: 0.08, blanco: 0.12, jerarquia: 0.3, equilibrio: 0.2, proporciones: 0.1, lectura: 0.05, cohesion: 0.15 }, sizeBias: { heroImg: 0.8, headline: 0.6 }, optionalChance: 0.75, preferTags: ['asym', 'overlay', 'photo', 'cultural'], avoidTags: ['classic'] },
+        scientific_atlas: { criteria: { alineacion: 0.28, blanco: 0.1, jerarquia: 0.18, equilibrio: 0.1, proporciones: 0.1, lectura: 0.14, cohesion: 0.1 }, sizeBias: { chartPrimary: 0.6, kpiStrip: 0.2 }, optionalChance: 0.85, preferTags: ['data', 'dense', 'scientific', 'grid'], avoidTags: ['giant'] },
+        classic_monograph: { criteria: { alineacion: 0.25, blanco: 0.2, jerarquia: 0.17, equilibrio: 0.13, proporciones: 0.12, lectura: 0.08, cohesion: 0.05 }, sizeBias: { body1: 0.3 }, optionalChance: 0.65, preferTags: ['classic', 'editorial', 'text'], avoidTags: ['overlay', 'giant'] },
+        riot_zine: { criteria: { alineacion: 0.05, blanco: 0.05, jerarquia: 0.35, equilibrio: 0.15, proporciones: 0.1, lectura: 0.05, cohesion: 0.25 }, sizeBias: { headline: 1, heroImg: 0.5 }, optionalChance: 0.9, preferTags: ['giant', 'overlay', 'bold', 'type', 'riot'], avoidTags: ['classic', 'swiss'] },
+        urban_streetwear: { criteria: { alineacion: 0.12, blanco: 0.1, jerarquia: 0.28, equilibrio: 0.15, proporciones: 0.12, lectura: 0.08, cohesion: 0.15 }, sizeBias: { heroImg: 0.7, headline: 0.5 }, optionalChance: 0.8, preferTags: ['bold', 'photo', 'overlay', 'asym'], avoidTags: ['text'] }
+    };
+    const DEFAULT_PROFILE = { criteria: null, sizeBias: {}, optionalChance: 0.78, preferTags: [], avoidTags: [] };
+
+    function layoutProfileFor(schoolId) {
+        return Object.assign({}, DEFAULT_PROFILE, LAYOUT_PROFILES[schoolId] || {});
+    }
+
+    /**
      * Genera una composición. Opciones:
      *   cols, rows, grid { colW, fieldH, gap }
      *   modules: claves que se pueden usar; required: las que deben aparecer (si no caben, se descarta el intento)
@@ -199,7 +230,11 @@
      *   rng: () => [0,1) · tries: nº de composiciones que se prueban
      * Devuelve { slots, score, criteria } con la mejor, o null si ninguna cumple lo pedido.
      */
-    function generateLayout({ cols, rows, grid, modules, required = ['headline', 'body1'], fixed = {}, canHold = null, rng = Math.random, tries = 160, optionalChance = 0.78 }) {
+    function generateLayout({ cols, rows, grid, modules, required = ['headline', 'body1'], fixed = {}, canHold = null, rng = Math.random, tries = 160, optionalChance = 0.78, profile = null }) {
+        const prof = profile || null;
+        const chance = prof && Number.isFinite(prof.optionalChance) ? prof.optionalChance : optionalChance;
+        const sizeBias = (prof && prof.sizeBias) || {};
+        const weights = (prof && prof.criteria) || null;
         let best = null;
         for (let attempt = 0; attempt < tries; attempt++) {
             const taken = Array.from({ length: rows }, () => new Array(cols).fill(false));
@@ -209,7 +244,7 @@
             for (const key of PLACEMENT_ORDER) {
                 if (!modules.includes(key) || slots[key]) continue;
                 const isRequired = required.includes(key);
-                if (!isRequired && rng() > optionalChance) continue;
+                if (!isRequired && rng() > chance) continue;
                 const placed = Object.values(slots);
                 const options = [];
                 sizesFor(key, cols, rows).forEach(([cs, rs]) => {
@@ -218,16 +253,17 @@
                     }
                 });
                 if (!options.length) { if (isRequired) { ok = false; break; } continue; }
-                const choice = pickWeighted(options, options.map(o => preference(key, o, placed, cols, rows)), rng);
+                const bias = Number.isFinite(sizeBias[key]) ? sizeBias[key] : 0;
+                const choice = pickWeighted(options, options.map(o => preference(key, o, placed, cols, rows) * Math.pow(o.cs * o.rs, bias)), rng);
                 slots[key] = choice;
                 mark(taken, choice);
             }
             if (!ok) continue;
-            const result = scoreLayout(slots, cols, rows, grid);
+            const result = scoreLayout(slots, cols, rows, grid, weights);
             if (!best || result.score > best.score) best = { slots, score: result.score, criteria: result.criteria };
         }
         return best;
     }
 
-    return { CRITERIA, spanAspect, emptyRegions, occupancy, scoreLayout, sizesFor, generateLayout };
+    return { CRITERIA, LAYOUT_PROFILES, layoutProfileFor, spanAspect, emptyRegions, occupancy, scoreLayout, sizesFor, generateLayout, PLACEMENT_ORDER };
 });
