@@ -435,3 +435,20 @@ test('sanitizeProject valida columns, backdrop y photoTextShield', () => {
     assert.ok(bad.warnings.some(w => /columns/.test(w)));
     assert.ok(bad.warnings.some(w => /backdrop/.test(w)));
 });
+
+test('Riso sobre papel negro: la foto no se ennegrece, se imprime sobre soporte claro', () => {
+    const { risoStockFor } = require('../js/lib/riso.js');
+    const w = 8, h = 8;
+    const img = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) { img[i * 4] = 200; img[i * 4 + 1] = 120; img[i * 4 + 2] = 90; img[i * 4 + 3] = 255; }
+    const lum = (a) => { let s = 0; for (let i = 0; i < w * h; i++) s += a[i * 4] + a[i * 4 + 1] + a[i * 4 + 2]; return s / (w * h * 3); };
+    const opts = { offsetXPx: 0, offsetYPx: 0, grain: false, opacity: 0.88 };
+    const onBlack = composeRisoOverprint(img, w, h, ['fluo_pink', 'federal_blue'], Object.assign({ paperRgb: [10, 10, 10] }, opts));
+    const onWhite = composeRisoOverprint(img, w, h, ['fluo_pink', 'federal_blue'], Object.assign({ paperRgb: [255, 255, 255] }, opts));
+    assert.ok(lum(onBlack) > 40, 'sobre papel negro la foto sigue siendo visible: ' + lum(onBlack));
+    assert.ok(lum(onWhite) > lum(onBlack) * 0.7, 'y se parece a la impresión sobre papel claro');
+    assert.deepEqual(risoStockFor([255, 255, 255]), [255, 255, 255]);
+    assert.deepEqual(risoStockFor([245, 240, 225]), [245, 240, 225], 'un papel claro no se toca');
+    assert.notDeepEqual(risoStockFor([0, 0, 0]), [0, 0, 0]);
+    assert.deepEqual(risoStockFor(undefined), [255, 255, 255]);
+});

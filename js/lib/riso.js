@@ -121,6 +121,19 @@
         return ((h >>> 24) / 255) - 0.5; // -0.5..0.5
     }
 
+    const RISO_DARK_PAPER_LUMA = 90;
+    const RISO_LIGHT_STOCK = [240, 236, 226];
+
+    /**
+     * Tintas multiply sobre papel oscuro dan negro: con papel negro (o muy oscuro) la foto se imprime sobre un
+     * soporte claro, como una copia pegada, en lugar de ennegrecerse entera.
+     */
+    function risoStockFor(paperRgb) {
+        const p = Array.isArray(paperRgb) && paperRgb.length >= 3 ? paperRgb : [255, 255, 255];
+        const luma = 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
+        return luma < RISO_DARK_PAPER_LUMA ? RISO_LIGHT_STOCK.slice() : p;
+    }
+
     /**
      * Compone la simulación risográfica real sobre papel mediante mezcla sustractiva multiply
      * con desplazamiento de tambor (X/Y px) independiente entre placas.
@@ -136,6 +149,7 @@
         const { inkIds: list, channels } = separateRisoChannels(rgba, width, height, inkIds);
         const inks = list.map(id => RISO_INKS[id]);
         const out = new Uint8ClampedArray(width * height * 4);
+        const stock = risoStockFor(paperRgb);
         const dx2 = Math.round(offsetXPx), dy2 = Math.round(offsetYPx);
         const dx3 = Math.round(-offsetXPx * 0.7), dy3 = Math.round(offsetYPx * 0.9);
         const offsets = [[0, 0], [dx2, dy2], [dx3, dy3]];
@@ -149,7 +163,7 @@
                     out[o] = out[o + 1] = out[o + 2] = out[o + 3] = 0;
                     continue;
                 }
-                let r = paperRgb[0], g = paperRgb[1], b = paperRgb[2];
+                let r = stock[0], g = stock[1], b = stock[2];
                 const nJitter = grain ? pixelGrain(x, y) * 0.14 : 0;
 
                 for (let c = 0; c < channels.length; c++) {
@@ -198,6 +212,7 @@
         sanitizeRiso,
         separateRisoChannels,
         composeRisoOverprint,
+        risoStockFor,
         buildRisoGrayscalePlate
     };
 });
