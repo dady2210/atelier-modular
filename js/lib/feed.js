@@ -236,5 +236,53 @@
         };
     }
 
-    return { parseFeed, htmlToText, decodeEntities, filterItems, mergeItems, buildAnthology, dateLabel };
+    const WRITE_FORMATS = {
+        article: { label: 'artículo de revista', shape: 'Un artículo de 500 a 700 palabras: titular, bajada de una frase, 6 a 9 párrafos cortos, 2 o 3 intertítulos (línea sola, sin punto final).' },
+        carousel: { label: 'carrusel de redes', shape: 'Un carrusel de 7 a 9 bloques. Cada bloque es un párrafo separado por una línea en blanco y desarrolla UNA sola idea en menos de 220 caracteres. El primero es el gancho (la pregunta o dato más llamativo); el último invita a seguir o guardar.' },
+        zine: { label: 'fanzine', shape: 'Texto muy breve en 9 bloques de 1 a 3 frases cada uno, tono directo y cercano, sin tecnicismos.' }
+    };
+
+    /**
+     * Prompt para que una IA externa redacte divulgación ORIGINAL a partir de las notas elegidas, en el formato que el
+     * Director de Arte sabe leer (titular, bajada, párrafos, «Etiqueta: valor», «citas» — AUTOR). No pide copiar: pide
+     * reescribir con otras palabras, usar solo cifras de las fuentes y listar las fuentes al final.
+     */
+    function buildWritePrompt(items, opts = {}) {
+        const list = (items || []).filter(Boolean).slice(0, 12);
+        const fmt = WRITE_FORMATS[opts.format] || WRITE_FORMATS.article;
+        const topic = String(opts.topic || '').trim();
+        const sources = list.map((it, i) => [
+            `[${i + 1}] ${it.title}`,
+            `    Medio: ${it.source || 'desconocido'}${it.dateLabel ? ' · ' + it.dateLabel : ''}${it.author ? ' · ' + it.author : ''}`,
+            it.link ? `    Enlace: ${it.link}` : '',
+            it.license ? `    Licencia declarada: ${it.license}` : '    Licencia declarada: ninguna',
+            `    Contenido${it.summaryOnly ? ' (solo un resumen)' : ''}: ${String(it.summaryOnly && it.summary ? it.summary : it.text).replace(/\s+/g, ' ').slice(0, opts.maxCharsPerSource || 1500)}`
+        ].filter(Boolean).join('\n')).join('\n\n');
+        return [
+            `Eres divulgador/a ${topic ? 'especializado/a en ' + topic : 'científico/a'}. Escribe un ${fmt.label} ORIGINAL para el público general, basado en las fuentes numeradas de abajo.`,
+            '',
+            'Forma:',
+            fmt.shape,
+            '',
+            'Reglas:',
+            '- Reescribe con tus propias palabras: no copies frases de las fuentes. Una cita textual va entre «comillas» y con su autoría.',
+            '- Usa SOLO cifras y datos que aparezcan en las fuentes. Si algo no está, no lo inventes ni lo completes de memoria; si dudas, dilo.',
+            '- Si dos fuentes se contradicen, señálalo en lugar de elegir una en silencio.',
+            '- Explica lo técnico con una imagen o ejemplo cotidiano. Evita el tono de nota de prensa.',
+            '- Texto plano: sin Markdown (nada de **, # ni listas con guiones) y sin emojis.',
+            '',
+            'Formato de la respuesta (así lo lee el Director de Arte):',
+            '- Línea 1: titular. Línea 2: bajada.',
+            '- Párrafos separados por una línea en blanco.',
+            '- Datos clave, uno por línea, como «Etiqueta: valor» (por ejemplo «Desocupación: 8,3%»), 3 a 5 como máximo.',
+            '- Si hay una cita: «texto de la cita» — AUTORÍA.',
+            '- Al final, una línea por fuente usada: «Fuente: Medio, título breve».',
+            '',
+            'FUENTES',
+            '',
+            sources || '(sin fuentes: escribe solo con conocimiento general y avisa de que no hay fuentes que citar)'
+        ].join('\n');
+    }
+
+    return { parseFeed, htmlToText, decodeEntities, filterItems, mergeItems, buildAnthology, buildWritePrompt, WRITE_FORMATS, dateLabel };
 });

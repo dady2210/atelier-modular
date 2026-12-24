@@ -85,3 +85,8 @@ test('redes no sugiere más de 10 placas (límite del carrusel)', () => {
     const s = adm.suggestPublicationSize(a, adm.proposeArtDirections(a)[0], { mode: 'social', pageCount: 4, paperFormat: 'ig_portrait' });
     assert.ok(!s || s.options.every(o => o.apply.pageCount <= 10), JSON.stringify(s && s.options));
 });
+
+test('la misma cifra escrita con punto en una serie y con coma en el texto cuenta una sola vez', () => {
+    const a = adm.analyzeEditorialContent({ rawText: 'Informe\n\nEl coeficiente de Gini alcanzó 0,435 en el trimestre, por encima del anterior según el organismo.\n\nGini: 0,435\nDesempleo: 8,3%', mode: 'social', pageCount: 4, paperFormat: 'ig_portrait' });
+    assert.equal(a.metrics.filter(m => /^0[.,]435$/.test(m.value)).length, 1, JSON.stringify(a.metrics));
+});

@@ -1777,6 +1777,22 @@
                                 <input id="ad-feed-title" type="text" placeholder="Título de la edición (si vacío, el del medio)" class="flex-1 min-w-[200px] bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-[10.5px] text-zinc-200 outline-none focus:border-emerald-500">
                                 <button type="button" id="ad-feed-use" onclick="feedUseSelected()" class="px-2.5 py-1 rounded bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-[10.5px]">Armar con las notas marcadas</button>
                             </div>
+                            <details id="ad-feed-write" class="rounded border border-zinc-800 bg-zinc-900/60 p-2">
+                                <summary class="cursor-pointer text-[10.5px] font-bold text-cyan-400">O que una IA lo redacte con tus notas como fuentes (divulgación original)</summary>
+                                <div class="mt-2 space-y-1.5">
+                                    <p class="text-[10px] text-zinc-500 leading-snug">Copia el prompt, pégalo en tu IA y trae su texto. Pide reescribir con otras palabras, usar solo cifras de las fuentes y citar. Revisa los datos antes de publicar: una IA puede equivocarse.</p>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <select id="ad-feed-write-format" aria-label="Formato a redactar" class="bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-[10.5px] text-zinc-200">
+                                            <option value="carousel">Carrusel de redes</option><option value="article">Artículo de revista</option><option value="zine">Fanzine</option>
+                                        </select>
+                                        <input id="ad-feed-write-topic" type="text" placeholder="Enfoque (ej. climatología)" class="flex-1 min-w-[160px] bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-[10.5px] text-zinc-200 outline-none focus:border-cyan-500">
+                                        <button type="button" onclick="feedCopyWritePrompt()" class="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-[10px]">Copiar prompt</button>
+                                    </div>
+                                    <textarea id="ad-feed-write-prompt" rows="2" readonly placeholder="Aquí aparecerá el prompt…" class="w-full bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-[10px] font-mono text-zinc-400"></textarea>
+                                    <textarea id="ad-feed-write-reply" rows="3" placeholder="Pega aquí el texto que redactó la IA…" class="w-full bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-[10px] text-zinc-200"></textarea>
+                                    <button type="button" onclick="feedUseAiReply()" class="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-bold text-[10px]">Usar este texto (ajusta el modo al formato)</button>
+                                </div>
+                            </details>
                         </div>
                     </div>
                 </details>

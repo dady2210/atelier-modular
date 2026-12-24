@@ -12,3 +12,6 @@ node_modules/
 # OS artifacts
 .DS_Store
 Thumbs.db
+
+# Salida del MCP de producción
+salida-atelier/

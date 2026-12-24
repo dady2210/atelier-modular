@@ -95,6 +95,29 @@ const check = (n, c, x = '') => { (c ? pass++ : fail++); console.log((c ? 'PASS 
     })()`);
     check('una página web o texto suelto da un error claro y no deja filas', /página web/.test(bad.html) && bad.rows === 0 && bad.hidden, JSON.stringify(bad));
 
+    // Combinación feeds + IA: prompt con las notas marcadas y vuelta del texto como carrusel de redes
+    const ai = await J(`(async () => {
+      const wait = (ms) => new Promise(r => setTimeout(r, ms));
+      const W = ['alerta', 'drenaje', 'cosecha', 'marea'];
+      document.getElementById('ad-feed-xml').value = '<rss version="2.0"><channel><title>Ciencia Abierta</title><item><title>El Niño y la pesca</title><link>https://x.example/n</link><guid>n1</guid><description>' + 'Texto de la nota sobre pesca y clima. '.repeat(30) + '</description></item></channel></rss>';
+      feedReadPasted(); feedSelectAll(true);
+      document.getElementById('ad-feed-write-format').value = 'carousel';
+      const prompt = feedCopyWritePrompt();
+      const reply = ['Por qué el mar manda en la lluvia', 'Un océano caliente cambia el clima de todo un continente.', '',
+        'Cuando el Pacífico se calienta, las lluvias se desplazan hacia la costa norte y la pesca cambia de lugar durante meses.', '',
+        'Los equipos de alerta temprana miden la temperatura del agua cada semana y avisan a los pueblos costeros con anticipación suficiente.', '',
+        'Inundaciones: 2 veces', 'Duración: 6 meses', '«Medir a tiempo salva cosechas enteras» — ANA PÉREZ', '', 'Fuente: Ciencia Abierta, El Niño y la pesca'].join('\\n');
+      document.getElementById('ad-feed-write-reply').value = reply;
+      feedUseAiReply(); await wait(500);
+      return { hasPrompt: /\\[1\\] El Niño y la pesca/.test(prompt) && /carrusel de redes/.test(prompt) && /no copies frases/.test(prompt),
+        shown: document.getElementById('ad-feed-write-prompt').value.length > 200,
+        mode: document.getElementById('ad-mode').value, pages: document.getElementById('ad-pages').value, format: document.getElementById('ad-format').value,
+        quotes: adState.analysis.quotes.length, src: adState.analysis.cleanup.sources, status: document.getElementById('ad-feed-status').textContent };
+    })()`);
+    check('el prompt de redacción lleva las notas marcadas, la forma de carrusel y las reglas', ai.hasPrompt && ai.shown, JSON.stringify(ai));
+    check('el texto de la IA ajusta el modo a Redes, 8 placas, Instagram 4:5', ai.mode === 'social' && ai.pages === '8' && ai.format === 'ig_portrait', JSON.stringify(ai));
+    check('se detectan la cita y la fuente citada por la IA', ai.quotes === 1 && ai.src.length === 1 && /Ciencia Abierta/.test(ai.status), JSON.stringify(ai));
+
     const url = await J(`(async () => {
       document.getElementById('ad-feed-url').value = 'ftp://no.valido'; await feedReadUrl();
       return document.getElementById('ad-feed-status').textContent;

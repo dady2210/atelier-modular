@@ -453,7 +453,9 @@
         const rich = extractHeadlineFigures(rawText);
         const base = metrics.filter(m => !weak(m) || !rich.some(r => r.value === m.value));
         const merged = base.map((m, i) => ({ ...m, score: unitScore(m.value), pos: i * 1e6 }));
-        rich.forEach(r => { if (!merged.some(m => m.value === r.value)) merged.push(r); });
+        // Misma cifra escrita distinto («0.435» de una serie, «0,435» del texto): cuenta una vez, con la etiqueta que el autor dio.
+        const numKey = (v) => String(v).replace(/\s+/g, '').replace(',', '.').toLowerCase();
+        rich.forEach(r => { if (!merged.some(m => numKey(m.value) === numKey(r.value))) merged.push(r); });
         if (rich.length) {
             merged.sort((a, b) => b.score - a.score || a.pos - b.pos);
             return merged.slice(0, 6).map(({ value, label, delta }) => ({ value, label, delta }));

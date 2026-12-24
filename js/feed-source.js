@@ -116,6 +116,44 @@ function feedUseSelected() {
     feedStatus(`<div class="text-emerald-400">Se armó la antología con ${picked.length} notas (${a.wordCount} palabras)${full ? `. ${full} traen solo resumen.` : '.'} Sigue en «Contenido y formato»: elige modo y formato, y usa las propuestas.</div>`);
 }
 
+/** Prompt para que una IA redacte divulgación original con las notas marcadas como fuentes. */
+function feedCopyWritePrompt() {
+    const picked = feedState.items.filter(it => feedState.selected.has(it.id));
+    if (!picked.length) { feedStatus('<div class="text-amber-300">Marca primero las notas que servirán de fuente.</div>'); return null; }
+    const prompt = Feed.buildWritePrompt(picked, {
+        format: document.getElementById('ad-feed-write-format')?.value,
+        topic: document.getElementById('ad-feed-write-topic')?.value
+    });
+    const out = document.getElementById('ad-feed-write-prompt');
+    if (out) out.value = prompt;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(prompt).catch(() => {});
+    if (typeof showToast === 'function') showToast('Prompt de redacción copiado: pégalo en tu IA y trae su texto');
+    return prompt;
+}
+
+const FEED_WRITE_MODES = { carousel: { mode: 'social', pages: 8 }, article: { mode: 'magazine', pages: 4 }, zine: { mode: 'zine', pages: 9 } };
+
+/** El texto de la IA pasa a «Contenido y formato»; el modo se ajusta al formato pedido (carrusel → Redes, 8 placas). */
+function feedUseAiReply() {
+    const reply = (document.getElementById('ad-feed-write-reply')?.value || '').trim();
+    if (!reply) { feedStatus('<div class="text-amber-300">Pega primero el texto que redactó la IA.</div>'); return; }
+    const cfg = FEED_WRITE_MODES[document.getElementById('ad-feed-write-format')?.value] || FEED_WRITE_MODES.article;
+    const modeEl = document.getElementById('ad-mode');
+    if (modeEl) { modeEl.value = cfg.mode; syncAdFormatToMode(cfg.mode); }
+    const pagesEl = document.getElementById('ad-pages');
+    if (pagesEl && cfg.mode !== 'zine') pagesEl.value = String(cfg.pages);
+    const raw = document.getElementById('ad-raw-text');
+    if (raw) raw.value = reply;
+    adState.anthology = null;
+    const first = reply.split('\n').find(l => l.trim()) || '';
+    const title = document.getElementById('ad-title');
+    if (title) title.value = first.trim().slice(0, 120);
+    runContentAnalysis({ silent: true });
+    const a = adState.analysis;
+    const srcs = a.cleanup && a.cleanup.sources && a.cleanup.sources.length ? ` · fuentes citadas: ${escapeHtml(a.cleanup.sources.join('; '))}` : ' · <span class="text-amber-300">la IA no citó fuentes</span>';
+    feedStatus(`<div class="text-emerald-400">Texto de la IA listo (${a.wordCount} palabras, ${a.metrics.length} cifras, ${a.quotes.length} citas${srcs}). Modo: ${escapeHtml(cfg.mode)}.</div>`);
+}
+
 // Si el texto se edita a mano, la antología deja de corresponder a él: se suelta para no rotular páginas con notas equivocadas.
 document.addEventListener('DOMContentLoaded', () => {
     const raw = document.getElementById('ad-raw-text');

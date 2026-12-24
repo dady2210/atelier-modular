@@ -142,3 +142,45 @@ test('sin antología el comportamiento no cambia', () => {
     const a = adm.analyzeEditorialContent({ rawText: 'Titular\n\n' + 'Un párrafo de prueba bastante largo para que el análisis tenga algo que repartir entre las páginas. '.repeat(12), mode: 'magazine', pageCount: 4, paperFormat: 'a4' });
     assert.equal(a.anthology, null);
 });
+
+// ---- Prompt de redacción (feeds + IA) ----------------------------------------------------------------------------------
+test('buildWritePrompt: fuentes numeradas con procedencia y licencia, reglas anti-copia y formato que el analizador lee', () => {
+    const items = Feed.parseFeed(RSS).items;
+    const p = Feed.buildWritePrompt(items, { format: 'carousel', topic: 'climatología' });
+    assert.match(p, /especializado\/a en climatología/);
+    assert.match(p, /carrusel de redes/);
+    assert.match(p, /\[1\] El Niño & la pesca: ¿qué pasa\?/);
+    assert.match(p, /Enlace: https:\/\/ciencia\.example\/nino/);
+    assert.match(p, /Licencia declarada: CC BY 4\.0/);
+    assert.match(p, /Contenido \(solo un resumen\):/, 'la nota corta se declara como resumen');
+    assert.match(p, /no copies frases/);
+    assert.match(p, /SOLO cifras y datos que aparezcan en las fuentes/);
+    assert.match(p, /«Etiqueta: valor»/);
+    assert.ok(!/<p>|<script/.test(p), 'sin HTML');
+});
+
+test('buildWritePrompt: formato desconocido cae en artículo, y sin fuentes lo avisa', () => {
+    assert.match(Feed.buildWritePrompt([], { format: 'nada' }), /artículo de revista/);
+    assert.match(Feed.buildWritePrompt([]), /sin fuentes/);
+});
+
+test('lo que una IA devuelve en ese formato lo entiende el analizador: datos, cita y fuentes', () => {
+    const reply = [
+        'Por qué llueve más cuando el mar se calienta',
+        'El Niño cambia el reparto de lluvias en todo el continente.',
+        '',
+        'Cuando el Pacífico se calienta, la atmósfera reorganiza sus corrientes y las lluvias se desplazan hacia la costa norte, con efectos que duran meses en la agricultura y la pesca.',
+        '',
+        'Inundaciones: 2 veces',
+        'Duración: 6 meses',
+        '«Las alertas tempranas salvan cosechas y vidas» — ANA PÉREZ',
+        '',
+        'Fuente: Ciencia Abierta, El Niño y la pesca'
+    ].join('\n');
+    const a = adm.analyzeEditorialContent({ rawText: reply, mode: 'social', pageCount: 6, paperFormat: 'ig_portrait' });
+    assert.equal(a.quotes.length, 1);
+    assert.equal(a.quotes[0].author, 'ANA PÉREZ');
+    assert.ok(a.comparisons.length >= 2, JSON.stringify(a.comparisons));
+    assert.deepEqual(a.cleanup.sources, ['Ciencia Abierta, El Niño y la pesca']);
+    assert.ok(!a.rawText.includes('Fuente:'), 'la línea de fuente no se cuela en el cuerpo');
+});

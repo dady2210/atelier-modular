@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "atelier-produccion": {
+      "command": "node",
+      "args": [
+        "D:/TIPOGRAFIA/mcp-atelier/server.js"
+      ]
+    }
+  }
+}
