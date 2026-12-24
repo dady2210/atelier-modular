@@ -286,6 +286,121 @@
         return items;
     }
 
+    const WEB_BOILERPLATE = /^(?:compartir|share|google|audio nota|escuch[aá]\s+la nota.*|powered by.*|agregar\s+.+\s+en|seguinos.*|suscribite.*|suscr[ií]bete.*|newsletter.*|publicidad|anuncio|leer (?:m[aá]s|tambi[eé]n).*|etiquetas?:?.*|tags?:?.*|comentarios?|dej[aá] tu comentario.*|ver m[aá]s|volver arriba)$/i;
+    const WEB_RELATED = /^(?:le[eé] adem[aá]s|le[eé] tambi[eé]n|te puede interesar|notas? relacionadas?|mir[aá] tambi[eé]n|m[aá]s notas)\b/i;
+    const WEB_BYLINE = /^Por\s+[A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ.'\s-]{2,50}$/;
+    const WEB_CREDIT = /^(?:fuente|foto|imagen|gr[aá]fico|infograf[ií]a|cr[eé]dito)s?\s*:\s*(.{2,50})$/i;
+
+    /**
+     * Limpia texto copiado de una web: quita botones («Compartir»), reproductor de audio, bloques «Leé además» con notas ajenas,
+     * firmas, créditos de gráfico y líneas repetidas, y separa los intertítulos. Solo toca lo que es ruido evidente; el cuerpo
+     * del artículo queda intacto. Devuelve el texto limpio y qué se quitó, para poder mostrarlo.
+     */
+    function cleanPastedWebText(text) {
+        const src = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
+        const out = [];
+        const removed = [];
+        const sources = [];
+        const seen = new Set();
+        let author = '';
+        let related = false;
+        let sawBy = false;
+        const drop = (line, why) => { if (line.trim()) removed.push({ line: line.trim().slice(0, 80), why }); };
+        for (const raw of src) {
+            const line = raw.trim();
+            if (related) {
+                if (!line) { if (sawBy) related = false; continue; }
+                if (line.length < 140) { drop(line, 'nota relacionada'); if (WEB_BYLINE.test(line)) sawBy = true; continue; }
+                related = false;
+            }
+            if (!line) { out.push(''); continue; }
+            if (WEB_RELATED.test(line) && line.length < 40) { related = true; sawBy = false; drop(line, 'nota relacionada'); continue; }
+            if (WEB_BOILERPLATE.test(line)) { drop(line, 'botón o widget de la web'); continue; }
+            if (/^[\d.,\s:]{1,8}$/.test(line) && !/^(?:18|19|20)\d{2}$/.test(line)) { drop(line, 'control del reproductor'); continue; }
+            if (WEB_BYLINE.test(line)) { if (!author) author = line.replace(/^Por\s+/, ''); drop(line, 'firma'); continue; }
+            if (/\s\|\s/.test(line) && line.length < 80 && line.split('|').every(p => p.trim().length < 40)) { drop(line, 'firma del medio'); continue; }
+            const credit = line.match(WEB_CREDIT);
+            if (credit && line.length <= 60) { sources.push(credit[1].trim()); drop(line, 'crédito de gráfico'); continue; }
+            if (line.length >= 20) {
+                const key = foldText(line).replace(/\s+/g, ' ');
+                if (seen.has(key)) { drop(line, 'línea repetida'); continue; }
+                seen.add(key);
+            }
+            out.push(line);
+        }
+        // Intertítulo = línea corta sin punto final seguida de un párrafo largo: se aísla para que no se pegue al cuerpo.
+        const first = out.findIndex(l => l);
+        const spaced = [];
+        for (let i = 0; i < out.length; i++) {
+            const l = out[i];
+            const next = out[i + 1] || '';
+            const isSub = i !== first && l.length >= 12 && l.length <= 90 && !/[.:;,!?]$/.test(l) && next.length >= 120;
+            if (isSub && spaced.length && spaced[spaced.length - 1] !== '') spaced.push('');
+            spaced.push(l);
+            if (isSub) spaced.push('');
+        }
+        const cleaned = spaced.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+        return { text: removed.length ? cleaned : String(text == null ? '' : text).trim(), removed, author, sources: [...new Set(sources)] };
+    }
+
+    // Cifras de una frase: porcentajes, «N veces», índices decimales (0,435) y montos. Puntuación = cuánto cuenta como titular.
+    const NUM_STOP = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'que', 'y', 'e', 'en', 'se', 'fue', 'frente', 'respecto', 'mientras', 'con', 'por', 'al', 'un', 'una', 'su', 'sus', 'es', 'son', 'a', 'o', 'durante', 'entre', 'para', 'como', 'sin', 'sobre', 'pero', 'hasta', 'desde', 'cuando', 'donde', 'ya']);
+    function labelAround(text, start, end) {
+        const words = (s) => s.split(/\s+/).map(w => w.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '')).filter(Boolean);
+        const afterRaw = text.slice(end, end + 70).split(/[.,;:()\n]/)[0];
+        let aw = words(afterRaw);
+        while (aw.length && NUM_STOP.has(foldText(aw[0]))) aw.shift();
+        const take = [];
+        for (const w of aw) { if (NUM_STOP.has(foldText(w)) || /(?:ó|aron|ieron|ió|ía|aba|ado|ido)$/i.test(w) || take.length >= 3) break; take.push(w); }
+        let label = take.join(' ');
+        const afterLabel = label;
+        if (label.length < 4 || /^(?:total|restante|resto)$/i.test(label)) {
+            const isVerbish = (w) => /(?:ó|aron|ieron|ió|ía|aba|ado|ido|ando|endo|gana|apenas|casi|solo|sólo|aproximadamente)$/i.test(w);
+            const bw = words(text.slice(Math.max(0, start - 60), start).split(/[.,;:()\n]/).pop());
+            let i = bw.length - 1;
+            while (i >= 0 && (NUM_STOP.has(foldText(bw[i])) || isVerbish(bw[i]))) i--;
+            const tail = [];
+            for (; i >= 0 && tail.length < 2 && !NUM_STOP.has(foldText(bw[i])); i--) tail.unshift(bw[i]);
+            label = tail.join(' ') || afterLabel;
+        }
+        return label;
+    }
+    function extractHeadlineFigures(rawText) {
+        const found = [];
+        const head = (rawText.split('\n').find(l => l.trim()) || '');
+        const re = /\$?\d{1,3}(?:\.\d{3})+(?:,\d+)?|\$?\d+(?:,\d+)?(?:\.\d+)?/g;
+        let m;
+        while ((m = re.exec(rawText))) {
+            const token = m[0];
+            const start = m.index;
+            let end = start + token.length;
+            const tail = rawText.slice(end, end + 14);
+            const before = rawText.slice(Math.max(0, start - 1), start);
+            if (before === '(' || /^\d{4}$/.test(token) && /^(?:18|19|20)\d{2}$/.test(token)) continue; // comparaciones entre paréntesis y años
+            let unit = '';
+            let score = 0;
+            let um;
+            if ((um = tail.match(/^\s?%/))) { unit = '%'; score = 3; end += um[0].length; }
+            else if ((um = tail.match(/^\s+veces\b/i))) { unit = ' veces'; score = 3; end += um[0].length; }
+            else if (/^0,\d{3}$/.test(token)) { score = 3; }
+            else if ((um = tail.match(/^\s+millones\b/i))) { unit = ' millones'; score = token.startsWith('$') ? 2 : 1; end += um[0].length; }
+            else if (token.startsWith('$') && token.length >= 7) { score = 2; }
+            else continue;
+            if (head.includes(token)) score -= 1.5; // ya está en el titular: pesa menos como cifra destacada
+            let label = labelAround(rawText, start, end);
+            if (/^0,\d{3}$/.test(token)) {
+                const near = rawText.slice(Math.max(0, start - 90), start);
+                const idx = near.match(/(?:coeficiente de )?\b(Gini|IPC|PIB|ndice [A-Za-z]+)\b/);
+                if (idx) label = (/coeficiente de/i.test(idx[0]) ? 'Coeficiente de ' : '') + idx[1];
+            }
+            if (/^\d+$/.test(token) && unit === ' veces') label = 'Brecha entre extremos';
+            const value = (token + unit).slice(0, 18);
+            if (found.some(f => f.value === value)) continue;
+            found.push({ value, label: (label || 'Dato clave').charAt(0).toUpperCase() + (label || 'Dato clave').slice(1), delta: 'DATO', score, pos: start });
+        }
+        return found;
+    }
+
     function extractMetrics(rawText, comparisons) {
         const metrics = [];
         const seen = new Set();
@@ -312,6 +427,18 @@
                     metrics.push({ value: v.slice(0, 18), label: c.label.slice(0, 24), delta: 'SERIE' });
                 }
             });
+        }
+        // Segunda pasada: cifras de titular (%, «N veces», índices, montos) con etiqueta tomada del contexto. Las etiquetas pobres
+        // de la primera («Mediana de», «Dato clave») se descartan si la segunda encuentra la misma cifra mejor descrita.
+        const unitScore = (v) => (/%|veces/.test(v) || /^0,\d{3}$/.test(v) ? 3 : /^\$/.test(v) ? 2 : /millones/.test(v) ? 1 : 3);
+        const weak = (m) => /^dato clave$/i.test(m.label) || /\bde$/i.test(m.label) || m.label.length < 4;
+        const rich = extractHeadlineFigures(rawText);
+        const base = metrics.filter(m => !weak(m) || !rich.some(r => r.value === m.value));
+        const merged = base.map((m, i) => ({ ...m, score: unitScore(m.value), pos: i * 1e6 }));
+        rich.forEach(r => { if (!merged.some(m => m.value === r.value)) merged.push(r); });
+        if (rich.length) {
+            merged.sort((a, b) => b.score - a.score || a.pos - b.pos);
+            return merged.slice(0, 6).map(({ value, label, delta }) => ({ value, label, delta }));
         }
         return metrics;
     }
@@ -353,7 +480,8 @@
      * e imágenes para determinar jerarquía editorial y oportunidades gráficas reales.
      */
     function analyzeEditorialContent(input = {}) {
-        const rawText = cleanText(input.rawText || input.text || '');
+        const cleanup = cleanPastedWebText(cleanText(input.rawText || input.text || ''));
+        const rawText = cleanup.text;
         const topic = cleanText(input.topic || '', 120);
         const explicitTitle = cleanText(input.title || '', 120);
         const explicitSubtitle = cleanText(input.subtitle || '', 260);
@@ -396,7 +524,10 @@
             || (flatLines.length && flatLines[0].length <= 96 ? flatLines[0].replace(/[.:]+$/, '') : '')
             || (topic ? topic.toUpperCase() : 'PUBLICACIÓN EDITORIAL');
         const subtitle = explicitSubtitle
-            || (sections[0] ? (sections[0].match(/^[^.!?]+[.!?]/) || [sections[0].slice(0, 140)])[0].trim() : '')
+            || (() => {
+                const own = sections.find(s => foldText(s) !== foldText(title) && !foldText(s).startsWith(foldText(title)));
+                return own ? (own.match(/^[^.!?]+[.!?]/) || [own.slice(0, 140)])[0].trim() : '';
+            })()
             || `Exploración editorial sobre ${topic || title}.`;
 
         const quotes = extractQuotes(rawText);
@@ -485,7 +616,8 @@
             opportunities,
             hierarchy,
             recommendedPageCount: clamp(Math.max(mode === 'editorial' ? 1 : 4, Math.ceil(words / 75) + (comparisons.length >= 2 ? 1 : 0) + (quotes.length ? 1 : 0) + (timeline.length >= 2 ? 1 : 0)), 1, 16),
-            referencePatterns: Array.isArray(input.referencePatterns) ? input.referencePatterns.slice(0, 8) : []
+            referencePatterns: Array.isArray(input.referencePatterns) ? input.referencePatterns.slice(0, 8) : [],
+            cleanup: { removedCount: cleanup.removed.length, removed: cleanup.removed.slice(0, 40), author: cleanup.author, sources: cleanup.sources }
         };
     }
 
@@ -941,7 +1073,7 @@
     const SIZE_LADDER = {
         // Del más pequeño al más grande: lo que se puede cambiar para que el artículo quepa, sin tocar el texto.
         zine: [{ paperFormat: 'a7', label: 'Fanzine A7' }, { paperFormat: 'a5', label: 'Fanzine A5' }, { paperFormat: 'a4', label: 'Fanzine A4' }],
-        social: [4, 6, 8, 10, 12, 16].map(n => ({ pageCount: n, label: n + ' placas' })),
+        social: [4, 6, 8, 10].map(n => ({ pageCount: n, label: n + ' placas' })),
         magazine: [4, 6, 8, 10, 12, 16].map(n => ({ pageCount: n, label: n + ' páginas' })),
         editorial: [2, 4, 6, 8, 12, 16].map(n => ({ pageCount: n, label: n + ' páginas' }))
     };
@@ -1106,6 +1238,7 @@
         ART_DIRECTOR_ADAPTERS,
         ART_SCHOOLS,
         analyzeEditorialContent,
+        cleanPastedWebText,
         proposeArtDirections,
         selectAutoArtDirection,
         customizeArtDirection,

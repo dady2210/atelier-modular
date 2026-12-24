@@ -308,7 +308,13 @@ function renderArtDirectionState() {
             `Dominio: ${a.domain}`,
             `Narrativa: ${a.narrative}`
         ].map(t => `<span class="text-[9.5px] font-mono text-zinc-400 bg-zinc-950/70 px-1.5 py-0.5 rounded border border-zinc-800">${escapeHtml(t)}</span>`).join('');
+        const cl = a.cleanup;
+        const cleanNote = cl && cl.removedCount
+            ? `<details class="mb-1.5 text-[10px] text-zinc-400"><summary class="cursor-pointer text-emerald-400">Texto limpiado: se quitaron ${cl.removedCount} líneas de ruido de la web${cl.author ? ' · firma: ' + escapeHtml(cl.author) : ''}${cl.sources && cl.sources.length ? ' · fuentes: ' + escapeHtml(cl.sources.join(', ')) : ''}</summary>` +
+              `<ul class="mt-1 space-y-0.5 font-mono">${cl.removed.map(r => `<li><span class="text-zinc-500">${escapeHtml(r.why)}:</span> ${escapeHtml(r.line)}</li>`).join('')}</ul></details>`
+            : '';
         sumEl.innerHTML =
+            cleanNote +
             `<div class="flex flex-wrap gap-1 mb-1.5">${statBadges}</div>` +
             `<div class="flex flex-wrap gap-1.5">${oppChips}</div>`;
     }
