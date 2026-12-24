@@ -177,7 +177,9 @@ function readAdInputForm() {
         theme: typeof state !== 'undefined' ? state.currentTheme : 'architecture',
         images: [state.modules && state.modules.heroImg, state.modules && state.modules.secondaryImg].filter(Boolean),
         // Fase 4: patrones abstractos elegidos en «Investigación visual» (solo rasgos, nunca las obras)
-        referencePatterns: typeof adSelectedPatterns === 'function' ? adSelectedPatterns() : []
+        referencePatterns: typeof adSelectedPatterns === 'function' ? adSelectedPatterns() : [],
+        // Antología armada desde un feed (js/feed-source.js): rotula cada página con su nota
+        anthology: adState.anthology || null
     };
 }
 

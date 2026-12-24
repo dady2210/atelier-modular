@@ -309,6 +309,33 @@
             if (sections.length) el.content = Object.assign({}, el.content, { text: flow.texts[i] || '' });
             else el.content = Object.assign({}, el.content, { text: fitLib.trimToSentences(el.content.text || '', caps[i]) });
         });
+        // 1b. Antología: cada página se rotula con la nota de la que sale su texto, y la contraportada lista las fuentes.
+        const anth = analysis.anthology && Array.isArray(analysis.anthology.items) ? analysis.anthology : null;
+        if (anth && anth.items.length) {
+            const keysOf = anth.items.map(it => (String(it.text).match(/[^.!?]+[.!?]+/g) || [String(it.text)]).map(s => s.trim()).filter(s => s.length >= 24).map(s => ({ k: s.slice(0, 28), w: s.length })));
+            let prev = -1;
+            pages.forEach((pg, i) => {
+                const text = flow.texts[i] || '';
+                let best = -1, bestW = 0;
+                anth.items.forEach((it, n) => {
+                    let w = text.includes(it.title) ? 40 : 0;
+                    for (const key of keysOf[n]) if (text.includes(key.k)) w += key.w;
+                    if (w > bestW) { bestW = w; best = n; }
+                });
+                if (best < 0) best = prev;
+                const it = best >= 0 ? anth.items[best] : null;
+                if (pg.role === 'back') {
+                    const col = find(pg, 'colophon');
+                    if (col) col.content = Object.assign({}, col.content, { title: 'FUENTES', text: anth.credits + (anth.licenses.length ? ' · Licencia: ' + anth.licenses.join(', ') : '') });
+                } else if (it && i > 0) {
+                    const head = find(pg, 'headline');
+                    if (head) head.content = Object.assign({}, head.content, { text: it.title.toUpperCase() });
+                    const deck = find(pg, 'deck');
+                    if (deck) deck.content = Object.assign({}, deck.content, { kicker: [it.source, it.dateLabel].filter(Boolean).join(' · ').toUpperCase().slice(0, 26), text: it.summary || deck.content.text });
+                }
+                if (best >= 0) prev = best;
+            });
+        }
         // 2. Titular, bajada, cita y colofón: caben en su caja.
         let trimmed = 0;
         const quotes = Array.isArray(analysis.quotes) ? analysis.quotes : [];

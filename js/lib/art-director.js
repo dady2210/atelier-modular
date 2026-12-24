@@ -286,7 +286,25 @@
         return items;
     }
 
-    const WEB_BOILERPLATE = /^(?:compartir|share|google|audio nota|escuch[aá]\s+la nota.*|powered by.*|agregar\s+.+\s+en|seguinos.*|suscribite.*|suscr[ií]bete.*|newsletter.*|publicidad|anuncio|leer (?:m[aá]s|tambi[eé]n).*|etiquetas?:?.*|tags?:?.*|comentarios?|dej[aá] tu comentario.*|ver m[aá]s|volver arriba)$/i;
+    /**
+     * Antología (varias notas con procedencia, p. ej. de feeds RSS): se conserva lo que rotula las páginas. null si no hay.
+     * El texto de cada nota sirve para saber a qué nota pertenece lo que quedó en cada página.
+     */
+    function sanitizeAnthology(raw) {
+        if (!raw || !Array.isArray(raw.items) || !raw.items.length) return null;
+        const s = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
+        return {
+            items: raw.items.slice(0, 24).map((it, i) => ({
+                n: i + 1, title: s(it.title, 140), source: s(it.source, 60), dateLabel: s(it.dateLabel, 20), author: s(it.author, 60),
+                link: s(it.link, 300), license: s(it.license, 120), summary: s(it.summary, 280), summaryOnly: !!it.summaryOnly,
+                text: String(it.text == null ? '' : it.text).replace(/\s+/g, ' ').trim().slice(0, 6000)
+            })),
+            credits: s(raw.credits, 2000),
+            licenses: (Array.isArray(raw.licenses) ? raw.licenses : []).slice(0, 6).map(l => s(l, 120))
+        };
+    }
+
+    const WEB_BOILERPLATE =/^(?:compartir|share|google|audio nota|escuch[aá]\s+la nota.*|powered by.*|agregar\s+.+\s+en|seguinos.*|suscribite.*|suscr[ií]bete.*|newsletter.*|publicidad|anuncio|leer (?:m[aá]s|tambi[eé]n).*|etiquetas?:?.*|tags?:?.*|comentarios?|dej[aá] tu comentario.*|ver m[aá]s|volver arriba)$/i;
     const WEB_RELATED = /^(?:le[eé] adem[aá]s|le[eé] tambi[eé]n|te puede interesar|notas? relacionadas?|mir[aá] tambi[eé]n|m[aá]s notas)\b/i;
     const WEB_BYLINE = /^Por\s+[A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ.'\s-]{2,50}$/;
     const WEB_CREDIT = /^(?:fuente|foto|imagen|gr[aá]fico|infograf[ií]a|cr[eé]dito)s?\s*:\s*(.{2,50})$/i;
@@ -617,6 +635,7 @@
             hierarchy,
             recommendedPageCount: clamp(Math.max(mode === 'editorial' ? 1 : 4, Math.ceil(words / 75) + (comparisons.length >= 2 ? 1 : 0) + (quotes.length ? 1 : 0) + (timeline.length >= 2 ? 1 : 0)), 1, 16),
             referencePatterns: Array.isArray(input.referencePatterns) ? input.referencePatterns.slice(0, 8) : [],
+            anthology: sanitizeAnthology(input.anthology),
             cleanup: { removedCount: cleanup.removed.length, removed: cleanup.removed.slice(0, 40), author: cleanup.author, sources: cleanup.sources }
         };
     }
@@ -1095,7 +1114,7 @@
             // Al cambiar páginas o formato, la app regenera el análisis y las propuestas: aquí se hace igual, para no prometer algo distinto.
             let an = analysis, prop = proposal;
             if (rebuild) {
-                an = analyzeEditorialContent(Object.assign({ title: analysis.title, topic: analysis.topic, rawText: analysis.rawText, objective: analysis.objective, audience: analysis.audience, theme: analysis.theme, referencePatterns: analysis.referencePatterns }, input, { mode, pageCount: opts.pageCount, paperFormat: opts.paperFormat }));
+                an = analyzeEditorialContent(Object.assign({ title: analysis.title, topic: analysis.topic, rawText: analysis.rawText, objective: analysis.objective, audience: analysis.audience, theme: analysis.theme, referencePatterns: analysis.referencePatterns, anthology: analysis.anthology }, input, { mode, pageCount: opts.pageCount, paperFormat: opts.paperFormat }));
                 prop = external ? proposal : (proposeArtDirections(an).find(p => p.schoolId === proposal.schoolId) || proposeArtDirections(an)[0]);
             }
             for (const seed of SEEDS) {
