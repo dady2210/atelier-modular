@@ -206,6 +206,9 @@
         return `${quad(slots.heroImg)}${wide(slots.heroImg)}|${quad(slots.headline)}${wide(slots.headline)}|${quad(slots.body1)}`;
     }
 
+    // Variantes cuya foto principal está pensada para ir a sangre.
+    const BLEED_VARIANTS = ['cover_bleed', 'essay_full_overlay', 'quote_over_image'];
+
     function pickVariant(role, ctx) {
         const list = ARCHETYPES[role] || ARCHETYPES.feature;
         const { cols, rows, profile, history, rng, hasTimeline, tension, wantsPhoto } = ctx;
@@ -218,7 +221,7 @@
             if (fitLib && ctx.ds) ['headline', 'deck', 'quote'].forEach(t => { if (slots[t] && fitLib.capacity(t, slots[t], ctx.ds) === 0) tooNarrow++; });
             const base = layoutLib && layoutLib.scoreLayout ? layoutLib.scoreLayout(slots, cols, rows, grid, profile.criteria).score : 60;
             const sig = layoutSignature(slots, cols, rows);
-            let score = base - 45 * tooNarrow;
+            let score = base - 160 * tooNarrow; // casi una exclusión: solo se elige una caja estrecha si ninguna variante sirve
             variant.tags.forEach(t => {
                 if (profile.preferTags.includes(t)) score += 9;
                 if (profile.avoidTags.includes(t)) score -= 12;
@@ -274,6 +277,26 @@
      */
     function flowTextToBoxes(pages, analysis, ds) {
         const find = (pg, type) => pg.elements.find(e => e.type === type && e.slot);
+        // 0. Un titular, una bajada o una cita en una caja demasiado estrecha para su texto (p. ej. una columna de un fanzine A7)
+        //    se ensancha hacia una celda libre; sin hueco, se deja y lo resuelve la medición real.
+        let widened = 0;
+        pages.forEach(pg => ['headline', 'deck', 'quote'].forEach(type => {
+            const el = find(pg, type);
+            if (!el || !el.content) return;
+            for (let n = 0; n < 2 && fitLib.capacity(type, el.slot, ds) === 0; n++) {
+                const others = pg.elements.filter(e => e !== el && e.slot).map(e => e.slot);
+                const cand = fitLib.widerSlotCandidates(el.slot, others, ds.cols, ds.rows).find(c => c.side === 'e' || c.side === 'w');
+                if (cand) { el.slot = cand.slot; widened++; continue; }
+                // Sin hueco a su altura: se acorta la caja a una fila para ganar ancho hacia el lado libre.
+                const s0 = el.slot;
+                const free = (t) => t.c >= 1 && t.c + t.cs - 1 <= ds.cols && !others.some(o => t.c < o.c + o.cs && o.c < t.c + t.cs && t.r < o.r + o.rs && o.r < t.r + t.rs);
+                const rowsOf = [s0.r, s0.r + s0.rs - 1];
+                const flat = [].concat(...rowsOf.map(r => [{ c: s0.c - 1, cs: s0.cs + 1, r, rs: 1 }, { c: s0.c, cs: s0.cs + 1, r, rs: 1 }])).find(free);
+                if (!flat || s0.rs < 2) break;
+                el.slot = flat;
+                widened++;
+            }
+        }));
         // 1. Cuerpo: reparto del artículo entre las cajas de cuerpo.
         const bodyEls = pages.map(pg => find(pg, 'body1'));
         const caps = bodyEls.map(el => (el ? fitLib.capacity('body1', el.slot, ds) : 0));
@@ -314,7 +337,7 @@
                 }
             }
         });
-        return { total: flow.total, placed: flow.placed, leftover: flow.leftover, leftoverChars: flow.leftover.length, perPage, trimmed };
+        return { total: flow.total, placed: flow.placed, leftover: flow.leftover, leftoverChars: flow.leftover.length, perPage, trimmed, widened };
     }
 
     // ---- API principal -----------------------------------------------------------------------------------------------
@@ -370,6 +393,11 @@
             const elements = Object.keys(slots).map(key => {
                 const el = { type: key, slot: slots[key], content: content[key] ? content[key]() : {} };
                 if (variant.style[key]) el.style = Object.assign({}, variant.style[key]);
+                // Las composiciones a sangre llevan la foto hasta el borde de la hoja, no solo hasta el margen.
+                if (key === 'heroImg' && BLEED_VARIANTS.includes(variant.id) && fitLib && fitLib.bleedOverhang) {
+                    const bleed = fitLib.bleedOverhang(slots[key], ds);
+                    if (bleed) el.overhang = bleed;
+                }
                 return el;
             });
             const graphics = graphicElements(role, idx, total, tensions[idx], variant, p, slots);

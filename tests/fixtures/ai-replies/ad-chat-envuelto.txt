@@ -1,0 +1,52 @@
+¡Claro! Aquí tienes tres direcciones de arte para «El Niño en Argentina». Las pensé para una revista científica de divulgación:
+
+```json
+{
+  "proposals": [
+    {
+      "id": "concept_1",
+      "name": "Atlas del Pacífico",
+      "description": "Retícula modular estricta con grandes fotografías en blanco y negro y datos en primer plano.",
+      "communicativeIntent": "Autoridad científica y claridad.",
+      "gridFamily": "modular",
+      "fontPair": "swiss",
+      "paperTheme": "White",
+      "accentColor": "#0EA5E9",
+      "imageFilter": "bw",
+      "density": "balanced",
+      "dropCapStyle": "box",
+      "narrativeStrategy": "De la causa física al impacto social, un tema por pliego."
+    },
+    {
+      "id": "concept_2",
+      "name": "Crónica de Lluvia",
+      "description": "Más literaria, con respiración y capitulares grandes.",
+      "communicativeIntent": "Empatía y memoria.",
+      "gridFamily": "vandegraaf",
+      "fontPair": "classic",
+      "paperTheme": "cream",
+      "accentColor": "#B45309",
+      "imageFilter": "normal",
+      "density": "airy",
+      "dropCapStyle": "3line",
+      "narrativeStrategy": "Testimonios intercalados con datos."
+    },
+    {
+      "id": "concept_3",
+      "name": "Señal y Ruido",
+      "description": "Brutalismo gráfico: tipografía enorme, papel oscuro y duotono.",
+      "communicativeIntent": "Urgencia.",
+      "gridFamily": "brutalist",
+      "fontPair": "brutalist_exp",
+      "paperTheme": "black",
+      "accentColor": "#F43F5E",
+      "imageFilter": "duotone",
+      "density": "dense",
+      "dropCapStyle": "none",
+      "narrativeStrategy": "Cuenta regresiva de alertas."
+    }
+  ]
+}
+```
+
+Si quieres, puedo ajustar la paleta o hacer una versión más sobria.

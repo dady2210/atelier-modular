@@ -69,9 +69,16 @@ const check = (n, c, x = '') => { (c ? pass++ : fail++); console.log((c ? 'PASS 
     await b.goto(URL);
     const cr = JSON.parse(await ev(`JSON.stringify({ ids: favorites.map(f => f.id), thumb: favorites[0] && favorites[0].thumb, xss: document.querySelectorAll('#favorites-list script').length })`));
     check('favoritos corruptos: se descartan los malos y se limpia la miniatura', JSON.stringify(cr.ids) === '["ok1"]' && cr.thumb === null && cr.xss === 0, JSON.stringify(cr));
+    // JSON ilegible en localStorage: la app arranca sin errores y recupera la copia de IndexedDB si existe; sin copia, lista vacía.
     await ev(`localStorage.setItem(FAVORITES_KEY, '{no es json')`);
     await b.goto(URL);
-    check('JSON ilegible: la app arranca con lista vacía', (await ev(`favorites.length`)) === 0 && b.errors().length === 0, JSON.stringify(b.errors()));
+    await b.sleep(600);
+    const rec = JSON.parse(await ev(`(async () => { const row = await idbGetKv('favorites'); return JSON.stringify({ n: favorites.length, backup: row && row.items ? row.items.length : 0 }); })()`));
+    check('JSON ilegible: la app arranca sin errores y recupera los favoritos de la copia de IndexedDB', rec.backup >= 1 && rec.n === rec.backup && b.errors().length === 0, JSON.stringify(rec) + JSON.stringify(b.errors()));
+    await ev(`(async () => { await idbSetKv('favorites', { items: [], updatedAt: Date.now() }); localStorage.setItem(FAVORITES_KEY, '{no es json'); })()`);
+    await b.goto(URL);
+    await b.sleep(600);
+    check('JSON ilegible y sin copia: lista vacía y sin errores', (await ev(`favorites.length`)) === 0 && b.errors().length === 0, JSON.stringify(b.errors()));
   } catch (e) { fail++; console.log('FALLO GENERAL', e.stack || e.message, JSON.stringify(b.errors())); }
   console.log(`\nRESULTADO: ${pass} ok, ${fail} fallos`);
   b.close();

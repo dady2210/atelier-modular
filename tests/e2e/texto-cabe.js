@@ -37,7 +37,16 @@ const RAW = [para(P1, 2), para(P2, 2), '«La preparación temprana cuesta una fr
     const cutsBefore = (await collectExportChecks()).filter(c => c.kind === 'corte').length;
     const fixed = await autoFixOverflowEverywhere();
     const cutsAfter = (await collectExportChecks()).filter(c => c.kind === 'corte').length;
-    return { flow: flow && { total: flow.total, placed: flow.placed, leftover: flow.leftoverChars }, note, cutsBefore, cutsAfter, fixed, removed: getAutofixLeftover().reduce((n, l) => n + l.text.length, 0) };
+    return { flow: flow && { total: flow.total, placed: flow.placed, leftover: flow.leftoverChars }, note, cutsBefore, cutsAfter, fixed, removed: getAutofixLeftover().reduce((n, l) => n + l.text.length, 0), wide: await (async () => {
+      // texto que se sale por el lado de su caja (una palabra pegada a otras que no cabe en una columna estrecha)
+      const out = [];
+      const keys = typeof zineActive === 'function' && zineActive() ? zinePageKeys() : [];
+      for (let k = 0; k < keys.length; k++) {
+        zineGoto(k); await wait(200);
+        document.querySelectorAll('.module-cell [data-fit-role]').forEach(el => { if (el.clientWidth > 0 && el.scrollWidth - el.clientWidth > 2) out.push(el.getAttribute('data-fit-role')); });
+      }
+      return out.length;
+    })() };
   })()`);
   try {
     await b.goto(APP_URL);
@@ -56,6 +65,7 @@ const RAW = [para(P1, 2), para(P2, 2), '«La preparación temprana cuesta una fr
 
     const zine = [];
     for (const i of [0, 1]) zine.push(await generate('zine', 9, i));
+    check('fanzine A7: ninguna cita, bajada o titular se sale por el lado de su caja', zine.every(r => r.wide === 0), JSON.stringify(zine.map(r => r.wide)));
     check('fanzine A7: tras generar bastante menos cortes que antes (eran 13 a 21)', zine.every(r => r.cutsBefore <= 8), JSON.stringify(zine.map(r => r.cutsBefore)));
     check('fanzine A7: tras corregir quedan 2 o menos por publicación', zine.every(r => r.cutsAfter <= 2), JSON.stringify(zine.map(r => r.cutsAfter)));
     check('el fanzine avisa de que el artículo no cabe entero y cuánto sobra', zine.every(r => /no cabe entero/.test(r.note) && r.flow.leftover > 100), JSON.stringify(zine.map(r => r.flow)));

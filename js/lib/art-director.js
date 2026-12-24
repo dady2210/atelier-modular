@@ -9,11 +9,12 @@
         isNode ? require('./chameleon.js') : root,
         isNode ? require('./design-spec.js') : root,
         isNode ? require('./composition-engine.js') : root,
-        isNode ? require('./visual-research.js') : root
+        isNode ? require('./visual-research.js') : root,
+        isNode ? require('./ai-reply.js') : root.AiReply
     );
     if (isNode) module.exports = api;
     else Object.assign(root, api);
-})(typeof self !== 'undefined' ? self : globalThis, function (textLib, fontsLib, chamLib, dsLib, compLib, researchLib) {
+})(typeof self !== 'undefined' ? self : globalThis, function (textLib, fontsLib, chamLib, dsLib, compLib, researchLib, AiReplyLib) {
     const recommendFontsForTrend = fontsLib && fontsLib.recommendFontsForTrend;
     const contrastRatioHex = (chamLib && chamLib.contrastRatioHex) || (() => 10);
     const ensureContrast = (chamLib && chamLib.ensureContrast) || ((c) => c);
@@ -587,16 +588,9 @@
         };
     }
 
-    /**
-     * B. Art Director: genera exactamente 3 direcciones artísticas genuinamente diferenciadas
-     * (3 familias de retícula y 3 pares tipográficos distintos). `variantSeed` rota alternativas.
-     */
-    function proposeArtDirections(analysis, opts = {}) {
-        const a = analysis || analyzeEditorialContent({});
-        const seed = Math.max(0, parseInt(opts.variantSeed, 10) || 0);
-        const refs = Array.isArray(opts.referencePatterns) ? opts.referencePatterns : (a.referencePatterns || []);
-
-        const ranked = SCHOOL_IDS.map(id => {
+    /** Puntúa cada escuela de diseño según el contenido (dominio, datos, citas, modo y referencias). */
+    function rankSchools(a, refs) {
+        return SCHOOL_IDS.map(id => {
             const school = ART_SCHOOLS[id];
             let s = (school.affinities[a.domain] || 0.55) * 70;
             if (a.dataRichness >= 0.45 && id === 'scientific_atlas') s += 20;
@@ -612,6 +606,18 @@
             }
             return { school, score: clamp(s, 35, 99) };
         }).sort((x, y) => y.score - x.score);
+    }
+
+    /**
+     * B. Art Director: genera exactamente 3 direcciones artísticas genuinamente diferenciadas
+     * (3 familias de retícula y 3 pares tipográficos distintos). `variantSeed` rota alternativas.
+     */
+    function proposeArtDirections(analysis, opts = {}) {
+        const a = analysis || analyzeEditorialContent({});
+        const seed = Math.max(0, parseInt(opts.variantSeed, 10) || 0);
+        const refs = Array.isArray(opts.referencePatterns) ? opts.referencePatterns : (a.referencePatterns || []);
+
+        const ranked = rankSchools(a, refs);
 
         // Seleccionar 3 escuelas garantizando distintas familias de retícula y pares tipográficos
         const rotated = seed > 0 ? ranked.slice(seed % ranked.length).concat(ranked.slice(0, seed % ranked.length)) : ranked;
@@ -927,8 +933,71 @@
                     dropCapStyle: 'auto | none | 2line | 3line | box | leadin',
                     narrativeStrategy: 'Estrategia narrativa multipágina'
                 }]
-            }, null, 2)
+            }, null, 2),
+            'Reglas: en cada campo con opciones separadas por "|" escribe UNA sola, tal cual está escrita (minúsculas, sin la barra). accentColor en formato #rrggbb. Sin comentarios ni comas finales en el JSON.'
         ].join('\n');
+    }
+
+    const SIZE_LADDER = {
+        // Del más pequeño al más grande: lo que se puede cambiar para que el artículo quepa, sin tocar el texto.
+        zine: [{ paperFormat: 'a7', label: 'Fanzine A7' }, { paperFormat: 'a5', label: 'Fanzine A5' }, { paperFormat: 'a4', label: 'Fanzine A4' }],
+        social: [4, 6, 8, 10, 12, 16].map(n => ({ pageCount: n, label: n + ' placas' })),
+        magazine: [4, 6, 8, 10, 12, 16].map(n => ({ pageCount: n, label: n + ' páginas' })),
+        editorial: [2, 4, 6, 8, 12, 16].map(n => ({ pageCount: n, label: n + ' páginas' }))
+    };
+
+    /**
+     * Si el artículo no cabe, calcula con el motor real qué tamaño de publicación sí lo admite (formato del fanzine, número de
+     * páginas o de placas), en vez de limitarse a avisar del sobrante. Devuelve null si ya cabe o no hay artículo.
+     * Cada opción trae lo que se debe cambiar (`apply`) y cuánto texto quedaría fuera.
+     */
+    function suggestPublicationSize(analysis, proposal, input = {}) {
+        const mode = input.mode || (analysis && analysis.mode) || 'magazine';
+        const ladder = SIZE_LADDER[mode];
+        if (!ladder || !analysis || !proposal) return null;
+        // La composición varía con la semilla: se prueban varias y se toma el PEOR caso, para no prometer un tamaño que luego no alcance.
+        const SEEDS = [3, 7, 11];
+        const external = typeof proposal.id === 'string' && proposal.id.startsWith('ext_');
+        const flowFor = (opts, rebuild) => {
+            let worst = null;
+            // Al cambiar páginas o formato, la app regenera el análisis y las propuestas: aquí se hace igual, para no prometer algo distinto.
+            let an = analysis, prop = proposal;
+            if (rebuild) {
+                an = analyzeEditorialContent(Object.assign({ title: analysis.title, topic: analysis.topic, rawText: analysis.rawText, objective: analysis.objective, audience: analysis.audience, theme: analysis.theme, referencePatterns: analysis.referencePatterns }, input, { mode, pageCount: opts.pageCount, paperFormat: opts.paperFormat }));
+                prop = external ? proposal : (proposeArtDirections(an).find(p => p.schoolId === proposal.schoolId) || proposeArtDirections(an)[0]);
+            }
+            for (const seed of SEEDS) {
+                const res = buildDesignSpecFromDirection(an, prop, Object.assign({ mode, seed }, opts));
+                const f = res && res.ok && res.composition ? res.composition.textFlow : null;
+                if (!f) return null;
+                if (!worst || f.leftoverChars > worst.leftoverChars) worst = f;
+            }
+            return worst;
+        };
+        const base = flowFor({ pageCount: input.pageCount, paperFormat: input.paperFormat });
+        if (!base || !(base.total > 0) || !(base.leftoverChars > 0)) return null;
+        const options = [];
+        for (const step of ladder) {
+            const apply = { mode };
+            if (step.paperFormat) { if (step.paperFormat === input.paperFormat) continue; apply.paperFormat = step.paperFormat; apply.pageCount = input.pageCount; }
+            if (step.pageCount) { if (step.pageCount <= (input.pageCount || 0)) continue; apply.pageCount = step.pageCount; apply.paperFormat = input.paperFormat; }
+            const f = flowFor(apply, true);
+            if (!f) continue;
+            options.push({ label: step.label, apply, placed: f.placed, leftoverChars: f.leftoverChars, fits: f.leftoverChars === 0 });
+            if (f.leftoverChars === 0) break; // la primera que cabe basta: las mayores no se calculan
+        }
+        const better = options.filter(o => o.leftoverChars < base.leftoverChars);
+        const firstFit = better.find(o => o.fits);
+        const shown = [];
+        if (firstFit) {
+            // La más pequeña que cabe, y una intermedia si la hay (para quien prefiera no llegar tan lejos).
+            const mid = better.filter(o => !o.fits && o.leftoverChars <= base.leftoverChars * 0.6).pop();
+            if (mid) shown.push(mid);
+            shown.push(firstFit);
+        } else if (better.length) {
+            shown.push(better[better.length - 1]); // ninguna cabe entera: la que más aprovecha
+        }
+        return { total: base.total, current: { placed: base.placed, leftoverChars: base.leftoverChars }, options: shown, canFit: !!firstFit };
     }
 
     function buildApiRequestPayload(analysis, opts = {}) {
@@ -942,51 +1011,95 @@
         };
     }
 
-    /** Lee una respuesta JSON externa (acepta DesignSpec o `{ proposals: [...] }`), limpia fences y sanea todo. */
-    function parseExternalArtDirectionReply(rawText, analysis, ctx = {}) {
-        if (typeof rawText !== 'string' || !rawText.trim()) {
-            return { ok: false, kind: null, spec: null, proposals: [], warnings: [], errors: ['La respuesta JSON está vacía.'] };
-        }
-        let cleaned = rawText.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-        const firstBrace = cleaned.indexOf('{');
-        const lastBrace = cleaned.lastIndexOf('}');
-        if (firstBrace >= 0 && lastBrace > firstBrace) cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+    // Las familias que el prompt le ofrece a la IA: todas deben poder elegirse, aunque ninguna escuela las use por defecto.
+    const PROMPT_GRID_FAMILIES = ['modular', 'vandegraaf', 'asymmetric_column', 'constructivist', 'brutalist', 'collage', 'streetwear', 'riot', 'brockmann'];
+    const FONT_PAIRS = ['highcontrast', 'brutalist_exp', 'hybrid_max', 'classic', 'swiss', 'brutalist', 'avant', 'editorial'];
+    const FILTERS = ['normal', 'bw', 'duotone'];
+    const DENSITY_IDS = ['airy', 'balanced', 'dense', 'monumental'];
+    const DROPCAPS = ['auto', 'none', '2line', '3line', 'box', 'leadin'];
+    // Sinónimos que una IA usa de verdad (en español e inglés) para cada opción del prompt.
+    const CHOICE_ALIASES = {
+        gridFamily: { suizo: 'modular', suiza: 'modular', grid: 'modular', reticula: 'modular', mullerbrockmann: 'brockmann', josefmullerbrockmann: 'brockmann', columnasasimetricas: 'asymmetric_column', asimetrica: 'asymmetric_column', asymmetric: 'asymmetric_column', constructivista: 'constructivist', brutalista: 'brutalist', brutalismo: 'brutalist', zine: 'riot', fanzine: 'riot', callejero: 'streetwear', urbano: 'streetwear' },
+        fontPair: { suizo: 'swiss', neogrotesca: 'swiss', clasico: 'classic', serif: 'classic', altocontraste: 'highcontrast', contrasteelevado: 'highcontrast', experimental: 'brutalist_exp', brutalistaexperimental: 'brutalist_exp', brutalista: 'brutalist', vanguardia: 'avant', avantgarde: 'avant', hibrido: 'hybrid_max', hybrid: 'hybrid_max', moderno: 'editorial' },
+        paperTheme: { blanco: 'white', crema: 'cream', beige: 'cream', marfil: 'cream', ivory: 'cream', rosa: 'blush', rubor: 'blush', pink: 'blush', salvia: 'sage', verde: 'sage', green: 'sage', negro: 'black', oscuro: 'black', dark: 'black', azulmarino: 'navy', marino: 'navy', azul: 'navy', blue: 'navy' },
+        imageFilter: { blancoynegro: 'bw', byn: 'bw', bn: 'bw', grayscale: 'bw', greyscale: 'bw', monocromo: 'bw', monochrome: 'bw', escaladegrises: 'bw', bwhighcontrast: 'bw', none: 'normal', original: 'normal', ninguno: 'normal', color: 'normal', duotono: 'duotone', bicromia: 'duotone', duotonetint: 'duotone' },
+        density: { aireado: 'airy', aireada: 'airy', ligero: 'airy', ligera: 'airy', spacious: 'airy', equilibrado: 'balanced', equilibrada: 'balanced', medio: 'balanced', media: 'balanced', denso: 'dense', densa: 'dense', compacto: 'dense', compacta: 'dense', monumentales: 'monumental' },
+        dropCapStyle: { ninguna: 'none', ninguno: 'none', sincapitular: 'none', no: 'none', automatica: 'auto', automatico: 'auto', '2lineas': '2line', '2lines': '2line', dos: '2line', twoline: '2line', '3lineas': '3line', '3lines': '3line', tres: '3line', threeline: '3line', caja: 'box', recuadro: 'box', cuadro: 'box', boxed: 'box', leadin: 'leadin', entrada: 'leadin', versalitas: 'leadin' }
+    };
+    const PROPOSAL_LIST_KEYS = ['proposals', 'propuestas', 'directions', 'direcciones', 'concepts', 'conceptos', 'options', 'opciones', 'proposal', 'propuesta'];
 
-        let parsed;
-        try { parsed = JSON.parse(cleaned); } catch (err) {
-            return { ok: false, kind: null, spec: null, proposals: [], warnings: [], errors: ['No se pudo leer el JSON: ' + err.message] };
-        }
+    /** Puntuación honesta de una propuesta importada: la afinidad real de su retícula con el contenido, no un número fijo. */
+    function gridAffinity(analysis, gridFamily, refs) {
+        const hit = rankSchools(analysis, refs).find(e => e.school.gridFamily === gridFamily);
+        return hit ? Math.round(hit.score) : 50;
+    }
+
+    /**
+     * Lee una respuesta externa (DesignSpec o propuestas). Tolera lo que las IA hacen de verdad: texto alrededor, ```json,
+     * comas finales, «Black» por «black», «blanco y negro» por «bw». Cada reparación y cada valor corregido o descartado se
+     * devuelve en `warnings`; nada se sustituye sin avisar.
+     */
+    function parseExternalArtDirectionReply(rawText, analysis, ctx = {}) {
+        const fail = (msg, warnings = []) => ({ ok: false, kind: null, spec: null, proposals: [], warnings, errors: [msg] });
+        const got = AiReplyLib.extractJson(rawText);
+        if (!got.ok) return fail(got.error, got.repairs);
+        const parsed = got.value;
+        const warnings = got.repairs.slice();
 
         const a = analysis || analyzeEditorialContent({});
-        if (parsed && typeof parsed === 'object' && (parsed.document || Array.isArray(parsed.pages))) {
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && (parsed.document || Array.isArray(parsed.pages))) {
             const v = validateDesignSpec ? validateDesignSpec(parsed, ctx) : { ok: false, spec: null, errors: ['validateDesignSpec no disponible'], warnings: [] };
-            return { ok: v.ok, kind: 'spec', spec: v.spec, proposals: [], warnings: v.warnings, errors: v.errors };
+            return { ok: v.ok, kind: 'spec', spec: v.spec, proposals: [], warnings: warnings.concat(v.warnings || []), errors: v.errors };
         }
-        if (parsed && Array.isArray(parsed.proposals) && parsed.proposals.length) {
+        const list = AiReplyLib.findList(parsed, PROPOSAL_LIST_KEYS);
+        if (list && list.length) {
             const base = proposeArtDirections(a);
-            const proposals = parsed.proposals.slice(0, 3).map((item, idx) => {
+            const refs = a.referencePatterns || [];
+            const gridIds = PROMPT_GRID_FAMILIES;
+            if (list.length > 3) warnings.push(`la IA devolvió ${list.length} propuestas: se usan las 3 primeras`);
+            const proposals = list.slice(0, 3).map((item, idx) => {
                 const seed = base[idx] || base[0];
-                const rawOverrides = item && typeof item === 'object' ? item : {};
+                const raw = item && typeof item === 'object' && !Array.isArray(item) ? item : {};
+                const tag = `Propuesta ${idx + 1}`;
+                const choose = (field, allowed) => {
+                    const v = raw[field];
+                    if (v === undefined || v === null || v === '') { warnings.push(`${tag}: falta «${field}», se mantiene «${seedValue(seed, field)}»`); return undefined; }
+                    const m = AiReplyLib.matchChoice(v, allowed, CHOICE_ALIASES[field]);
+                    if (m.value === undefined) { warnings.push(`${tag}: ${field} «${String(v).slice(0, 30)}» no es una opción válida, se mantiene «${seedValue(seed, field)}»`); return undefined; }
+                    if (m.how === 'alias' || m.how === 'alternative') warnings.push(`${tag}: ${field} «${String(v).slice(0, 30)}» se entendió como «${m.value}»`);
+                    return m.value;
+                };
+                let accent;
+                if (raw.accentColor !== undefined && raw.accentColor !== null && raw.accentColor !== '') {
+                    accent = AiReplyLib.toHexColor(String(raw.accentColor));
+                    if (!accent) warnings.push(`${tag}: accentColor «${String(raw.accentColor).slice(0, 30)}» no es un color, se mantiene el de la escuela`);
+                    else if (accent !== String(raw.accentColor).trim().toLowerCase()) warnings.push(`${tag}: accentColor «${String(raw.accentColor).slice(0, 30)}» se entendió como ${accent}`);
+                }
                 const customized = customizeArtDirection(seed, {
-                    name: rawOverrides.name,
-                    gridFamily: SCHOOL_IDS.map(k => ART_SCHOOLS[k].gridFamily).includes(rawOverrides.gridFamily) ? rawOverrides.gridFamily : undefined,
-                    fontPair: ['highcontrast', 'brutalist_exp', 'hybrid_max', 'classic', 'swiss', 'brutalist', 'avant', 'editorial'].includes(rawOverrides.fontPair) ? rawOverrides.fontPair : undefined,
-                    paperTheme: PAPER_BG[rawOverrides.paperTheme] ? rawOverrides.paperTheme : undefined,
-                    accentColor: rawOverrides.accentColor,
-                    imageFilter: rawOverrides.imageFilter,
-                    density: rawOverrides.density,
-                    dropCapStyle: rawOverrides.dropCapStyle
+                    name: raw.name,
+                    gridFamily: choose('gridFamily', gridIds),
+                    fontPair: choose('fontPair', FONT_PAIRS),
+                    paperTheme: choose('paperTheme', Object.keys(PAPER_BG)),
+                    accentColor: accent,
+                    imageFilter: choose('imageFilter', FILTERS),
+                    density: choose('density', DENSITY_IDS),
+                    dropCapStyle: choose('dropCapStyle', DROPCAPS)
                 });
-                if (typeof rawOverrides.description === 'string' && rawOverrides.description.trim()) customized.description = rawOverrides.description.trim().slice(0, 260);
-                if (typeof rawOverrides.communicativeIntent === 'string' && rawOverrides.communicativeIntent.trim()) customized.communicativeIntent = rawOverrides.communicativeIntent.trim().slice(0, 200);
-                if (typeof rawOverrides.narrativeStrategy === 'string' && rawOverrides.narrativeStrategy.trim()) customized.narrativeStrategy = rawOverrides.narrativeStrategy.trim().slice(0, 200);
+                if (typeof raw.description === 'string' && raw.description.trim()) customized.description = raw.description.trim().slice(0, 260);
+                if (typeof raw.communicativeIntent === 'string' && raw.communicativeIntent.trim()) customized.communicativeIntent = raw.communicativeIntent.trim().slice(0, 200);
+                if (typeof raw.narrativeStrategy === 'string' && raw.narrativeStrategy.trim()) customized.narrativeStrategy = raw.narrativeStrategy.trim().slice(0, 200);
                 customized.id = `ext_${idx + 1}`;
-                customized.score = 92 - idx * 4;
+                customized.score = gridAffinity(a, customized.grid.gridFamily, refs);
                 return customized;
             });
-            return { ok: true, kind: 'proposals', spec: null, proposals, warnings: [], errors: [] };
+            return { ok: true, kind: 'proposals', spec: null, proposals, warnings, errors: [] };
         }
-        return { ok: false, kind: null, spec: null, proposals: [], warnings: [], errors: ['El JSON no contiene "proposals" ni un "DesignSpec" válido.'] };
+        return fail('El JSON no contiene "proposals" ni un "DesignSpec" válido.', warnings);
+    }
+
+    function seedValue(seed, field) {
+        const map = { gridFamily: seed.grid && seed.grid.gridFamily, fontPair: seed.typography && seed.typography.fontPair, paperTheme: seed.palette && seed.palette.paperTheme, imageFilter: seed.photoTreatment, density: seed.density, dropCapStyle: seed.typography && seed.typography.dropCapStyle };
+        return map[field] || '—';
     }
 
     return {
@@ -999,6 +1112,7 @@
         buildDesignSpecFromDirection,
         buildArtDirectionPrompt,
         buildApiRequestPayload,
+        suggestPublicationSize,
         parseExternalArtDirectionReply
     };
 });

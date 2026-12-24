@@ -1,0 +1,41 @@
+Perfecto, este es el estudio sobre el Estilo Tipográfico Internacional:
+
+```json
+{
+  "topic": "Estilo Tipográfico Internacional (suizo)",
+  "patterns": [
+    {
+      "name": "Retícula modular con texto ragged-right",
+      "tradition": "Escuela suiza, años 50-60",
+      "publicationType": "Revista",
+      "summary": "La página se organiza sobre una retícula modular visible; el texto va alineado a la izquierda y la jerarquía se logra con tamaño y peso, no con adornos.",
+      "columns": 4,
+      "gridFamily": "Suizo",
+      "density": "Equilibrado",
+      "hierarchy": "Dos niveles",
+      "imageTreatment": "Blanco y negro",
+      "whitespace": 0.35,
+      "photoShare": 0.4,
+      "asymmetry": 0.2,
+      "composeTags": { "prefer": ["grid", "swiss", "editorial"], "avoid": ["riot"] },
+      "confidence": "alta",
+      "caveats": "Simplifica décadas de práctica; hay variantes regionales.",
+    },
+    {
+      "name": "Fotografía como protagonista",
+      "tradition": "Cartelería suiza",
+      "publicationType": "Cartel",
+      "summary": "Una fotografía a gran formato domina la composición y el texto se reduce a una línea tipográfica.",
+      "columns": 3,
+      "gridFamily": "asimetrica",
+      "density": "aireado",
+      "hierarchy": "single_dominant",
+      "imageTreatment": "bw",
+      "whitespace": 0.5,
+      "photoShare": 0.7,
+      "asymmetry": 0.4,
+      "composeTags": { "prefer": ["photo", "bold"], "avoid": ["dense"] }
+    }
+  ]
+}
+```

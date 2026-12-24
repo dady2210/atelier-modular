@@ -11,10 +11,10 @@
 // abstractos en JSON) se importa como referencias «pendientes». Solo las que el usuario aprueba llegan al Director de Arte.
 (function (root, factory) {
     const isNode = typeof module === 'object' && module.exports;
-    const api = factory(isNode ? require('./chameleon.js') : root, isNode ? require('./text.js') : root);
+    const api = factory(isNode ? require('./chameleon.js') : root, isNode ? require('./text.js') : root, isNode ? require('./ai-reply.js') : root.AiReply);
     if (isNode) module.exports = api;
     else Object.assign(root, api);
-})(typeof self !== 'undefined' ? self : globalThis, function (chamLib, textLib) {
+})(typeof self !== 'undefined' ? self : globalThis, function (chamLib, textLib, AiReplyLib) {
     const extractPaletteFromPixels = chamLib && chamLib.extractPaletteFromPixels;
     const safeUrl = (textLib && textLib.safeUrl) || ((v) => (typeof v === 'string' && /^https?:\/\//i.test(v.trim()) ? v.trim() : ''));
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -618,6 +618,13 @@
     const HIERARCHIES = ['single_dominant', 'two_tier', 'multi_level', 'flat'];
     const IMAGE_TREATMENTS = ['none', 'normal', 'bw_high_contrast', 'duotone'];
     const MAX_STUDY_PATTERNS = 8;
+    const STUDY_ALIASES = {
+        publicationType: { revista: 'magazine', revistadecultura: 'cultural_magazine', revistacientifica: 'scientific_magazine', portada: 'cover', libro: 'book_page', reportaje: 'photo_report', independiente: 'independent', zine: 'fanzine', catalogo: 'art_catalog', cartel: 'poster', afiche: 'poster', identidad: 'identity', diagrama: 'diagram', tipografico: 'typographic', experimental: 'experimental' },
+        gridFamily: { suizo: 'modular', reticulamodular: 'modular', mullerbrockmann: 'brockmann', constructivista: 'constructivist', brutalista: 'brutalist', asimetrica: 'asymmetric_column' },
+        density: { aireado: 'airy', ligero: 'airy', equilibrado: 'balanced', medio: 'balanced', denso: 'dense', compacto: 'dense' },
+        hierarchy: { dominante: 'single_dominant', unadominante: 'single_dominant', dosniveles: 'two_tier', varianiveles: 'multi_level', multinivel: 'multi_level', plana: 'flat', sinjerarquia: 'flat' },
+        imageTreatment: { ninguno: 'none', sinimagenes: 'none', original: 'normal', color: 'normal', blancoynegro: 'bw_high_contrast', bw: 'bw_high_contrast', byn: 'bw_high_contrast', grayscale: 'bw_high_contrast', duotono: 'duotone', bicromia: 'duotone' }
+    };
 
     /** Hash corto y estable (FNV-1a) para que reimportar el mismo principio lo reemplace en vez de duplicarlo. */
     function shortHash(str) {
@@ -679,14 +686,11 @@
     function parseStudyReply(rawText, opts = {}) {
         const fail = (msg) => ({ ok: false, references: [], corrections: [], errors: [msg], topic: '' });
         if (typeof rawText !== 'string' || !rawText.trim()) return fail('La respuesta está vacía.');
-        let cleaned = rawText.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-        const firstObj = cleaned.indexOf('{'), lastObj = cleaned.lastIndexOf('}');
-        const firstArr = cleaned.indexOf('['), lastArr = cleaned.lastIndexOf(']');
-        if (firstObj >= 0 && lastObj > firstObj && (firstArr < 0 || firstObj < firstArr)) cleaned = cleaned.slice(firstObj, lastObj + 1);
-        else if (firstArr >= 0 && lastArr > firstArr) cleaned = cleaned.slice(firstArr, lastArr + 1);
-        let parsed;
-        try { parsed = JSON.parse(cleaned); } catch (err) { return fail('No se pudo leer el JSON: ' + err.message); }
-        const items = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.patterns) ? parsed.patterns : (parsed && parsed.name ? [parsed] : null));
+        const got = AiReplyLib.extractJson(rawText);
+        if (!got.ok) return fail(got.error);
+        const parsed = got.value;
+        const items = AiReplyLib.findList(parsed, ['patterns', 'principios', 'principles', 'patrones', 'pattern'])
+            || (parsed && typeof parsed === 'object' && parsed.name ? [parsed] : null);
         if (!items || !items.length) return fail('El JSON no contiene "patterns" con principios.');
         const topic = cleanStr((parsed && parsed.topic) || opts.topic, 120);
         const references = [];
@@ -700,7 +704,11 @@
             const pickEnum = (field, list, fb) => {
                 const v = item[field];
                 if (v === undefined) return fb;
-                if (list.includes(v)) return v;
+                const m = AiReplyLib.matchChoice(v, list, STUDY_ALIASES[field] || {});
+                if (m.value !== undefined) {
+                    if (m.how === 'alias' || m.how === 'alternative') mine.push(`${field} «${cleanStr(String(v), 30)}» se entendió como «${m.value}»`);
+                    return m.value;
+                }
                 mine.push(`${field} «${cleanStr(String(v), 30)}» no es válido → ${fb}`);
                 return fb;
             };
@@ -760,7 +768,7 @@
             if (record) references.push(record);
         });
         if (!references.length) return fail('Ningún principio tenía nombre válido.');
-        return { ok: true, references, corrections, errors: [], topic };
+        return { ok: true, references, corrections, repairs: got.repairs, errors: [], topic };
     }
 
     /** Copia de la referencia con su estado de estudio cambiado (aprobada o pendiente). */

@@ -1,0 +1,8 @@
+Aquí van las propuestas:
+
+```json
+{
+  "proposals": [
+    {"name": "Uno", "gridFamily": "modular", "fontPair": "swiss", "paperTheme": "white", "accentColor": "#2563eb", "imageFilter": "bw", "density": "balanced", "dropCapStyle": "box"},
+    {"name": "Dos", "gridFamily": "vandegraaf", "fontPair": "classic", "paperTheme": "cream", "accentColor": "#b45309", "imageFilter": "normal", "density": "airy", "dropCapStyle": "3line"},
+    {"name": "Tres", "gridFamily": "brutalist", "fontPair": "brutalist_exp", "paperTheme": "black", "accentColor": "#f43f5e", "imageFilter": "duo

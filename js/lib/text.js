@@ -11,6 +11,8 @@
     const SHY = '­';
     const NBSP = ' ';
 
+    const MAX_GLUED_TAIL = 24; // caracteres máximos del bloque inseparable al final de una línea
+
     const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
     function escapeHtml(value) {
@@ -122,7 +124,10 @@
         const words = clean.split(' ');
         if (words.length >= 3) {
             const last = words.pop(), secondLast = words.pop();
-            words.push(secondLast + NBSP + last);
+            // Dos palabras pegadas ya evitan la huérfana; si ya son largas por pegarse a artículos («que cuesta la reconstrucción»),
+            // encadenarlas crea un bloque que no cabe en cajas estrechas y se sale por el lado.
+            words.push(secondLast.length + last.length > MAX_GLUED_TAIL ? secondLast : secondLast + NBSP + last);
+            if (secondLast.length + last.length > MAX_GLUED_TAIL) words.push(last);
             clean = words.join(' ');
         } else if (words.length === 2) {
             clean = words[0] + NBSP + words[1];

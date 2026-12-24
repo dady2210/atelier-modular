@@ -1390,3 +1390,18 @@ body.presenting #magazine-strip { display: none !important; }
 .infographic-kpi-card {
     border-radius: 2px;
 }
+
+/* Última defensa contra texto que se sale por el lado: una palabra más ancha que su caja se parte en vez de salirse de ella
+   (solo actúa si ya no cabe de otro modo; respeta «sin partir palabras»). */
+.module-cell [data-fit-role]:not(.ed-no-break-words) {
+    overflow-wrap: break-word;
+}
+
+/* Zona de margen (entre el borde de la hoja y la retícula): rayas suaves cuando se ven las guías. */
+.guide-margin-zone {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0 2px, transparent 2px 6px);
+}
+@media print { .guide-margin-zone { display: none !important; } }

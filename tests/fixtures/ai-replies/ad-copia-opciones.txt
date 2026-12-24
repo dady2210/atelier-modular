@@ -1,0 +1,6 @@
+{"proposals":[
+{"name":"Propuesta A","gridFamily":"modular | vandegraaf | brockmann","fontPair":"highcontrast | classic","paperTheme":"white | cream | black","accentColor":"#e11d48","imageFilter":"normal | bw | duotone","density":"airy | balanced","dropCapStyle":"auto | none"},
+{"name":"Propuesta B","gridFamily":"hexagonal","fontPair":"comic sans","paperTheme":"amarillo","accentColor":"un rojo vibrante pero elegante","imageFilter":"sepia","density":"mega denso","dropCapStyle":"gigante"},
+{"name":"Propuesta C","gridFamily":"brockmann","fontPair":"swiss","paperTheme":"navy","accentColor":"#38bdf8","imageFilter":"bw","density":"dense","dropCapStyle":"leadin"},
+{"name":"Propuesta D (de más)","gridFamily":"collage"}
+]}

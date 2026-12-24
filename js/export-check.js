@@ -145,8 +145,10 @@ function checkSheetForExport(pageKey, pageLabel, panel, qualityReportOpt = null,
         const r = cell.getBoundingClientRect();
         const box = { l: (r.left - sheetRect.left) * k, t: (r.top - sheetRect.top) * k, r: (r.right - sheetRect.left) * k, b: (r.bottom - sheetRect.top) * k };
         const content = { l: insets.left, t: insets.top, r: size.w - insets.right, b: size.h - insets.bottom };
+        // Lo que el usuario (o una composición a sangre) hizo sobresalir a propósito hacia el borde de la hoja no es un error.
+        const ov = (mod && mod.overhang) || {};
         const over = {
-            izquierda: content.l - box.l, arriba: content.t - box.t, derecha: box.r - content.r, abajo: box.b - content.b
+            izquierda: content.l - box.l - (ov.l || 0), arriba: content.t - box.t - (ov.t || 0), derecha: box.r - content.r - (ov.r || 0), abajo: box.b - content.b - (ov.b || 0)
         };
         const worst = Object.entries(over).filter(([, v]) => v > EXPORT_EDGE_TOLERANCE).sort((a, b) => b[1] - a[1]);
         if (worst.length) {

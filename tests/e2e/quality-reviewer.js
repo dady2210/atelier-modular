@@ -102,7 +102,7 @@ const check = (n, c, x = '') => { (c ? pass++ : fail++); console.log((c ? 'PASS 
         deck: state.modules.deck.style, colophon: state.currentSlots.colophon, deckSlot: state.currentSlots.deck, log: !!adState.fixLog };
     })()`);
     check('las correcciones automáticas suben la puntuación', fixed.n >= 4 && fixed.after > fixed.before + 10, JSON.stringify({ n: fixed.n, b: fixed.before, a: fixed.after }));
-    check('los errores desaparecen (queda, si acaso, la foto de baja resolución)', fixed.errors <= 1 && fixed.remaining.every(m => /ppp/.test(m)), JSON.stringify(fixed.remaining));
+    check('los errores desaparecen (solo pueden quedar avisos de baja resolución: una foto a sangre se amplía)', fixed.remaining.every(m => /ppp/.test(m)), JSON.stringify(fixed.remaining));
     check('la banda va detrás y los gráficos toman el color de acento', fixed.band.layer === 'back' && fixed.band.color === fixed.accent && fixed.shape.color === fixed.accent, JSON.stringify({ band: fixed.band, accent: fixed.accent }));
     check('el contraste y el solape quedan resueltos', fixed.deck && fixed.deck.fg !== '#e8e8e8' && JSON.stringify(fixed.colophon) !== JSON.stringify(fixed.deckSlot), JSON.stringify({ deck: fixed.deck, colophon: fixed.colophon }));
     check('el panel registra la corrección realizada', fixed.log);

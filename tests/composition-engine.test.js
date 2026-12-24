@@ -251,3 +251,38 @@ test('gridGeometry: cada familia usa su geometría real (Van de Graaf, Brockmann
     const a7 = { paperFormat: 'a7', cols: 4, rows: 6, margin: 12, gap: 6 };
     assert.ok(tf.capacity('body1', { c: 1, cs: 2, r: 1, rs: 3 }, Object.assign({}, a7, { baselineStep: 16 })) < tf.capacity('body1', { c: 1, cs: 2, r: 1, rs: 3 }, Object.assign({}, a7, { baselineStep: 10 })));
 });
+
+// ---- Sangrado a hoja completa -----------------------------------------------------------------------------------------------
+test('las composiciones a sangre llevan la foto principal hasta el borde de la hoja y el overhang llega al proyecto compilado', () => {
+    const dsLib = require('../js/lib/design-spec.js');
+    const admB = require('../js/lib/art-director.js');
+    const an = admB.analyzeEditorialContent({ title: 'El Niño', rawText: 'Hola mundo. Texto de prueba.\n\nOtro párrafo.', pageCount: 8, mode: 'magazine' });
+    let hit = null;
+    for (let seed = 1; seed <= 40 && !hit; seed++) {
+        for (const pi of [0, 1, 2]) {
+            const r = admB.buildDesignSpecFromDirection(an, admB.proposeArtDirections(an)[pi], { pageCount: 8, mode: 'magazine', seed });
+            const pg = r.spec.pages.find(p => p.elements.some(e => e.type === 'heroImg' && e.overhang));
+            if (pg) { hit = { r, pg }; break; }
+        }
+    }
+    assert.ok(hit, 'alguna página a sangre');
+    const hero = hit.pg.elements.find(e => e.type === 'heroImg');
+    assert.ok(hero.overhang && Object.keys(hero.overhang).length, JSON.stringify(hero));
+    Object.keys(hero.overhang).forEach(side => assert.ok(hero.overhang[side] >= 0 && hero.overhang[side] <= 600));
+    // solo por los lados en que la foto toca el borde de la retícula
+    if (hero.slot.c !== 1) assert.equal(hero.overhang.l, undefined);
+    const compiled = dsLib.compileDesignSpecToProjectPatch(hit.r.spec, {});
+    assert.equal(compiled.ok, true, JSON.stringify(compiled.errors));
+    const mods = [compiled.payload.modules].concat((compiled.payload.magazine.pages || []).filter(Boolean).map(p => p.modules));
+    assert.ok(mods.some(m => m.heroImg && m.heroImg.overhang), 'el módulo compilado conserva el overhang');
+});
+
+test('design-spec: el overhang de un elemento se sanea (enteros 0..600, solo lados que tocan el borde de la retícula) y no se pierde al leer el proyecto', () => {
+    const dsLib = require('../js/lib/design-spec.js');
+    const spec = { version: 1, document: { id: 'x', mode: 'magazine', pageCount: 1, paperFormat: 'a4' }, designSystem: { cols: 4, rows: 6 }, pages: [{ number: 1, role: 'cover', elements: [
+        { type: 'heroImg', slot: { c: 1, cs: 2, r: 1, rs: 3 }, content: {}, overhang: { t: 22.6, l: 9999, r: 30, b: -5, x: 1 } }
+    ] }] };
+    const v = dsLib.validateDesignSpec(spec, {});
+    assert.equal(v.ok, true, JSON.stringify(v.errors));
+    assert.deepEqual(v.spec.pages[0].elements[0].overhang, { t: 23, l: 600 }, 'r no toca el borde derecho (cs 2 de 4), b es negativo, x no existe');
+});

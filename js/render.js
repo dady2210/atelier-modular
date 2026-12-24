@@ -1112,4 +1112,20 @@ function renderPageGuides(page) {
             guides.appendChild(cell);
         }
     }
+    paintMarginZone(guides, inset);
+}
+
+/**
+ * Banda rayada entre el borde de la hoja y la retícula: es la zona a la que un módulo puede sobresalir (arrastrando su borde
+ * más allá de la retícula). Solo se dibuja con las guías visibles, que es cuando se está maquetando.
+ */
+function paintMarginZone(guides, inset) {
+    const { w, h } = getSheetDesignSize();
+    const L = Math.max(0, inset.left), T = Math.max(0, inset.top), R = Math.max(0, inset.right), B = Math.max(0, inset.bottom);
+    if (!(L || T || R || B) || w <= L + R || h <= T + B) return;
+    const zone = document.createElement('div');
+    zone.className = 'guide-margin-zone';
+    zone.setAttribute('aria-hidden', 'true');
+    zone.style.clipPath = `polygon(evenodd, 0 0, ${w}px 0, ${w}px ${h}px, 0 ${h}px, 0 0, ${L}px ${T}px, ${L}px ${h - B}px, ${w - R}px ${h - B}px, ${w - R}px ${T}px, ${L}px ${T}px)`;
+    guides.appendChild(zone);
 }

@@ -112,3 +112,15 @@ test('widerSlotCandidates: solo amplía hacia celdas libres, dentro de la retíc
     assert.deepEqual(corner, [], 'ya ocupa toda la retícula');
     assert.equal(tf.widerSlotCandidates(me, null, 4, 6).length, 4);
 });
+
+test('edgeMargins / bleedOverhang: el margen real de cada familia y solo los lados en que la caja toca el borde de la retícula', () => {
+    assert.deepEqual(tf.edgeMargins(A4), { t: 22, r: 22, b: 22, l: 22 });
+    const vdg = tf.edgeMargins(Object.assign({}, A4, { gridFamily: 'vandegraaf' }));
+    assert.ok(vdg.b > vdg.t && vdg.r > vdg.l, JSON.stringify(vdg));
+    assert.deepEqual(tf.edgeMargins(Object.assign({}, A4, { gridFamily: 'brutalist' })), { t: 0, r: 0, b: 0, l: 0 });
+    assert.deepEqual(tf.bleedOverhang({ c: 1, cs: 4, r: 1, rs: 6 }, A4), { t: 22, b: 22, l: 22, r: 22 }, 'a toda hoja');
+    assert.deepEqual(tf.bleedOverhang({ c: 1, cs: 2, r: 3, rs: 2 }, A4), { l: 22 }, 'solo toca el borde izquierdo');
+    assert.equal(tf.bleedOverhang({ c: 2, cs: 2, r: 2, rs: 2 }, A4), null, 'caja interior: no sobresale');
+    assert.equal(tf.bleedOverhang({ c: 1, cs: 4, r: 1, rs: 6 }, Object.assign({}, A4, { gridFamily: 'brutalist' })), null, 'sin margen ya está a sangre');
+    assert.equal(tf.bleedOverhang(null, A4), null);
+});

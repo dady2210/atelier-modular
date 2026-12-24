@@ -1,0 +1,36 @@
+{
+  // Tres conceptos para la revista
+  "proposals": [
+    {
+      "name": "Modernismo Científico",
+      "description": "Retícula suiza con aire y mucho dato.",
+      "gridFamily": "Müller-Brockmann",
+      "fontPair": "Suizo",
+      "paperTheme": "Blanco",
+      "accentColor": "azul",
+      "imageFilter": "Blanco y negro",
+      "density": "Denso",
+      "dropCapStyle": "3 líneas",   /* capitular de tres líneas */
+    },
+    {
+      "name": "Cuaderno de Campo",
+      "gridFamily": "vandegraaf",
+      "fontPair": "classic",
+      "paperTheme": "Crema",
+      "accentColor": "rgb(180, 83, 9)",
+      "imageFilter": "normal",
+      "density": "aireado",
+      "dropCapStyle": "ninguna",
+    },
+    {
+      "name": "Boletín de Alerta",
+      "gridFamily": "brutalista",
+      "fontPair": "experimental",
+      "paperTheme": "Negro",
+      "accentColor": "F43F5E",
+      "imageFilter": "duotono",
+      "density": "monumental",
+      "dropCapStyle": "box",
+    },
+  ],
+}

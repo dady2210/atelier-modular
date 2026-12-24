@@ -52,6 +52,32 @@
         return { W, colW: (W - left - right - (cols - 1) * g) / cols, rowH: (H - top - bottom - (rows - 1) * g) / rows, gapX: g, gapY: g };
     }
 
+    /** Margen (px de diseño) entre cada borde de la hoja y la retícula: { t, r, b, l }. */
+    function edgeMargins(ds) {
+        const [W, H] = sheetSize(ds && ds.paperFormat);
+        const margin = Number.isFinite(ds && ds.margin) ? ds.margin : 22;
+        const fam = ds && ds.gridFamily;
+        if (fam === 'vandegraaf') return { t: Math.round(H / 9), r: Math.round((2 * W) / 9), b: Math.round((2 * H) / 9), l: Math.round(W / 9) };
+        if (fam === 'brutalist') return { t: 0, r: 0, b: 0, l: 0 };
+        return { t: margin, r: margin, b: margin, l: margin };
+    }
+
+    /**
+     * Cuánto debe sobresalir una caja para llegar al borde de la hoja por los lados en que ya toca el borde de la retícula
+     * (sangrado a hoja completa). null si no toca ninguno o el margen es 0.
+     */
+    function bleedOverhang(slot, ds) {
+        if (!slot) return null;
+        const cols = (ds && ds.cols) || 4, rows = (ds && ds.rows) || 6;
+        const m = edgeMargins(ds);
+        const out = {};
+        if (slot.r === 1 && m.t > 0) out.t = m.t;
+        if (slot.r + slot.rs - 1 === rows && m.b > 0) out.b = m.b;
+        if (slot.c === 1 && m.l > 0) out.l = m.l;
+        if (slot.c + slot.cs - 1 === cols && m.r > 0) out.r = m.r;
+        return Object.keys(out).length ? out : null;
+    }
+
     /** Caja (px de diseño) de una ranura de la retícula. ds = { paperFormat, cols, rows, margin, gap, gridFamily, baselineStep }. */
     function boxOf(slot, ds) {
         const g = gridGeometry(ds);
@@ -199,7 +225,7 @@
     }
 
     return {
-        PAPER_PT, BASE_DENSITY, MIN_TEXT_WIDTH, sheetSize, gridGeometry, boxOf, capacity,
+        PAPER_PT, BASE_DENSITY, MIN_TEXT_WIDTH, sheetSize, gridGeometry, edgeMargins, bleedOverhang, boxOf, capacity,
         splitSentences, cutAtWord, trimToSentences, allocateArticle, pickFittingText, widerSlotCandidates
     };
 });

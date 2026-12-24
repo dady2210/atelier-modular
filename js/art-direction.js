@@ -4,6 +4,7 @@
 
 const adState = {
     textFlow: null,
+    sizeHint: null,
     formatTouched: false,
     autoFix: true,
     pendingSigs: new Set(),
@@ -218,6 +219,32 @@ function updateCustomArtDirection(field, value) {
     renderArtDirectionState();
 }
 
+/** Opciones calculadas con el motor real para que el artículo quepa: un clic las aplica. */
+function sizeHintHtml() {
+    const h = adState.sizeHint;
+    if (!h || !h.options.length) return ' Pega menos texto, añade páginas o usa un formato mayor.';
+    const btn = (o) => {
+        const what = [o.apply.paperFormat && o.apply.paperFormat !== readAdInputForm().paperFormat ? 'formato ' + String(o.apply.paperFormat).toUpperCase() : '', o.apply.pageCount && o.apply.pageCount !== readAdInputForm().pageCount ? o.apply.pageCount + ' ' + (o.apply.mode === 'social' ? 'placas' : 'páginas') : ''].filter(Boolean).join(' · ');
+        return '<button type="button" onclick="applyAdSizeSuggestion(' + (o.apply.paperFormat ? "'" + o.apply.paperFormat + "'" : 'null') + ',' + (o.apply.pageCount || 'null') + ')" class="ml-1 mt-0.5 px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-200 text-[9.5px] hover:bg-amber-500/30" title="Se recalcula la propuesta con este tamaño">' + escapeHtml(o.label) + (what ? ' (' + escapeHtml(what) + ')' : '') + ' · ' + (o.fits ? 'cabe entero' : 'sobrarían ' + o.leftoverChars) + '</button>';
+    };
+    return ' Con el motor real, esto lo resuelve:' + h.options.map(btn).join('');
+}
+
+function applyAdSizeSuggestion(paperFormat, pageCount) {
+    const fmt = document.getElementById('ad-format');
+    const pages = document.getElementById('ad-pages');
+    if (paperFormat && fmt) { fmt.value = paperFormat; adState.formatTouched = true; }
+    if (pageCount && pages) pages.value = String(pageCount);
+    if (adHasExternalProposals()) {
+        adState.analysis = analyzeEditorialContent(readAdInputForm());
+        rebuildPreviewSpec();
+        renderArtDirectionState();
+    } else {
+        runContentAnalysis({ silent: true });
+    }
+    if (typeof showToast === 'function') showToast('Tamaño de la publicación ajustado al texto');
+}
+
 function rebuildPreviewSpec() {
     const cur = adState.proposals[adState.selectedIndex];
     if (!adState.analysis || !cur) { adState.lastSpec = null; return null; }
@@ -231,6 +258,10 @@ function rebuildPreviewSpec() {
     adState.lastSpec = res.ok ? res.spec : null;
     adState.continuity = res.ok ? (res.continuity || null) : null;
     adState.textFlow = res.ok && res.composition ? (res.composition.textFlow || null) : null;
+    adState.sizeHint = null;
+    if (res.ok && adState.textFlow && adState.textFlow.leftoverChars > 0 && typeof suggestPublicationSize === 'function') {
+        try { adState.sizeHint = suggestPublicationSize(adState.analysis, cur, input); } catch (err) { console.warn('Sugerencia de tamaño omitida:', err); }
+    }
     if (res.ok && typeof reviewSpec === 'function') applyQualityToPreview(res);
     return res;
 }
@@ -383,10 +414,29 @@ function copyArtDirectionPrompt() {
     if (typeof showToast === 'function') showToast('Prompt JSON de Dirección de Arte copiado');
 }
 
+/** Avisos de la importación: qué se reparó de la respuesta y qué valores se corrigieron o descartaron. Nada se cambia sin decirlo. */
+function renderAdImportNotes(parsed) {
+    let box = document.getElementById('ad-import-notes');
+    if (!box) {
+        const input = document.getElementById('ad-json-input');
+        if (!input || !input.parentElement) return;
+        box = document.createElement('div');
+        box.id = 'ad-import-notes';
+        box.className = 'text-[10px] leading-snug space-y-0.5';
+        input.insertAdjacentElement('afterend', box);
+    }
+    const w = (parsed && parsed.warnings) || [];
+    const e = (parsed && !parsed.ok && parsed.errors) || [];
+    box.innerHTML = e.map(m => '<p class="text-rose-400">' + escapeHtml(m) + '</p>').join('') +
+        (w.length ? '<p class="text-amber-300">La respuesta no era perfecta; esto se corrigió o se descartó (' + w.length + '):</p><ul class="list-disc pl-4 text-amber-200/80">' + w.slice(0, 12).map(m => '<li>' + escapeHtml(m) + '</li>').join('') + (w.length > 12 ? '<li>…y ' + (w.length - 12) + ' más</li>' : '') + '</ul>' : '') +
+        (parsed && parsed.ok && !w.length ? '<p class="text-emerald-300">✓ La respuesta se leyó tal cual, sin correcciones.</p>' : '');
+}
+
 function importArtDirectionJsonReply() {
     const txt = document.getElementById('ad-json-input')?.value || '';
     if (!adState.analysis) runContentAnalysis({ silent: true });
     const parsed = parseExternalArtDirectionReply(txt, adState.analysis, typeof projectCtx === 'function' ? projectCtx() : {});
+    renderAdImportNotes(parsed);
     if (!parsed.ok) {
         if (typeof showToast === 'function') showToast(parsed.errors[0] || 'JSON inválido');
         return false;
@@ -410,7 +460,7 @@ function importArtDirectionJsonReply() {
     adState.selectedIndex = 0;
     rebuildPreviewSpec();
     renderArtDirectionState();
-    if (typeof showToast === 'function') showToast(`${parsed.proposals.length} propuestas externas importadas`);
+    if (typeof showToast === 'function') showToast(`${parsed.proposals.length} propuestas externas importadas` + (parsed.warnings.length ? ` (${parsed.warnings.length} aviso${parsed.warnings.length === 1 ? '' : 's'})` : ''));
     return true;
 }
 
@@ -600,8 +650,68 @@ function adMakeThumb(img, maxSide = 96) {
     return c.toDataURL('image/jpeg', 0.6);
 }
 
+// ---- PDF como referencia: pdf.js se carga solo cuando se elige un PDF --------------------------------------------------
+const AD_PDFJS_VERSION = '3.11.174';
+const AD_PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/' + AD_PDFJS_VERSION + '/pdf.min.js';
+const AD_PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/' + AD_PDFJS_VERSION + '/pdf.worker.min.js';
+const AD_PDF_MAX_PAGES = 6;
+let adPdfjsPromise = null;
+
+function adIsPdf(file) {
+    return !!file && (file.type === 'application/pdf' || /\.pdf$/i.test(file.name || ''));
+}
+
+function adLoadPdfjs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (!adPdfjsPromise) {
+        adPdfjsPromise = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = AD_PDFJS_URL;
+            script.onload = () => {
+                if (!window.pdfjsLib) { adPdfjsPromise = null; reject(new Error('pdf.js no se inicializó')); return; }
+                window.pdfjsLib.GlobalWorkerOptions.workerSrc = AD_PDFJS_WORKER;
+                resolve(window.pdfjsLib);
+            };
+            script.onerror = () => { adPdfjsPromise = null; reject(new Error('No se pudo cargar pdf.js (¿sin conexión?)')); };
+            document.head.appendChild(script);
+        });
+    }
+    return adPdfjsPromise;
+}
+
+/** Primeras páginas de un PDF dibujadas en canvas (tamaño de análisis, no de lectura): [{ page, canvas, total }]. */
+async function adRenderPdfPages(file, maxPages = AD_PDF_MAX_PAGES) {
+    const lib = await adLoadPdfjs();
+    const data = new Uint8Array(await file.arrayBuffer());
+    const doc = await lib.getDocument({ data }).promise;
+    const out = [];
+    try {
+        for (let n = 1; n <= Math.min(doc.numPages, maxPages); n++) {
+            const page = await doc.getPage(n);
+            const base = page.getViewport({ scale: 1 });
+            const viewport = page.getViewport({ scale: Math.min(2, 640 / base.width) });
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(8, Math.round(viewport.width));
+            canvas.height = Math.max(8, Math.round(viewport.height));
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            await page.render({ canvasContext: ctx, viewport }).promise;
+            canvas.naturalWidth = canvas.width; // el análisis lee el tamaño igual que en una imagen
+            canvas.naturalHeight = canvas.height;
+            out.push({ page: n, canvas, total: doc.numPages });
+        }
+    } finally {
+        try { doc.destroy(); } catch (e) { /* ignorar */ }
+    }
+    return out;
+}
+
 async function analyzeAdReferenceFile(file, meta) {
-    const img = await adLoadImage(file);
+    return analyzeAdReferenceImage(await adLoadImage(file), meta);
+}
+
+async function analyzeAdReferenceImage(img, meta) {
     const k = Math.min(1, AD_REF_ANALYSIS_WIDTH / img.naturalWidth);
     const w = Math.max(8, Math.round(img.naturalWidth * k));
     const h = Math.max(8, Math.round(img.naturalHeight * k));
@@ -634,13 +744,40 @@ async function analyzeAdReferenceFile(file, meta) {
 
 async function addAdReferenceFromForm() {
     const fileInput = document.getElementById('ad-ref-file');
-    const files = Array.from((fileInput && fileInput.files) || []).filter(f => /^image\//i.test(f.type));
-    if (!files.length) { showToast('Elige una o varias imágenes de referencia'); return; }
+    const files = Array.from((fileInput && fileInput.files) || []).filter(f => /^image\//i.test(f.type) || adIsPdf(f));
+    if (!files.length) { showToast('Elige una o varias imágenes o PDF de referencia'); return; }
     const val = (id) => (document.getElementById(id) ? document.getElementById(id).value : '');
     showToast(`Analizando ${files.length} referencia${files.length === 1 ? '' : 's'}…`);
     let added = 0;
     for (const file of files.slice(0, 12)) {
-        if (file.size > AD_REF_MAX_FILE_BYTES) { showToast('Una imagen supera 25 MB y se omitió'); continue; }
+        if (file.size > AD_REF_MAX_FILE_BYTES) { showToast('Un archivo supera 25 MB y se omitió'); continue; }
+        if (adIsPdf(file)) {
+            try {
+                const stemPdf = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'PDF';
+                const pages = await adRenderPdfPages(file);
+                for (const pg of pages) {
+                    const rec = await analyzeAdReferenceImage(pg.canvas, {
+                        title: (files.length === 1 && val('ad-ref-title').trim() ? val('ad-ref-title').trim() : stemPdf) + (pg.total > 1 ? ' · pág. ' + pg.page : ''),
+                        author: val('ad-ref-author'),
+                        source: val('ad-ref-source') || file.name,
+                        url: val('ad-ref-url'),
+                        license: val('ad-ref-license'),
+                        publicationType: val('ad-ref-type'),
+                        notes: val('ad-ref-notes')
+                    });
+                    if (!rec) continue;
+                    adResearch.user.push(rec);
+                    adResearch.selected.add(rec.id);
+                    if (typeof idbPutReference === 'function') await idbPutReference(rec);
+                    added++;
+                }
+                if (pages.length && pages[0].total > pages.length) showToast('PDF de ' + pages[0].total + ' páginas: se analizaron las ' + pages.length + ' primeras');
+            } catch (err) {
+                console.warn('PDF omitido:', file.name, err);
+                showToast('No se pudo leer el PDF: ' + (err && err.message ? err.message : 'error'));
+            }
+            continue;
+        }
         try {
             const stem = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
             const rec = await analyzeAdReferenceFile(file, {
@@ -666,7 +803,7 @@ async function addAdReferenceFromForm() {
         onAdReferenceSelectionChanged();
         showToast(`${added} referencia${added === 1 ? '' : 's'} analizada${added === 1 ? '' : 's'}: se guardó su patrón, no la imagen`);
     } else {
-        showToast('No se pudo analizar ninguna imagen');
+        showToast('No se pudo analizar ningún archivo');
     }
 }
 
@@ -753,6 +890,7 @@ async function importStudyReply() {
     renderAdReferences();
     if (status) {
         status.innerHTML = `<p class="text-emerald-300">✓ ${res.references.length} principio${res.references.length === 1 ? '' : 's'} importado${res.references.length === 1 ? '' : 's'} como pendiente${res.references.length === 1 ? '' : 's'}${replaced ? ` (${replaced} reemplaza${replaced === 1 ? '' : 'n'} a uno anterior)` : ''}. Revísalos en la lista de arriba y aprueba los que quieras usar.</p>` +
+            ((res.repairs && res.repairs.length) ? `<p class="text-amber-300">La respuesta se reparó: ${escapeHtml(res.repairs.join('; '))}</p>` : '') +
             (res.corrections.length ? `<p class="text-amber-300">Se corrigieron ${res.corrections.length} valor(es) que no estaban permitidos:</p><ul class="list-disc pl-4 text-amber-200/80">${res.corrections.slice(0, 8).map(c => `<li>${escapeHtml(c)}</li>`).join('')}</ul>` : '');
     }
     const approveAll = document.getElementById('ad-study-approve-all');
@@ -951,7 +1089,7 @@ function renderAdQuality() {
     const isDoc = rev.source === 'doc';
     const flow = !isDoc ? adState.textFlow : null;
     const flowNote = flow && flow.total > 0 && flow.leftoverChars > 0
-        ? `<p class="text-[10px] text-amber-300">El artículo (${flow.total} caracteres) no cabe entero: en las cajas de cuerpo de estas páginas caben unos ${flow.placed}. Sobran ${flow.leftoverChars} caracteres que no se colocarán. Pega menos texto, añade páginas o usa un formato mayor.</p>`
+        ? `<p class="text-[10px] text-amber-300">El artículo (${flow.total} caracteres) no cabe entero: en las cajas de cuerpo de estas páginas caben unos ${flow.placed}. Sobran ${flow.leftoverChars} caracteres que no se colocarán. ${sizeHintHtml()}</p>`
         : (flow && flow.total > 0 ? `<p class="text-[10px] text-emerald-300/90">El artículo cabe entero (${flow.placed} de ${flow.total} caracteres repartidos en orden por las páginas)${flow.trimmed ? ' · ' + flow.trimmed + ' titular(es), bajada(s) o cita(s) se ajustaron a su caja' : ''}.</p>` : '');
     const issues = rev.issues.slice(0, 14).map(i => {
         const sev = AD_SEVERITY[i.severity] || AD_SEVERITY.info;

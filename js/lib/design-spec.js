@@ -182,6 +182,18 @@
         return out;
     }
 
+    /** Sobresalida de una caja hacia el borde de la hoja (px de diseño, enteros 0..600), solo por los lados en que toca el borde de la retícula. */
+    function sanitizeElementOverhang(raw, slot, cols, rows) {
+        if (!isObj(raw) || !slot) return null;
+        const num = (v) => (Number.isFinite(v) ? clamp(Math.round(v), 0, 600) : 0);
+        const out = {};
+        if (num(raw.t) && slot.r === 1) out.t = num(raw.t);
+        if (num(raw.b) && slot.r + slot.rs - 1 === rows) out.b = num(raw.b);
+        if (num(raw.l) && slot.c === 1) out.l = num(raw.l);
+        if (num(raw.r) && slot.c + slot.cs - 1 === cols) out.r = num(raw.r);
+        return Object.keys(out).length ? out : null;
+    }
+
     function sanitizeSlotDirect(slot, cols, rows) {
         if (!isObj(slot)) return null;
         if (!['c', 'cs', 'r', 'rs'].every(k => Number.isInteger(slot[k]) && slot[k] >= 1)) return null;
@@ -277,6 +289,8 @@
         };
         if (slot) elem.slot = slot;
         if (normalizedRect) elem.rect = normalizedRect;
+        const over = slot ? sanitizeElementOverhang(raw.overhang, slot, cols, rows) : null;
+        if (over) elem.overhang = over;
 
         if (isObj(raw.style) && sanitizeBlockStyle) {
             const st = sanitizeBlockStyle(raw.style, warn, `${lbl}.style`);
@@ -515,6 +529,7 @@
             if (el.fieldStyles) mod.fieldStyles = JSON.parse(JSON.stringify(el.fieldStyles));
             if (el.rich) mod.rich = JSON.parse(JSON.stringify(el.rich));
             if (el.crop) mod.crop = Object.assign({}, el.crop);
+            if (el.overhang) mod.overhang = Object.assign({}, el.overhang);
             modules[el.type] = mod;
             if (el.slot) currentSlots[el.type] = { c: el.slot.c, cs: el.slot.cs, r: el.slot.r, rs: el.slot.rs };
         }
@@ -733,6 +748,7 @@
             if (isObj(mod.fieldStyles) && Object.keys(mod.fieldStyles).length) el.fieldStyles = mod.fieldStyles;
             if (isObj(mod.rich) && Object.keys(mod.rich).length) el.rich = mod.rich;
             if (isObj(mod.crop)) el.crop = mod.crop;
+            if (isObj(mod.overhang) && slot) { const ov = sanitizeElementOverhang(mod.overhang, slot, cols, rows); if (ov) el.overhang = ov; }
             elems.push(el);
         });
         if (record && Array.isArray(record.overprints)) {

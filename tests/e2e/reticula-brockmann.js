@@ -28,7 +28,7 @@ const check = (n, c, x = '') => { (c ? pass++ : fail++); console.log((c ? 'PASS 
 
         // ---- Entrar en la familia ----
         const opts = await J("[...document.querySelectorAll('#select-grid-family option')].map(o => o.value)");
-        check('el selector ofrece 6 familias, con Müller-Brockmann', opts.length === 6 && opts.includes('brockmann'), JSON.stringify(opts));
+        check('el selector ofrece 9 familias, con Müller-Brockmann', opts.length === 9 && opts.includes('brockmann'), JSON.stringify(opts));
         await ev("setGridFamily('brockmann')"); await b.sleep(1500);
         const ui = await J(`({ fam: state.gridFamily, step: state.baselineStep, recommended: recommendedBaselineStep(getBodyFontBase()), modularHidden: document.getElementById('modular-controls-block').classList.contains('hidden'), brockHidden: document.getElementById('brockmann-controls-block').classList.contains('hidden'), gapDisabled: document.getElementById('rng-gap').disabled, info: document.getElementById('brockmann-info').innerText, tpl: pageTemplate('right').name, native: !!pageTemplate('right').native })`);
         check('al elegirla: la línea base se ajusta al cuerpo (~1,35×), aparecen sus matrices y el canal se bloquea', ui.fam === 'brockmann' && ui.step === ui.recommended && ui.modularHidden && !ui.brockHidden && ui.gapDisabled, JSON.stringify(ui));
