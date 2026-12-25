@@ -140,7 +140,10 @@
     function contentFactory(analysis, proposal, pageIdx, total, role) {
         const a = analysis;
         const folio = `PÁG. ${String(pageIdx + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
-        const pub = String(a.topic || a.title || 'ATELIER').toUpperCase().slice(0, 26);
+        // Cabecera corrida: se corta en palabra entera, nunca a mitad («…EN EL ESTUDI»).
+        const pubFull = String(a.topic || a.title || 'ATELIER').toUpperCase();
+        let pub = pubFull.length <= 26 ? pubFull : (pubFull.slice(0, 26).replace(/\s+\S*$/, '') || pubFull.slice(0, 26));
+        if (pub.length < pubFull.length) pub = pub.replace(/(?:\s+(?:LA|LAS|EL|LOS|UN|UNA|DE|DEL|EN|A|Y|O|QUE|CON|POR|PARA|AL|SU|SUS))+$/, '') || pub;
         const sections = Array.isArray(a.sections) ? a.sections : [];
         const quotes = Array.isArray(a.quotes) ? a.quotes : [];
         const quoteObj = quotes.length ? quotes[pageIdx % quotes.length] : { text: `«${String(a.subtitle || a.title || '').slice(0, 120)}»`, author: 'DIRECCIÓN EDITORIAL' };
@@ -154,6 +157,8 @@
             ? String(a.title || '').toUpperCase().slice(0, 68)
             : ((sections[pageIdx - 1] && sections[pageIdx - 1].split(/[.!?]/)[0].slice(0, 56).toUpperCase())
                 || `${String(a.topic || 'EDICIÓN').toUpperCase().slice(0, 32)} · ${String(pageIdx + 1).padStart(2, '0')}`);
+        // Si el texto declara sus fuentes («Fuente: …»), el colofón las muestra en vez de texto de relleno del concepto.
+        const srcLine = a.cleanup && Array.isArray(a.cleanup.sources) && a.cleanup.sources.length ? a.cleanup.sources.slice(0, 3) : null;
         const photoTags = (a.photoKeywords || []).slice(0, 4);
         const metrics = Array.isArray(a.metrics) ? a.metrics : [];
         const comparisons = Array.isArray(a.comparisons) ? a.comparisons : [];
@@ -161,24 +166,29 @@
         const kpis = metrics.length
             ? metrics.slice(0, 3)
             : [{ value: String(total), label: 'Páginas', delta: 'PLAN' }, { value: String(a.wordCount || 120), label: 'Palabras', delta: 'TEXTO' }, { value: `${(proposal.palette && proposal.palette.wcagRatio) || 7}:1`, label: 'Contraste', delta: 'WCAG' }];
+        // Sin comparativas propias, las cifras clave del texto hacen de serie (mejor que un gráfico de relleno sin datos reales).
+        const metricSeries = metrics.map(m => ({ label: String(m.label || '').slice(0, 28), value: parseFloat(String(m.value).replace(/[^\d,.-]/g, '').replace(',', '.')) })).filter(s => Number.isFinite(s.value) && s.label && !/^dato clave$/i.test(s.label));
+        const metricsAsSeries = comparisons.length < 2 && metricSeries.length >= 2 && metrics.every(m => /%\s*$/.test(String(m.value)));
         const series = comparisons.length >= 2
             ? comparisons.slice(0, 6).map((c, ci) => ({ label: c.label, value: c.value, highlight: ci === 0 }))
+            : metricsAsSeries
+                ? metricSeries.slice(0, 5).map((s, ci) => Object.assign(s, { highlight: ci === 0 }))
             : [{ label: 'Datos', value: Math.max(20, Math.round((a.dataRichness || 0) * 100)) }, { label: 'Citas', value: Math.max(15, Math.round((a.quoteRichness || 0) * 100)) }, { label: 'Visual', value: Math.max(25, Math.round((a.visualRichness || 0) * 100)), highlight: true }];
         const issue = ISSUE_BY_ROLE[role] === undefined ? `SECCIÓN 0${pageIdx + 1}` : (ISSUE_BY_ROLE[role] || String(proposal.name || '').toUpperCase());
         return {
             masthead: () => ({ pub, issue, date: role === 'cover' ? 'EDICIÓN ESPECIAL' : '', meta: folio }),
             headline: () => ({ text: role === 'back' ? 'COLOFÓN & ARCHIVO' : (role === 'closing' ? 'CONCLUSIÓN' : headlineTxt) }),
-            deck: () => ({ kicker: role === 'opener' ? 'TESIS' : String(proposal.editorialStyle || 'EDITORIAL').slice(0, 26).toUpperCase(), text: a.subtitle || a.objective || headlineTxt }),
+            deck: () => ({ kicker: role === 'opener' ? 'TESIS' : (() => { const k = String(proposal.editorialStyle || 'EDITORIAL').toUpperCase(); return k.length <= 26 ? k : (k.slice(0, 26).replace(/[\s(&,-]+\S*$/, '') || k.slice(0, 26)); })(), text: a.subtitle || a.objective || headlineTxt }),
             heroImg: () => ({ caption: role === 'photo_essay' ? `ENSAYO VISUAL — ${photoTags.join(' · ') || a.topic}` : `FIG. ${String(pageIdx + 1).padStart(2, '0')} — ${photoTags.slice(0, 3).join(', ') || a.topic}` }),
             secondaryImg: () => ({ caption: `FIG. ${String(pageIdx + 1).padStart(2, '0')}` }),
             body1: () => ({ text: bodyTxt }),
             quote: () => quoteObj,
-            colophon: () => ({
+            colophon: () => srcLine ? ({ title: srcLine.length > 1 ? 'FUENTES' : 'FUENTE', text: srcLine.join(' · ') }) : ({
                 title: role === 'cover' ? 'DIRECCIÓN' : (role === 'back' ? 'ATELIER MODULAR · DIRECCIÓN DE ARTE' : (role === 'data_spread' ? 'FUENTE & METODOLOGÍA' : (role === 'rest' ? 'DESCANSO VISUAL' : 'NOTA'))),
                 text: role === 'cover' ? (proposal.communicativeIntent || '') : (role === 'data_spread' ? `Concepto ${proposal.name} · ${a.objective}` : `${proposal.name} · ${folio}`)
             }),
             kpiStrip: () => ({ title: 'MÉTRICAS CLAVE', items: kpis }),
-            chartPrimary: () => ({ chartType: series.length > 4 ? 'lollipop' : 'bars', title: 'Comparativa principal', unit: (comparisons[0] && comparisons[0].unit) || '%', series, note: comparisons.length >= 2 ? 'Extraído del contenido analizado.' : 'Balance editorial del contenido analizado.' }),
+            chartPrimary: () => ({ chartType: series.length > 4 ? 'lollipop' : 'bars', title: 'Comparativa principal', unit: (comparisons[0] && comparisons[0].unit) || '%', series, note: comparisons.length >= 2 || metricsAsSeries ? 'Extraído del contenido analizado.' : 'Balance editorial del contenido analizado.' }),
             dataTimeline: () => ({ title: 'CRONOLOGÍA', steps: timeline.slice(0, 4) }),
             hasTimeline: timeline.length >= 2
         };

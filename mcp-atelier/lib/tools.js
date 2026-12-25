@@ -125,6 +125,7 @@ function createTools({ fetchImpl = fetch, render = crearPiezas, outBase, saveDra
                     formato: { type: 'string', enum: Object.keys(FORMATOS), description: 'Formato por defecto de todas las piezas. Por defecto ig_portrait.' },
                     placas: { type: 'integer', minimum: 1, maximum: 10, description: 'Placas por defecto (1–10). Por defecto 8.' },
                     direccion: DIRECCION_SCHEMA,
+                    fotos: { type: 'string', enum: ['abstracto', 'banco'], description: 'Las fotos del banco de la app no suelen tener relación con el tema: por defecto («abstracto») se sustituyen por composiciones geométricas en el color de acento. «banco» deja las fotos del banco.' },
                     salida: { type: 'string', enum: ['png', 'jpg', 'ambos'], description: 'Instagram exige JPG; por defecto ambos.' },
                     borrador_instagram: { type: 'boolean', description: 'Si es true, guarda cada pieza JPG como borrador en mcp-instagram/outbox para publicarla después con instagram_publish_draft (no publica nada).' },
                     piezas: {
@@ -138,6 +139,7 @@ function createTools({ fetchImpl = fetch, render = crearPiezas, outBase, saveDra
                                 formato: { type: 'string', enum: Object.keys(FORMATOS) },
                                 placas: { type: 'integer', minimum: 1, maximum: 10 },
                                 propuesta: { type: 'integer', minimum: 0, maximum: 2, description: 'Cuál de las 3 direcciones usar; si falta, la elige el motor.' },
+                                fotos: { type: 'string', enum: ['abstracto', 'banco'] },
                                 semilla: { type: 'integer', description: 'Cambia la composición sin cambiar el estilo.' },
                                 direccion: DIRECCION_SCHEMA,
                                 fuentes: { type: 'array', items: { type: 'string' }, description: 'Fuentes a listar en fuentes.txt.' },

@@ -102,6 +102,9 @@ Con `borrador_instagram: true` cada pieza queda en la bandeja de `mcp-instagram`
 - Los archivos solo se escriben dentro de la carpeta de salida; los nombres se normalizan.
 - Una sola sesión de Chrome a la vez (las llamadas se encolan). Cuenta unos 4–12 s por pieza.
 - Solo modo **Redes**. Revista, fanzine e infografía siguen siendo de la app.
-- No descarga ni inserta fotos: las piezas salen con la composición y el texto; las fotos las pones tú en el editor (`proyecto.json`).
+- No busca ni descarga fotos. El banco de la app trae fotos de archivo que casi nunca tienen que ver con el tema, así que por defecto (`fotos: "abstracto"`) se sustituyen por composiciones geométricas en el color de acento. Con `fotos: "banco"` se dejan las del banco. Las fotos propias se ponen después en el editor (`proyecto.json`).
+- Las placas sueltas (`placas: 1`) usan una plantilla horizontal que deja mucho blanco en un formato 4:5, y la cita larga cabe en la bajada, no en el titular. Para piezas con más peso visual usa un mini-carrusel de 3 a 5 placas.
+- Si el texto no trae citas, la placa de cita del carrusel repite la bajada con la autoría «Dirección editorial»: revisa esa placa.
+- Los datos «Etiqueta: valor» del texto alimentan las tarjetas de cifras y el gráfico; si no los pones, el motor intenta sacarlos de las frases y las etiquetas salen peores.
 - El revisor mide la composición, no verifica hechos: **revisa los datos antes de publicar**.
 - Respeta la licencia del contenido que uses como fuente.

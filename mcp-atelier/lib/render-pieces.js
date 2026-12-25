@@ -41,7 +41,7 @@ function normalizePiece(raw, i, defaults = {}) {
     const first = texto.split('\n').find(l => l.trim()) || '';
     const titulo = String(p.titulo || first).trim().slice(0, 120);
     const id = slug(p.id || `${String(i + 1).padStart(2, '0')}-${titulo}`);
-    return { id, titulo, texto, formato, placas, propuesta: p.propuesta === undefined ? null : parseInt(p.propuesta, 10), semilla: parseInt(p.semilla, 10) || 0, direccion, fuentes: Array.isArray(p.fuentes) ? p.fuentes.map(String).slice(0, 12) : [], leyenda: String(p.leyenda || '').slice(0, 2200) };
+    return { id, titulo, texto, formato, placas, propuesta: p.propuesta === undefined ? null : parseInt(p.propuesta, 10), semilla: parseInt(p.semilla, 10) || 0, direccion, fotos: p.fotos === 'banco' ? 'banco' : (defaults.fotos === 'banco' ? 'banco' : 'abstracto'), fuentes: Array.isArray(p.fuentes) ? p.fuentes.map(String).slice(0, 12) : [], leyenda: String(p.leyenda || '').slice(0, 2200) };
 }
 
 // ---- Código que corre DENTRO de la página (se serializa: no puede usar nada de Node) ------------------------------
@@ -69,6 +69,35 @@ async function atelierRenderPiece(p, fmts) {
     if (!applySelectedArtDirectionToEditor()) return { ok: false, error: 'No se pudo aplicar la dirección artística a esta pieza.' };
     await wait(1500);
     if (!socialActive()) return { ok: false, error: 'La aplicación no quedó en modo Redes.' };
+    // Las fotos del banco no tienen relación con el tema de la pieza: por defecto se sustituyen por composiciones geométricas
+    // en el color de acento (neutras y coherentes con un estilo suizo). Con fotos:'banco' se dejan las del banco.
+    if (p.fotos !== 'banco') {
+        const accent = (cur && cur.palette && cur.palette.accentColor) || '#2563eb';
+        const shapes = [
+            (g) => { g.fillStyle = accent; g.beginPath(); g.arc(520, 600, 430, 0, Math.PI * 2); g.fill(); g.fillStyle = '#111'; g.fillRect(980, 170, 450, 860); },
+            (g) => { g.fillStyle = accent; g.fillRect(0, 0, 760, 1200); g.fillStyle = '#111'; g.beginPath(); g.arc(1080, 600, 330, 0, Math.PI * 2); g.fill(); },
+            (g) => { g.fillStyle = '#111'; g.fillRect(140, 140, 1320, 120); g.fillStyle = accent; g.fillRect(140, 330, 780, 730); g.fillStyle = '#111'; g.fillRect(1010, 330, 450, 730); }
+        ];
+        const urls = shapes.map((draw) => {
+            const cv = document.createElement('canvas'); cv.width = 1600; cv.height = 1200;
+            const g = cv.getContext('2d'); g.fillStyle = '#f4f4f5'; g.fillRect(0, 0, 1600, 1200); draw(g);
+            return cv.toDataURL('image/jpeg', 0.92);
+        });
+        let n = 0;
+        for (const page of bankPageKeys()) {
+            for (const key of PHOTO_KEYS) {
+                const mod = pageData(page).modules[key];
+                if (!mod || mod.locked || !isReplaceablePhoto(mod)) continue;
+                mod.url = urls[n++ % urls.length];
+                delete mod.bankId; delete mod.credit;
+                mod.caption = '';
+            }
+        }
+        saveStateToLocalStorage();
+        renderA4Page();
+        if (typeof renderImageCredits === 'function') renderImageCredits();
+        await wait(400);
+    }
     const count = state.social.count;
     const sobrante = (adState.textFlow && adState.textFlow.leftoverChars) || 0;
     if (sobrante > 0) aviso.push(`Sobran ${sobrante} caracteres de texto que no caben en las ${count} placas.`);
@@ -110,7 +139,7 @@ async function crearPiezas(args, deps = {}) {
     const rawPieces = Array.isArray(args.piezas) ? args.piezas : [];
     if (!rawPieces.length) throw new Error('«piezas» debe traer al menos una pieza.');
     if (rawPieces.length > 14) throw new Error('Máximo 14 piezas por llamada (usa varias llamadas para más).');
-    const defaults = { formato: args.formato, placas: args.placas, direccion: args.direccion };
+    const defaults = { formato: args.formato, placas: args.placas, direccion: args.direccion, fotos: args.fotos };
     const pieces = rawPieces.map((p, i) => normalizePiece(p, i, defaults));
     const ids = new Set();
     pieces.forEach(p => { let id = p.id, n = 2; while (ids.has(id)) id = `${p.id}-${n++}`; p.id = id; ids.add(id); });

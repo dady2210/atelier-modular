@@ -271,7 +271,7 @@
         for (const rawLine of lines) {
             const line = rawLine.trim().replace(/^[-•*]\s+/, '');
             if (!line || line.length > 90) continue;
-            const m = line.match(/^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9][A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s/().-]{1,36}?)\s*[:=]\s*(\d+(?:[.,]\d+)?)\s*(%|km|mm|px|h|días|años|millones|pts|M|k|x|°C|t|MW|GW)?\b/i);
+            const m = line.match(/^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9][A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s/().-]{1,36}?)\s*[:=]\s*(\d+(?:[.,]\d+)?)\s*(%|km|mm|px|h|días|años|millones|pts|M|k|x|°C|t|MW|GW)?(?!\w)/i);
             if (!m) continue;
             const label = m[1].trim();
             if (/^(?:18|19|20)\d{2}$/.test(label)) continue; // años van a cronología
@@ -372,6 +372,9 @@
         for (const w of aw) { if (NUM_STOP.has(foldText(w)) || /(?:ó|aron|ieron|ió|ía|aba|ado|ido)$/i.test(w) || take.length >= 3) break; take.push(w); }
         let label = take.join(' ');
         const afterLabel = label;
+        // Línea de datos «Etiqueta: valor»: la etiqueta es lo que hay antes de los dos puntos.
+        const dataLine = text.slice(Math.max(0, start - 60), start).match(/(?:^|\n)([^\n.;()]{3,50}?):\s*$/);
+        if (dataLine) return dataLine[1].trim();
         if (label.length < 4 || /^(?:total|restante|resto)$/i.test(label)) {
             const isVerbish = (w) => /(?:ó|aron|ieron|ió|ía|aba|ado|ido|ando|endo|gana|apenas|casi|solo|sólo|aproximadamente)$/i.test(w);
             const bw = words(text.slice(Math.max(0, start - 60), start).split(/[.,;:()\n]/).pop());
@@ -442,7 +445,8 @@
                 const v = `${c.value}${c.unit ? ' ' + c.unit : ''}`;
                 if (!seen.has(v)) {
                     seen.add(v);
-                    metrics.push({ value: v.slice(0, 18), label: c.label.slice(0, 24), delta: 'SERIE' });
+                    const lab = c.label.length <= 28 ? c.label : c.label.slice(0, 28).replace(/\s+\S*$/, '');
+                    metrics.push({ value: v.slice(0, 18), label: lab, delta: 'SERIE' });
                 }
             });
         }
@@ -454,7 +458,7 @@
         const base = metrics.filter(m => !weak(m) || !rich.some(r => r.value === m.value));
         const merged = base.map((m, i) => ({ ...m, score: unitScore(m.value), pos: i * 1e6 }));
         // Misma cifra escrita distinto («0.435» de una serie, «0,435» del texto): cuenta una vez, con la etiqueta que el autor dio.
-        const numKey = (v) => String(v).replace(/\s+/g, '').replace(',', '.').toLowerCase();
+        const numKey = (v) => String(v).replace(/\s+/g, '').replace(',', '.').replace(/%$/, '').toLowerCase();
         rich.forEach(r => { if (!merged.some(m => numKey(m.value) === numKey(r.value))) merged.push(r); });
         if (rich.length) {
             merged.sort((a, b) => b.score - a.score || a.pos - b.pos);
