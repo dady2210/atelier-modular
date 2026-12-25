@@ -512,7 +512,6 @@
         bands.push({ id: 'bot-rule', x: 18, y: botLineY, w: totalW - 36, h: 1, tone: 'ink', opacity: 0.24 });
 
         if (st === 'swiss_flow') {
-            bands.push({ id: 'mid-hairline', x: gridX, y: midSeamY, w: totalW - gridX * 2, h: 1, tone: 'ink', opacity: 0.14 });
             seams.forEach((sx, idx) => {
                 bands.push({ id: `tick-${idx}`, x: sx - 12, y: topLineY - 2, w: 24, h: 5, tone: 'accent', opacity: 0.85 });
             });
@@ -522,7 +521,8 @@
                 }
             }
         } else if (st === 'editorial_ribbon') {
-            const ry = k === 'carousel' ? midSeamY - 2 : ins.top - 5;
+            // La cinta va junto al filete superior: a media placa cruzaría titulares, fotos y gráficos.
+            const ry = k === 'carousel' ? topLineY + 8 : ins.top - 5;
             bands.push({ id: 'ribbon-tint', x: 0, y: ry - 12, w: totalW, h: 28, tone: 'accent', opacity: 0.08 });
             bands.push({ id: 'ribbon-bar', x: 0, y: ry, w: totalW, h: 4, tone: 'accent', opacity: 0.85 });
             seams.forEach((sx, idx) => {

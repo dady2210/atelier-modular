@@ -255,6 +255,7 @@ function rebuildPreviewSpec() {
         mode: input.mode,
         pageCount: input.pageCount,
         paperFormat: input.paperFormat,
+        seed: adState.compSeed === undefined ? null : adState.compSeed, // semilla de composición (la fija quien automatiza; null = la derivada del texto)
         ctx: typeof projectCtx === 'function' ? projectCtx() : {}
     });
     adState.lastSpec = res.ok ? res.spec : null;

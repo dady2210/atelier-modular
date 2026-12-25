@@ -252,6 +252,14 @@
         return { bridgeOverrides: overrides, seams };
     }
 
+    /** Sin fotos puente: todas las costuras ocultas (cada placa lleva su propia composición completa). */
+    function noCarouselBridges(count) {
+        const n = clamp(parseInt(count, 10) || 1, 1, 10);
+        const overrides = {};
+        for (let i = 0; i < n - 1; i++) overrides[`bridge-${i}`] = { hidden: true };
+        return { bridgeOverrides: overrides, seams: [] };
+    }
+
     /** Zonas (campos de retícula) que ocupa la foto puente en cada placa, para que la composición las respete. */
     function carouselZones(count, bridgeOverrides, kind = 'carousel') {
         const n = clamp(parseInt(count, 10) || 1, 1, 10);
@@ -281,12 +289,13 @@
     // ---- Plan completo -----------------------------------------------------------------------------------------------
     /**
      * Plan de continuidad de una publicación.
-     * opts: { plan, mode, paperFormat, accent, density, labels, socialKind }
+     * opts: { plan, mode, paperFormat, accent, density, labels, socialKind, noBridges }
      * Devuelve { arc, tensions, folios[], motifs[], spreadBridges[], spreadElements: {pageIndex: [ElementSpec]}, carousel, transitions }.
      */
     function planContinuity(opts = {}) {
         const rawPlan = Array.isArray(opts.plan) && opts.plan.length ? opts.plan : [{ page: 1, role: 'cover' }];
-        const rest = ensureRestPages(rawPlan);
+        // En Redes una placa de «descanso» es una placa casi vacía que se desliza sin leer: no se fuerza.
+        const rest = opts.mode === 'social' ? { plan: rawPlan.map(e => Object.assign({}, e)), changed: [] } : ensureRestPages(rawPlan);
         const plan = rest.plan;
         const mode = opts.mode || 'magazine';
         const total = plan.length;
@@ -302,7 +311,7 @@
             (spreadElements[b.right] = spreadElements[b.right] || []).push(pair.right);
         });
         const carousel = (mode === 'social' && (opts.socialKind || 'carousel') === 'carousel' && total >= 2)
-            ? Object.assign(planCarouselBridges(total, tensions), {})
+            ? Object.assign(opts.noBridges ? noCarouselBridges(total) : planCarouselBridges(total, tensions), {})
             : null;
         if (carousel) carousel.zones = carouselZones(total, carousel.bridgeOverrides, 'carousel');
         return { mode, total, plan, restInserted: rest.changed, arc, tensions, folios, motifs, spreadBridges, spreadElements, carousel, transitions: buildTransitions(arc, { labels: opts.labels }) };
@@ -335,7 +344,7 @@
         // 2. Identidad común: motivo y folio presentes
         const expect = Object.assign({ motif: true, folio: true }, ctx.expect || {});
         const withMotif = list.filter(p => kindsOf(p).includes('shape')).length;
-        if (expect.motif) add('motif', 'Motivo geométrico recurrente', withMotif >= Math.ceil(n * 0.6), withMotif, `${withMotif}/${n} páginas llevan el motivo`);
+        if (expect.motif) add('motif', 'Motivo geométrico recurrente', withMotif >= Math.ceil(n * (ctx.mode === 'social' ? 0.4 : 0.6)), withMotif, `${withMotif}/${n} páginas llevan el motivo`);
         const folioNeeded = n - 1;
         const withFolio = list.filter((p, i) => i > 0 && kindsOf(p).includes('folio')).length;
         if (expect.folio) add('folio', 'Sistema de folios', withFolio >= Math.ceil(folioNeeded * 0.8), withFolio, `${withFolio}/${folioNeeded} páginas interiores con folio`);
@@ -353,7 +362,7 @@
         const range = Math.max(...tensions) - Math.min(...tensions);
         add('tension', 'Curva de tensión con contraste', range >= 0.35, round2(range), `Rango de tensión ${round2(range)}`);
         const restCount = list.filter(p => p.role === 'rest').length;
-        add('rest', 'Páginas de descanso', n < 6 || restCount >= (n >= 10 ? 2 : 1), restCount, n < 6 ? 'Publicación corta' : `${restCount} página(s) de descanso visual`);
+        add('rest', 'Páginas de descanso', n < 6 || ctx.mode === 'social' || restCount >= (n >= 10 ? 2 : 1), restCount, n < 6 ? 'Publicación corta' : `${restCount} página(s) de descanso visual`);
         let longestSameDensity = 1, run = 1;
         for (let i = 1; i < n; i++) { run = list[i].density && list[i].density === list[i - 1].density ? run + 1 : 1; longestSameDensity = Math.max(longestSameDensity, run); }
         add('densityRun', 'Densidad alternada', longestSameDensity <= 3, longestSameDensity, `Racha máxima de la misma densidad: ${longestSameDensity}`);

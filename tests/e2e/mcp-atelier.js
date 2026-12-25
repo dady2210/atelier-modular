@@ -47,7 +47,7 @@ const CARRUSEL = [
         const init = await rpc('initialize', { protocolVersion: '2025-03-26' });
         check('el servidor real responde a initialize por stdio', !!init.result && init.result.serverInfo.name === 'atelier-produccion-mcp', JSON.stringify(init));
         const list = await rpc('tools/list', {});
-        check('anuncia leer_feed, analizar y crear_piezas', list.result.tools.map(t => t.name).join() === 'leer_feed,analizar,crear_piezas');
+        check('anuncia las 5 herramientas', list.result.tools.map(t => t.name).join() === 'leer_feed,analizar,guardar_marca,leer_marca,crear_piezas');
 
         const res = await rpc('tools/call', {
             name: 'crear_piezas',
@@ -96,6 +96,37 @@ const CARRUSEL = [
             const s = pngSize(path.join(b.carpeta, b.archivos.find(f => f.endsWith('.png'))));
             check('la placa suelta en formato historia mide 1080×1920', s.w === 1080 && s.h === 1920 && b.placas === 1, JSON.stringify(s));
         } else check('la placa suelta se creó', false, JSON.stringify(b));
+
+        // Marca, respaldo de cada dato, imagen propia y salida solo JPG.
+        if (a && a.ok) {
+            const propia = path.join(a.carpeta, a.archivos.find(f => f.endsWith('.png')));
+            const res3 = await rpc('tools/call', {
+                name: 'crear_piezas',
+                arguments: {
+                    carpeta: 'semana-prueba-b', salida: 'jpg', marca: { nombre: 'Taller Sur', hashtags: ['sur'], acento: '#aa00ff' },
+                    piezas: [{
+                        id: 'p-datos', placas: 2, leyenda: 'Hola',
+                        texto: 'El 88% usa IA\nDato central del estudio anual.\n\nEl 88% de los estudios usa IA según la encuesta anual y el 12% no.\n\nFuente: Estudio X',
+                        respaldo: [{ dato: '88%', fuente: 'Estudio X', url: 'https://example.com/e', evidencia: 'Nearly nine in ten (88%) of studios use AI tools.' }],
+                        imagenes: [{ ruta: propia, credito: 'Propia', licencia: 'CC0' }]
+                    }]
+                }
+            });
+            const r3 = JSON.parse(res3.result.content[0].text);
+            const c = r3.piezas && r3.piezas[0];
+            check('con marca, respaldo e imagen propia la pieza sale ok', r3.ok === true && c && c.ok, JSON.stringify(r3).slice(0, 400));
+            if (c && c.ok) {
+                check('salida «jpg» no deja PNG pero sí JPG', !c.archivos.some(f => f.endsWith('.png')) && c.archivos.filter(f => f.endsWith('.jpg')).length === 2, c.archivos.join());
+                check('el registro de verificación marca el 88% como respaldado y el 12% sin respaldo', c.verificacion.respaldadas >= 1 && c.verificacion.sinRespaldo >= 1 && c.listoParaPublicar === false, JSON.stringify(c.verificacion));
+                const html = fs.readFileSync(r3.hojaDeRevision, 'utf8');
+                check('hay hoja de revisión con la pieza, su estado y sus imágenes', /p-datos/.test(html) && /Respaldada/.test(html) && /Sin respaldo/.test(html) && /01-hook\.jpg|01-hero\.jpg/.test(html), html.slice(0, 200));
+                check('la leyenda lleva los hashtags de la marca', /#sur/.test(fs.readFileSync(path.join(c.carpeta, 'leyenda.txt'), 'utf8')));
+                check('fuentes.txt incluye el crédito de la imagen propia', /Imagen: Propia — CC0/.test(fs.readFileSync(path.join(c.carpeta, 'fuentes.txt'), 'utf8')));
+                check('la cabecera de las placas lleva el nombre de la marca', /TALLER SUR/i.test(fs.readFileSync(path.join(c.carpeta, 'proyecto.json'), 'utf8')));
+            }
+            const bad = await rpc('tools/call', { name: 'crear_piezas', arguments: { piezas: [{ texto: 'x'.repeat(50), imagenes: [path.join(out, 'no-existe.png')] }] } });
+            check('una imagen inexistente falla con un mensaje claro', bad.result.isError === true && /no existe la imagen/.test(bad.result.content[0].text), bad.result.content[0].text.slice(0, 200));
+        }
 
         const esc = await rpc('tools/call', { name: 'crear_piezas', arguments: { carpeta: '../../fuera', piezas: [{ texto: 'x'.repeat(50) }] } });
         check('una carpeta que intenta salir de la zona de salida se rechaza', esc.result.isError === true && /sin rutas|zona/.test(esc.result.content[0].text), esc.result.content[0].text);

@@ -4,6 +4,7 @@ const path = require('node:path');
 const Feed = require('../../js/lib/feed.js');
 const adm = require('../../js/lib/art-director.js');
 const { crearPiezas, FORMATOS, CAMPOS_DIRECCION } = require('./render-pieces.js');
+const brandLib = require('./brand.js');
 
 const MAX_FEED_BYTES = 3 * 1024 * 1024;
 
@@ -48,7 +49,22 @@ const DIRECCION_SCHEMA = {
     additionalProperties: false
 };
 
-function createTools({ fetchImpl = fetch, render = crearPiezas, outBase, saveDraftFn } = {}) {
+const MARCA_SCHEMA = {
+    type: 'object',
+    description: 'Kit de marca para toda la llamada (si falta, se usa el guardado con guardar_marca). Define estilo, nombre en la cabecera, firma y hashtags de la leyenda.',
+    properties: {
+        nombre: { type: 'string', description: 'Nombre que sale en la cabecera de cada placa.' },
+        handle: { type: 'string' },
+        escuela: DIRECCION_SCHEMA.properties.escuela, tipografia: DIRECCION_SCHEMA.properties.tipografia, papel: DIRECCION_SCHEMA.properties.papel,
+        acento: DIRECCION_SCHEMA.properties.acento, densidad: DIRECCION_SCHEMA.properties.densidad, capitular: DIRECCION_SCHEMA.properties.capitular,
+        fotos: { type: 'string', enum: ['abstracto', 'banco'] },
+        firma_leyenda: { type: 'string', description: 'Texto fijo al final de cada leyenda.' },
+        hashtags: { type: 'array', items: { type: 'string' }, maxItems: 12 }
+    },
+    additionalProperties: false
+};
+
+function createTools({ fetchImpl = fetch, render = crearPiezas, outBase, saveDraftFn, brandFile } = {}) {
     let busy = Promise.resolve();
 
     return [
@@ -116,6 +132,23 @@ function createTools({ fetchImpl = fetch, render = crearPiezas, outBase, saveDra
             }
         },
         {
+            name: 'guardar_marca',
+            description: 'Guarda el kit de marca (estilo, nombre de cabecera, firma y hashtags de la leyenda) para que crear_piezas lo aplique siempre. Se guarda en marca.json en la carpeta del proyecto.',
+            inputSchema: Object.assign({}, MARCA_SCHEMA, { required: ['nombre'] }),
+            async run(args) {
+                const brand = brandLib.saveBrand(args, brandFile);
+                return { ok: true, marca: brand, archivo: brandFile || brandLib.BRAND_FILE };
+            }
+        },
+        {
+            name: 'leer_marca',
+            description: 'Devuelve el kit de marca guardado (o null si no hay).',
+            inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+            async run() {
+                return { ok: true, marca: brandLib.loadBrand(brandFile || undefined) };
+            }
+        },
+        {
             name: 'crear_piezas',
             description: 'Compone y exporta piezas de Redes (carruseles o placas sueltas) con el motor de Atelier Modular, usando la propia app en Chrome sin pantalla. Por pieza deja en la carpeta: PNG y/o JPG por placa (1080 px de ancho), proyecto.json (reabrible en el editor), fuentes.txt y, si hay leyenda, leyenda.txt. Pasa por el revisor de calidad y devuelve su puntaje, lo que sobra de texto y avisos. TEXTO de cada pieza: primera línea titular, segunda la bajada, párrafos separados por línea en blanco, datos como «Etiqueta: valor» (una por línea), citas como «texto» — AUTORÍA y «Fuente: Medio, título» al final. Una pieza = una sola placa si placas=1.',
             inputSchema: {
@@ -125,8 +158,10 @@ function createTools({ fetchImpl = fetch, render = crearPiezas, outBase, saveDra
                     formato: { type: 'string', enum: Object.keys(FORMATOS), description: 'Formato por defecto de todas las piezas. Por defecto ig_portrait.' },
                     placas: { type: 'integer', minimum: 1, maximum: 10, description: 'Placas por defecto (1–10). Por defecto 8.' },
                     direccion: DIRECCION_SCHEMA,
+                    marca: MARCA_SCHEMA,
                     fotos: { type: 'string', enum: ['abstracto', 'banco'], description: 'Las fotos del banco de la app no suelen tener relación con el tema: por defecto («abstracto») se sustituyen por composiciones geométricas en el color de acento. «banco» deja las fotos del banco.' },
                     salida: { type: 'string', enum: ['png', 'jpg', 'ambos'], description: 'Instagram exige JPG; por defecto ambos.' },
+                    intentos: { type: 'integer', minimum: 1, maximum: 8, description: 'Autocorrección: si una pieza sale con placas medio vacías o texto que sobra, se prueban hasta N semillas de composición (otra elección de plantillas con la misma propuesta) y se conserva la mejor. Por defecto 6; 1 la desactiva.' },
                     borrador_instagram: { type: 'boolean', description: 'Si es true, guarda cada pieza JPG como borrador en mcp-instagram/outbox para publicarla después con instagram_publish_draft (no publica nada).' },
                     piezas: {
                         type: 'array', minItems: 1, maxItems: 14,
@@ -140,9 +175,27 @@ function createTools({ fetchImpl = fetch, render = crearPiezas, outBase, saveDra
                                 placas: { type: 'integer', minimum: 1, maximum: 10 },
                                 propuesta: { type: 'integer', minimum: 0, maximum: 2, description: 'Cuál de las 3 direcciones usar; si falta, la elige el motor.' },
                                 fotos: { type: 'string', enum: ['abstracto', 'banco'] },
+                                figura: { type: 'string', enum: ['reticula', 'tipografia', 'ia', 'proceso', 'jerarquia', 'color', 'marca', 'texto'], description: 'Fuerza el motivo de las figuras de toda la pieza. Si falta, cada placa elige la figura según lo que dice.' },
                                 semilla: { type: 'integer', description: 'Cambia la composición sin cambiar el estilo.' },
                                 direccion: DIRECCION_SCHEMA,
                                 fuentes: { type: 'array', items: { type: 'string' }, description: 'Fuentes a listar en fuentes.txt.' },
+                                respaldo: {
+                                    type: 'array', maxItems: 60,
+                                    description: 'Prueba de cada cifra y cita que publica la pieza. Por cada dato: la fuente y la frase textual (en su idioma original) donde aparece. Sin esto la hoja de revisión marca el dato «sin respaldo».',
+                                    items: {
+                                        type: 'object',
+                                        properties: {
+                                            dato: { type: 'string', description: 'La cifra tal como sale en la pieza (ej. «88%») o el comienzo de la cita.' },
+                                            fuente: { type: 'string', description: 'Medio o informe.' },
+                                            url: { type: 'string', description: 'Enlace http(s) a la fuente.' },
+                                            evidencia: { type: 'string', description: 'Frase textual de la fuente que contiene el dato (hasta 600 caracteres).' },
+                                            traduccion: { type: 'boolean', description: 'true si la cita publicada es una traducción de la evidencia.' }
+                                        },
+                                        required: ['dato', 'evidencia'],
+                                        additionalProperties: false
+                                    }
+                                },
+                                imagenes: { type: 'array', maxItems: 6, description: 'Imágenes propias (archivos png/jpg/webp de hasta 6 MB) que sustituyen a las fotos del banco, con su crédito y licencia.', items: { type: 'object', properties: { ruta: { type: 'string' }, credito: { type: 'string' }, licencia: { type: 'string' } }, required: ['ruta'], additionalProperties: false } },
                                 leyenda: { type: 'string', description: 'Texto del post (hasta 2200 caracteres).' }
                             },
                             required: ['texto'],
@@ -155,7 +208,7 @@ function createTools({ fetchImpl = fetch, render = crearPiezas, outBase, saveDra
             },
             async run(args) {
                 // Una sola sesión de Chrome a la vez: las llamadas se encolan.
-                const job = busy.then(() => render(args, { outBase, saveDraft: saveDraftFn }));
+                const job = busy.then(() => render(args, { outBase, saveDraft: saveDraftFn, ...(brandFile ? { marca: brandLib.loadBrand(brandFile) } : {}) }));
                 busy = job.catch(() => {});
                 return job;
             }

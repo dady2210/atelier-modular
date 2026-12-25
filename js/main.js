@@ -96,6 +96,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof setupFreePhotoDrop === 'function') setupFreePhotoDrop();
     saveNow(); // primera entrada del historial = estado de partida
     hydrateDocumentImages();
-    if (typeof initProjectStorage === 'function') initProjectStorage();
+    // La entrega desde la hoja de revisión espera a que el almacenamiento restaure su autoguardado: si no, lo pisaría.
+    Promise.resolve(typeof initProjectStorage === 'function' ? initProjectStorage() : null)
+        .catch(() => { /* sin almacenamiento persistente */ })
+        .then(() => { if (typeof setupReviewHandoff === 'function') setupReviewHandoff(); });
     if (hasSaved) showToast("Sesión restaurada");
 });

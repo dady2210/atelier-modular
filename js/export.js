@@ -367,22 +367,47 @@ function handleProjectImport(event) {
             return;
         }
 
-        const result = sanitizeProject(parsed, projectCtx());
-        if (!result.ok) {
-            showToast(result.warnings[0] || "Archivo JSON no compatible");
-            return;
-        }
-        if (result.warnings.length) console.warn('Campos descartados al importar:', result.warnings);
-
-        mergeIntoState(result.state);
-        applyAllFromState();
-        if (typeof hydrateDocumentImages === 'function') hydrateDocumentImages();
-        saveStateToLocalStorage();
-        showToast(result.warnings.length
-            ? `Proyecto importado (${result.warnings.length} campo(s) descartado(s))`
-            : "Proyecto importado exitosamente");
+        importProjectObject(parsed);
     };
     reader.readAsText(file);
+}
+
+/** Valida un proyecto ya leído y lo carga en el editor. Sirve al importador de archivos y a la hoja de revisión del MCP. */
+function importProjectObject(parsed) {
+    const result = sanitizeProject(parsed, projectCtx());
+    if (!result.ok) {
+        showToast(result.warnings[0] || "Archivo JSON no compatible");
+        return false;
+    }
+    if (result.warnings.length) console.warn('Campos descartados al importar:', result.warnings);
+
+    mergeIntoState(result.state);
+    applyAllFromState();
+    if (typeof hydrateDocumentImages === 'function') hydrateDocumentImages();
+    saveStateToLocalStorage();
+    if (typeof saveNow === 'function') saveNow(); // queda en el historial: Ctrl+Z vuelve a lo que había
+    showToast(result.warnings.length
+        ? `Proyecto importado (${result.warnings.length} campo(s) descartado(s))`
+        : "Proyecto importado exitosamente");
+    return true;
+}
+
+/**
+ * Entrega desde la hoja de revisión (revision.html del MCP): la hoja abre Atelier con ?abrir=revision, Atelier avisa que está
+ * listo y la hoja le manda el proyecto. Solo se acepta de la ventana que nos abrió y tras confirmarlo, porque reemplaza el trabajo abierto.
+ */
+function setupReviewHandoff() {
+    if (!window.opener || window.opener === window) return;
+    if (new URLSearchParams(location.search).get('abrir') !== 'revision') return;
+    window.addEventListener('message', (ev) => {
+        if (ev.source !== window.opener) return;
+        const d = ev.data;
+        if (!d || d.type !== 'atelier-proyecto' || !d.proyecto || typeof d.proyecto !== 'object') return;
+        const nombre = String(d.nombre || 'la pieza').slice(0, 80);
+        if (!window.confirm(`¿Abrir «${nombre}» desde la hoja de revisión?\n\nReemplaza lo que tienes abierto (Ctrl+Z lo recupera).`)) return;
+        importProjectObject(d.proyecto);
+    });
+    try { window.opener.postMessage({ type: 'atelier-listo' }, '*'); } catch (e) { /* la hoja ya no está */ }
 }
 
 function triggerPrint() {

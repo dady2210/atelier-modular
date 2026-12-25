@@ -258,7 +258,7 @@
             seen.add(key);
             quotes.push({
                 text: `«${text}»`,
-                author: (m[2] ? m[2].trim().replace(/[.,;:]+$/, '').toUpperCase() : 'FUENTE EDITORIAL')
+                author: (m[2] ? m[2].trim().replace(/[.,;:]+$/, '').toUpperCase() : '')
             });
         }
         return quotes;
@@ -442,10 +442,10 @@
         }
         if (metrics.length < 3 && comparisons.length) {
             comparisons.slice(0, 3 - metrics.length).forEach(c => {
-                const v = `${c.value}${c.unit ? ' ' + c.unit : ''}`;
+                const v = c.unit === '%' ? `${String(c.value).replace('.', ',')}%` : `${c.value}${c.unit ? ' ' + c.unit : ''}`;
                 if (!seen.has(v)) {
                     seen.add(v);
-                    const lab = c.label.length <= 28 ? c.label : c.label.slice(0, 28).replace(/\s+\S*$/, '');
+                    const lab = c.label.length <= 28 ? c.label : c.label.slice(0, 28).replace(/\s+\S*$/, '').replace(/(?:\s+(?:para|de|del|que|la|el|los|las|en|con|y|a|por|un|una))+$/i, '');
                     metrics.push({ value: v.slice(0, 18), label: lab, delta: 'SERIE' });
                 }
             });
@@ -547,10 +547,26 @@
         const title = explicitTitle
             || (flatLines.length && flatLines[0].length <= 96 ? flatLines[0].replace(/[.:]+$/, '') : '')
             || (topic ? topic.toUpperCase() : 'PUBLICACIÓN EDITORIAL');
+        // Si el titular y la bajada vienen en líneas seguidas, el separador de párrafos puede dejarlos pegados («Titular La bajada…»):
+        // se separa el titular de la primera sección para que no se repita dentro del cuerpo.
+        // La primera línea, si es el titular y tiene longitud de párrafo, no es una sección de cuerpo.
+        if (sections.length > 1 && flatLines[0] && foldText(sections[0]) === foldText(flatLines[0].replace(/[.:]+$/, ''))) sections.shift();
+        if (sections.length) {
+            // El titular puede ser el escrito aparte (título del formulario) o la primera línea del texto: se quita el más largo que coincida.
+            const heads = [title, flatLines[0] && flatLines[0].replace(/[.:]+$/, '')].filter(Boolean).sort((x, y) => y.length - x.length);
+            const head = heads.find(h => sections[0].startsWith(h) && sections[0].length > h.length + 12);
+            if (head) {
+                const rest = sections[0].slice(head.length).replace(/^[\s.:–-]+/, '');
+                if (rest.length >= 28) sections[0] = rest;
+            }
+        }
         const subtitle = explicitSubtitle
             || (() => {
                 const own = sections.find(s => foldText(s) !== foldText(title) && !foldText(s).startsWith(foldText(title)));
-                return own ? (own.match(/^[^.!?]+[.!?]/) || [own.slice(0, 140)])[0].trim() : '';
+                if (!own) return '';
+                // Las abreviaturas («EE. UU.», «jun. 2026», iniciales) no cierran la primera frase.
+                const guarded = own.replace(/\b(?:EE\. ?UU\.|Sr\.|Sra\.|Srta\.|Dr\.|Dra\.|Lic\.|Ing\.|Prof\.|núm\.|pág\.|ej\.|aprox\.|vs\.|p\. ?ej\.)|\b[A-ZÁÉÍÓÚÑ]\.(?= ?[A-ZÁÉÍÓÚÑ]\.?)|\b(?:ene|feb|mar|abr|jun|jul|ago|sep|sept|oct|nov|dic)\.(?= ?\d)/gi, (m) => m.replace(/\./g, '\u0001'));
+                return ((guarded.match(/^[^.!?]+[.!?]/) || [guarded.slice(0, 140)])[0]).replace(/\u0001/g, '.').trim();
             })()
             || `Exploración editorial sobre ${topic || title}.`;
 
@@ -648,13 +664,14 @@
 
     function buildPageBehaviorPlan(pageCount, analysis, school) {
         const n = clamp(pageCount || 1, 1, 16);
-        if (n === 1) return [{ page: 1, role: analysis.dataRichness >= 0.45 ? 'data_spread' : 'cover', intent: 'Pieza integral de impacto inmediato' }];
+        if (n === 1) return [{ page: 1, role: 'single', intent: 'Pieza integral de impacto inmediato' }];
         const pool = [];
         if (analysis.dataRichness >= 0.35 || school.id === 'scientific_atlas') pool.push('data_spread');
         pool.push('feature', 'photo_essay');
         if (analysis.quotes.length || school.id === 'classic_monograph') pool.push('quote_feature');
         if (school.id === 'riot_zine' || school.id === 'cultural_experimental') pool.push('manifesto');
-        pool.push('rest', 'editorial_mix');
+        if (analysis.mode !== 'social') pool.push('rest');
+        pool.push('editorial_mix');
 
         const plan = [];
         let lastRole = '';
@@ -664,7 +681,7 @@
             if (i === 0) role = 'cover';
             else if (i === n - 1) role = analysis.mode === 'social' ? 'closing' : 'back';
             else if (i === 1 && n >= 4) role = 'opener';
-            else if (i === n - 2 && n >= 5) role = 'closing';
+            else if (i === n - 2 && n >= 5 && analysis.mode !== 'social') role = 'closing';
             else {
                 const candidateIdx = poolCursor % pool.length;
                 role = pool[candidateIdx];
@@ -678,6 +695,7 @@
     }
 
     const ROLE_INTENTS = {
+        single: 'Placa única de impacto inmediato',
         cover: 'Portada de gancho: tesis visual dominante',
         opener: 'Apertura de capítulo e introducción narrativa',
         feature: 'Artículo principal con jerarquía editorial equilibrada',
@@ -1014,7 +1032,7 @@
                 narrative: a.narrative,
                 referenceIds: (a.referencePatterns || []).map(r => r && r.id).filter(Boolean),
                 generatedAt: opts.generatedAt || Date.now(),
-                ...(mode === 'social' ? { socialKind: pageCount === 1 ? 'story_single' : 'carousel', continuous: pageCount > 1, continuityStyle: p.continuityStyle || 'swiss_flow', ...(bridgeOverrides ? { bridgeOverrides } : {}) } : {}),
+                ...(mode === 'social' ? { socialKind: pageCount === 1 && paperFormat === 'ig_story' ? 'story_single' : 'carousel', continuous: pageCount > 1, continuityStyle: p.continuityStyle || 'swiss_flow', ...(bridgeOverrides ? { bridgeOverrides } : {}) } : {}),
                 ...(mode === 'infographic' ? { infographicFormat: paperFormat === 'a3' ? 'poster_a3' : 'poster_a4', infographicStyle: p.schoolId === 'scientific_atlas' ? 'tech_press' : 'editorial_swiss', dataPalette: p.schoolId === 'scientific_atlas' ? 'okabe_ito' : 'editorial_ink' } : {})
             },
             designSystem: {

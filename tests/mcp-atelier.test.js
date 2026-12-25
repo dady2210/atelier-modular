@@ -19,7 +19,7 @@ test('protocolo: initialize, ping, tools/list y notificaciones sin respuesta', a
     assert.ok(init.result.capabilities.tools);
     assert.deepEqual((await h.handleMessage({ jsonrpc: '2.0', id: 2, method: 'ping' })).result, {});
     const list = await h.handleMessage({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-    assert.deepEqual(list.result.tools.map(t => t.name), ['leer_feed', 'analizar', 'crear_piezas']);
+    assert.deepEqual(list.result.tools.map(t => t.name), ['leer_feed', 'analizar', 'guardar_marca', 'leer_marca', 'crear_piezas']);
     list.result.tools.forEach(t => assert.equal(t.inputSchema.type, 'object'));
     assert.equal(await h.handleMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }), null);
     assert.equal((await h.handleMessage({ jsonrpc: '2.0', id: 4, method: 'nada' })).error.code, -32601);

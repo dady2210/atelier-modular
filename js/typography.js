@@ -508,7 +508,10 @@ function fitSheet(page) {
         const box = bodyEl.parentElement;
         if (cell && box) {
             const slot = pageData(page).currentSlots.body1;
-            const canUseTwoCols = !!(slot && slot.cs >= 2 && slot.rs >= 2 && box.clientWidth >= 205);
+            // En Redes el texto es breve y se lee en el móvil: dos columnas estrechas parten cada frase y silabean casi todas las líneas,
+            // así que en Redes el cuerpo va siempre en una columna con todo el ancho de la caja.
+            const socialOn = typeof socialActive === 'function' && socialActive();
+            const canUseTwoCols = !!(slot && slot.cs >= 2 && slot.rs >= 2 && box.clientWidth >= 205 && !socialOn);
             const colSt = modStyleOf('body1', 'text');
             const colCount = colSt.columns !== undefined ? colSt.columns : (canUseTwoCols ? 2 : 1);
             const colGap = colSt.columnGap !== undefined ? colSt.columnGap : 14;

@@ -534,7 +534,7 @@
     const MAGAZINE_MIN_PAGES = 2;
     const MAGAZINE_MAX_PAGES = 16;
     const ART_DIRECTION_MODES = ['editorial', 'magazine', 'zine', 'social', 'infographic'];
-    const ART_DIRECTION_ROLES = ['cover', 'toc', 'opener', 'feature', 'photo_essay', 'data_spread', 'quote_feature', 'manifesto', 'editorial_mix', 'rest', 'closing', 'back'];
+    const ART_DIRECTION_ROLES = ['cover', 'toc', 'opener', 'feature', 'photo_essay', 'data_spread', 'quote_feature', 'manifesto', 'editorial_mix', 'rest', 'closing', 'back', 'single'];
     const SOCIAL_MODES = ['carousel', 'story_single', 'story_series', 'reel'];
     const SOCIAL_MAX_COUNT = 10;
     const SOCIAL_CONTINUITY_STYLES = ['swiss_flow', 'editorial_ribbon', 'diagonal_vanguard', 'typo_bridge'];

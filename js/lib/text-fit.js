@@ -102,10 +102,14 @@
     }
 
     // ---- Frases y recortes ---------------------------------------------------------------------------------------------
+    const ABBREVIATIONS = /\b(?:EE\. ?UU\.|Sr\.|Sra\.|Srta\.|Dr\.|Dra\.|Lic\.|Ing\.|Prof\.|núm\.|pág\.|págs\.|ej\.|aprox\.|vs\.|p\. ?ej\.|a\. ?m\.|p\. ?m\.)|\b[A-ZÁÉÍÓÚÑ]\.(?= ?[A-ZÁÉÍÓÚÑ]\.?)/g;
+    const MONTH_ABBR = /\b(?:ene|feb|mar|abr|jun|jul|ago|sep|sept|oct|nov|dic)\.(?= ?\d)/gi;
     function splitSentences(text) {
         const value = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
         if (!value) return [];
-        return (value.match(/[^.!?…]+[.!?…]+["»”)]*\s*|[^.!?…]+$/g) || [value]).map(s => s.trim()).filter(Boolean);
+        // Las abreviaturas («EE. UU.», «Dr.», «jun. 2026», iniciales) no cierran frase.
+        const guarded = value.replace(ABBREVIATIONS, (m) => m.replace(/\./g, '\u0001')).replace(MONTH_ABBR, (m) => m.replace('.', '\u0001'));
+        return (guarded.match(/[^.!?…]+[.!?…]+["»”)]*\s*|[^.!?…]+$/g) || [guarded]).map(s => s.replace(/\u0001/g, '.').trim()).filter(Boolean);
     }
 
     /** Corta en el último espacio antes de `max`, sin dejar una palabra a medias. */

@@ -35,7 +35,7 @@
 
     const DESIGN_SPEC_VERSION = 1;
     const PUBLICATION_MODES = ['editorial', 'magazine', 'zine', 'social', 'infographic'];
-    const PAGE_ROLES = ['cover', 'toc', 'opener', 'feature', 'photo_essay', 'data_spread', 'quote_feature', 'manifesto', 'editorial_mix', 'rest', 'closing', 'back'];
+    const PAGE_ROLES = ['cover', 'toc', 'opener', 'feature', 'photo_essay', 'data_spread', 'quote_feature', 'manifesto', 'editorial_mix', 'rest', 'closing', 'back', 'single'];
     const DENSITY_LEVELS = ['airy', 'balanced', 'dense', 'monumental'];
     const ELEMENT_TYPES = [...ALL_MODULE_KEYS, 'overprint'];
     const DESIGN_DECORATIVES = ['rules', 'folios', 'registration', 'tape', 'stickers', 'geometric_blocks', 'dropcap_box', 'minimal'];

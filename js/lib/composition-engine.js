@@ -53,7 +53,9 @@
 
     const ARCHETYPES = {
         cover: [
-            V('cover_classic', ['grid', 'swiss', 'classic'], { masthead: [1, 4, 1, 1], headline: [1, 4, 2, 1], heroImg: [1, 3, 3, 3], deck: [4, 1, 3, 2], colophon: [4, 1, 5, 2] }),
+            V('cover_classic', ['grid', 'swiss', 'classic'], { masthead: [1, 4, 1, 1], headline: [1, 4, 2, 1], heroImg: [1, 3, 3, 3], deck: [4, 1, 3, 2], colophon: [4, 1, 5, 2] }, {}, { notPerSlide: true }),
+            // En una placa de Redes la figura llega hasta el pie: con una fila libre debajo la portada quedaba coja.
+            V('cover_classic_tall', ['grid', 'swiss', 'classic'], { masthead: [1, 4, 1, 1], headline: [1, 4, 2, 1], heroImg: [1, 3, 3, 4], deck: [4, 1, 3, 2], colophon: [4, 1, 5, 2] }, {}, { perSlideOnly: true }),
             V('cover_bleed', ['overlay', 'photo', 'bold', 'cultural'], { heroImg: [1, 4, 1, 6], masthead: [1, 4, 1, 1], headline: [1, 4, 4, 2], deck: [1, 3, 6, 1] }, { masthead: { backdrop: 'scrim' }, headline: { backdrop: 'gradient' }, deck: { backdrop: 'gradient' } }),
             V('cover_type_giant', ['type', 'giant', 'bold', 'riot'], { masthead: [1, 4, 1, 1], headline: [1, 4, 2, 3], heroImg: [2, 3, 5, 2], deck: [1, 1, 5, 2] }),
             V('cover_split', ['asym', 'photo', 'cultural'], { heroImg: [1, 2, 1, 6], masthead: [3, 2, 1, 1], headline: [3, 2, 2, 3], deck: [3, 2, 5, 1], colophon: [3, 2, 6, 1] })
@@ -105,12 +107,35 @@
             V('back_minimal', ['airy', 'swiss', 'type'], { headline: [1, 3, 1, 2], body1: [1, 3, 3, 2], colophon: [1, 4, 6, 1] })
         ]
     };
+    // Placa única (un post suelto): composiciones verticales pensadas para llenar la hoja, no una portada de revista recortada.
+    // `needs` condiciona la variante a que el texto traiga lo que muestra (cita real, cifras), para no rellenar con nada inventado.
+    ARCHETYPES.single = [
+        V('single_statement', ['type', 'giant', 'bold', 'swiss'], { masthead: [1, 4, 1, 1], headline: [1, 4, 2, 3], deck: [1, 3, 5, 1], colophon: [1, 4, 6, 1] }),
+        V('single_hero', ['photo', 'editorial', 'bold'], { heroImg: [1, 4, 1, 3], headline: [1, 4, 4, 2], deck: [1, 3, 6, 1] }),
+        V('single_quote', ['type', 'editorial', 'classic'], { masthead: [1, 4, 1, 1], quote: [1, 4, 2, 4], colophon: [1, 4, 6, 1] }, {}, { needs: 'quote' }),
+        V('single_text', ['type', 'editorial', 'swiss'], { masthead: [1, 4, 1, 1], headline: [1, 4, 2, 2], body1: [1, 4, 4, 2], colophon: [1, 4, 6, 1] }, {}, { needs: 'body' }),
+        V('single_hero_text', ['photo', 'editorial'], { heroImg: [1, 4, 1, 3], headline: [1, 4, 4, 1], body1: [1, 4, 5, 2] }, {}, { needs: 'body' }),
+        V('single_figures', ['data', 'grid', 'bold'], { headline: [1, 4, 1, 2], deck: [1, 4, 3, 1], kpiStrip: [1, 4, 4, 1], chartPrimary: [1, 4, 5, 2] }, {}, { needs: 'figures' })
+    ];
+    // «Una idea por placa» con cuerpo corto: titular grande y una o dos líneas de texto pegadas al pie, sin cabecera ni colofón de relleno.
+    // Solo entran cuando el cuerpo de esa placa es breve (maxBody): con más texto se usan las composiciones normales de su papel.
+    ARCHETYPES.slide_short = [
+        V('slide_hero_short', ['photo', 'editorial', 'bold'], { heroImg: [1, 4, 1, 3], headline: [1, 4, 4, 2], body1: [1, 4, 6, 1] }, {}, { maxBody: 130, minHead: 18 }),
+        // Titular de una línea: la figura ocupa casi toda la placa y el titular queda justo debajo.
+        V('slide_poster_short', ['photo', 'bold', 'swiss'], { heroImg: [1, 4, 1, 4], headline: [1, 4, 5, 1], body1: [1, 4, 6, 1] }, {}, { maxBody: 130, maxHead: 17 }),
+        V('slide_split_short', ['type', 'editorial', 'swiss'], { heroImg: [1, 4, 1, 2], headline: [1, 4, 3, 3], body1: [1, 4, 6, 1] }, {}, { maxBody: 130, minHead: 36 }),
+        // Titular de 4+ líneas (≈56 caracteres): ocupa tres filas y la figura llena el resto; con menos texto quedaría un hueco en medio.
+        V('slide_type_short', ['type', 'giant', 'bold'], { headline: [1, 4, 1, 3], heroImg: [1, 4, 4, 2], body1: [1, 4, 6, 1] }, {}, { maxBody: 130, minHead: 56 }),
+        V('slide_cta_short', ['type', 'giant', 'bold'], { headline: [1, 4, 1, 3], heroImg: [1, 4, 4, 2], colophon: [1, 4, 6, 1] }, {}, { maxBody: 0, minHead: 56, last: true }),
+        V('slide_cta_band', ['photo', 'editorial', 'swiss'], { headline: [1, 4, 1, 2], heroImg: [1, 4, 3, 3], colophon: [1, 4, 6, 1] }, {}, { maxBody: 0, last: true }),
+        V('slide_band_short', ['photo', 'editorial', 'swiss'], { headline: [1, 4, 1, 2], heroImg: [1, 4, 3, 3], body1: [1, 4, 6, 1] }, {}, { maxBody: 130, minHead: 18 })
+    ];
     ARCHETYPES.editorial_mix = ARCHETYPES.feature;
     ARCHETYPES.toc = ARCHETYPES.closing;
 
     const ISSUE_BY_ROLE = {
         cover: null, opener: 'APERTURA', data_spread: 'SÍNTESIS DE DATOS', quote_feature: 'VOZ DESTACADA', manifesto: 'MANIFIESTO',
-        photo_essay: 'ENSAYO VISUAL', rest: 'PAUSA', closing: 'CIERRE', back: 'CONTRAPORTADA'
+        photo_essay: 'ENSAYO VISUAL', rest: 'PAUSA', closing: 'CIERRE', back: 'CONTRAPORTADA', single: null
     };
 
     // ---- Curva de tensión narrativa y densidad -----------------------------------------------------------------------
@@ -136,26 +161,79 @@
         return 'airy';
     }
 
+    /** «Una idea por placa»: la primera frase de la sección hace de titular y el resto, de cuerpo. */
+    function perSlideParts(section) {
+        const sec = String(section || '').replace(/\s+/g, ' ').trim();
+        const sents = fitLib && fitLib.splitSentences ? fitLib.splitSentences(sec) : (sec.match(/[^.!?]+[.!?]+/g) || [sec]);
+        const first = String(sents[0] || sec).trim();
+        if (first.length <= 80) return { head: first.replace(/[.:]+$/, ''), body: sents.slice(1).join(' ').trim() };
+        return { head: wholeWords(first, 56), body: sec };
+    }
+    /** Secciones de cuerpo: todas menos las que ya son titular o bajada. */
+    function bodySectionsOf(a) {
+        const n = (x) => String(x || '').replace(/\s+/g, ' ').trim();
+        const shown = new Set([n(a.title), n(a.subtitle)].filter(Boolean));
+        return (Array.isArray(a.sections) ? a.sections : []).filter(x => !shown.has(n(x)));
+    }
+
+    const TEXT_SLOTS = ['masthead', 'headline', 'deck', 'body1', 'quote', 'colophon', 'kpiStrip', 'chartPrimary', 'dataTimeline'];
+    /**
+     * El motivo geométrico es decoración: no puede tapar ni cruzar texto. Si choca con alguna caja con texto, se prueba el borde
+     * contrario de la hoja y, si tampoco queda libre, esa página va sin motivo.
+     */
+    function clearOfText(motif, slots, cols, rows) {
+        if (!motif || !motif.position || !motif.size) return motif;
+        const hits = (m) => {
+            const x0 = m.position.x - m.size.w / 2, x1 = m.position.x + m.size.w / 2, y0 = m.position.y - m.size.h / 2, y1 = m.position.y + m.size.h / 2;
+            return TEXT_SLOTS.some(k => {
+                const sl = slots[k];
+                if (!sl) return false;
+                const sx0 = (sl.c - 1) / cols, sx1 = (sl.c - 1 + sl.cs) / cols, sy0 = (sl.r - 1) / rows, sy1 = (sl.r - 1 + sl.rs) / rows;
+                return x0 < sx1 && sx0 < x1 && y0 < sy1 && sy0 < y1;
+            });
+        };
+        if (!hits(motif)) return motif;
+        const flipped = Object.assign({}, motif, { position: { x: motif.position.x, y: 1 - motif.position.y } });
+        return hits(flipped) ? null : flipped;
+    }
+
+    /** Recorta un titular en palabra entera (nunca «…CON U») y sin colas colgantes como «PARA» o «:». */
+    function wholeWords(text, max) {
+        let t = String(text || '').trim();
+        if (t.length > max) t = t.slice(0, max).replace(/\s+\S*$/, '') || t.slice(0, max);
+        return t.replace(/(?:[\s:,;–-]+(?:la|las|el|los|un|una|de|del|en|a|y|o|que|con|por|para|al|su|sus))+$/i, '').replace(/[\s:,;–-]+$/, '');
+    }
+
     // ---- Contenido de cada módulo ------------------------------------------------------------------------------------
     function contentFactory(analysis, proposal, pageIdx, total, role) {
         const a = analysis;
-        const folio = `PÁG. ${String(pageIdx + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+        // En Redes la propia placa ya lleva «03 / 06» y «SIGUE 04/06»: un tercer folio dentro del módulo sería numeración doble.
+        const isSoc = a.mode === 'social' || !!a.socialKind;
+        const folio = isSoc ? '' : `PÁG. ${String(pageIdx + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
         // Cabecera corrida: se corta en palabra entera, nunca a mitad («…EN EL ESTUDI»).
         const pubFull = String(a.topic || a.title || 'ATELIER').toUpperCase();
         let pub = pubFull.length <= 26 ? pubFull : (pubFull.slice(0, 26).replace(/\s+\S*$/, '') || pubFull.slice(0, 26));
         if (pub.length < pubFull.length) pub = pub.replace(/(?:\s+(?:LA|LAS|EL|LOS|UN|UNA|DE|DEL|EN|A|Y|O|QUE|CON|POR|PARA|AL|SU|SUS))+$/, '') || pub;
         const sections = Array.isArray(a.sections) ? a.sections : [];
         const quotes = Array.isArray(a.quotes) ? a.quotes : [];
-        const quoteObj = quotes.length ? quotes[pageIdx % quotes.length] : { text: `«${String(a.subtitle || a.title || '').slice(0, 120)}»`, author: 'DIRECCIÓN EDITORIAL' };
+        // Sin citas reales no se inventa una autoría: se destaca una frase del propio texto (cita de apoyo) y se deja sin firma.
+        const pullSentences = [String(a.subtitle || '')].concat(...sections.map(s => String(s).match(/[^.!?]+[.!?]+/g) || [])).map(s => s.trim()).filter(s => s.length >= 30 && s.length <= 130);
+        const pullText = pullSentences.length ? pullSentences[pageIdx % pullSentences.length] : String(a.subtitle || a.title || '').slice(0, 120);
+        const quoteObj = quotes.length ? quotes[pageIdx % quotes.length] : { text: `«${pullText.replace(/^[«"]|[»"]$/g, '')}»`, author: '' };
         let bodyTxt;
         if (sections.length) {
             const take = [];
             for (let k = 0; k < Math.min(2, sections.length); k++) take.push(sections[(pageIdx + k) % sections.length]);
             bodyTxt = take.join(' ');
         } else bodyTxt = a.rawText || `Desarrollo editorial de la página ${pageIdx + 1} centrado en ${a.topic || a.title}.`;
-        const headlineTxt = pageIdx === 0
+        // La bajada ya se muestra como tal: los titulares interiores salen de las secciones que no la repiten.
+        const subKey = String(a.subtitle || '').replace(/\s+/g, ' ').trim();
+        const headSections = subKey ? sections.filter(s => !String(s).replace(/\s+/g, ' ').trim().startsWith(subKey)) : sections;
+        const slideSec = a.perSlide && pageIdx >= 1 ? bodySectionsOf(a)[pageIdx - 1] : null;
+        const slideParts = slideSec ? perSlideParts(slideSec) : null;
+        const headlineTxt = slideParts ? slideParts.head.toUpperCase() : pageIdx === 0
             ? String(a.title || '').toUpperCase().slice(0, 68)
-            : ((sections[pageIdx - 1] && sections[pageIdx - 1].split(/[.!?]/)[0].slice(0, 56).toUpperCase())
+            : ((headSections[pageIdx - 1] && wholeWords(headSections[pageIdx - 1].split(/[.!?]/)[0], 44).toUpperCase())
                 || `${String(a.topic || 'EDICIÓN').toUpperCase().slice(0, 32)} · ${String(pageIdx + 1).padStart(2, '0')}`);
         // Si el texto declara sus fuentes («Fuente: …»), el colofón las muestra en vez de texto de relleno del concepto.
         const srcLine = a.cleanup && Array.isArray(a.cleanup.sources) && a.cleanup.sources.length ? a.cleanup.sources.slice(0, 3) : null;
@@ -176,19 +254,19 @@
             : [{ label: 'Datos', value: Math.max(20, Math.round((a.dataRichness || 0) * 100)) }, { label: 'Citas', value: Math.max(15, Math.round((a.quoteRichness || 0) * 100)) }, { label: 'Visual', value: Math.max(25, Math.round((a.visualRichness || 0) * 100)), highlight: true }];
         const issue = ISSUE_BY_ROLE[role] === undefined ? `SECCIÓN 0${pageIdx + 1}` : (ISSUE_BY_ROLE[role] || String(proposal.name || '').toUpperCase());
         return {
-            masthead: () => ({ pub, issue, date: role === 'cover' ? 'EDICIÓN ESPECIAL' : '', meta: folio }),
-            headline: () => ({ text: role === 'back' ? 'COLOFÓN & ARCHIVO' : (role === 'closing' ? 'CONCLUSIÓN' : headlineTxt) }),
-            deck: () => ({ kicker: role === 'opener' ? 'TESIS' : (() => { const k = String(proposal.editorialStyle || 'EDITORIAL').toUpperCase(); return k.length <= 26 ? k : (k.slice(0, 26).replace(/[\s(&,-]+\S*$/, '') || k.slice(0, 26)); })(), text: a.subtitle || a.objective || headlineTxt }),
+            masthead: () => ({ pub, issue: isSoc && role === 'cover' ? '' : issue, date: role === 'cover' && !isSoc ? 'EDICIÓN ESPECIAL' : '', meta: folio }),
+            headline: () => ({ text: slideParts ? headlineTxt : (role === 'back' ? 'COLOFÓN & ARCHIVO' : (role === 'closing' ? 'CONCLUSIÓN' : headlineTxt)) }),
+            deck: () => ({ kicker: isSoc ? '' : role === 'opener' ? 'TESIS' : (() => { const k = String(proposal.editorialStyle || 'EDITORIAL').toUpperCase(); return k.length <= 26 ? k : (k.slice(0, 26).replace(/[\s(&,-]+\S*$/, '') || k.slice(0, 26)); })(), text: a.subtitle || a.objective || headlineTxt }),
             heroImg: () => ({ caption: role === 'photo_essay' ? `ENSAYO VISUAL — ${photoTags.join(' · ') || a.topic}` : `FIG. ${String(pageIdx + 1).padStart(2, '0')} — ${photoTags.slice(0, 3).join(', ') || a.topic}` }),
             secondaryImg: () => ({ caption: `FIG. ${String(pageIdx + 1).padStart(2, '0')}` }),
-            body1: () => ({ text: bodyTxt }),
+            body1: () => ({ text: slideParts ? slideParts.body : bodyTxt }),
             quote: () => quoteObj,
-            colophon: () => srcLine ? ({ title: srcLine.length > 1 ? 'FUENTES' : 'FUENTE', text: srcLine.join(' · ') }) : ({
+            colophon: () => srcLine ? ({ title: srcLine.length > 1 ? 'FUENTES' : 'FUENTE', text: srcLine.join(' · ') }) : isSoc ? ({ title: pub, text: '' }) : ({
                 title: role === 'cover' ? 'DIRECCIÓN' : (role === 'back' ? 'ATELIER MODULAR · DIRECCIÓN DE ARTE' : (role === 'data_spread' ? 'FUENTE & METODOLOGÍA' : (role === 'rest' ? 'DESCANSO VISUAL' : 'NOTA'))),
-                text: role === 'cover' ? (proposal.communicativeIntent || '') : (role === 'data_spread' ? `Concepto ${proposal.name} · ${a.objective}` : `${proposal.name} · ${folio}`)
+                text: role === 'cover' ? (proposal.communicativeIntent || '') : (role === 'data_spread' ? `Concepto ${proposal.name} · ${a.objective}` : (folio ? `${proposal.name} · ${folio}` : String(proposal.name || '')))
             }),
             kpiStrip: () => ({ title: 'MÉTRICAS CLAVE', items: kpis }),
-            chartPrimary: () => ({ chartType: series.length > 4 ? 'lollipop' : 'bars', title: 'Comparativa principal', unit: (comparisons[0] && comparisons[0].unit) || '%', series, note: comparisons.length >= 2 || metricsAsSeries ? 'Extraído del contenido analizado.' : 'Balance editorial del contenido analizado.' }),
+            chartPrimary: () => ({ chartType: series.length > 4 ? 'lollipop' : 'bars', title: 'Comparativa principal', unit: (comparisons[0] && comparisons[0].unit) || '%', series, note: srcLine ? `Fuente: ${srcLine.join(' · ')}` : (comparisons.length >= 2 || metricsAsSeries ? 'Extraído del contenido analizado.' : 'Balance editorial del contenido analizado.') }),
             dataTimeline: () => ({ title: 'CRONOLOGÍA', steps: timeline.slice(0, 4) }),
             hasTimeline: timeline.length >= 2
         };
@@ -220,11 +298,22 @@
     const BLEED_VARIANTS = ['cover_bleed', 'essay_full_overlay', 'quote_over_image'];
 
     function pickVariant(role, ctx) {
-        const list = ARCHETYPES[role] || ARCHETYPES.feature;
+        const base = ARCHETYPES[role] || ARCHETYPES.feature;
+        // Con «una idea por placa» y un cuerpo breve se usan las composiciones compactas (la portada conserva las suyas): llenan la placa en vez de dejar el pie vacío.
+        const list = ctx.perSlide && ctx.bodyLen !== null && ctx.bodyLen !== undefined && role !== 'cover' && role !== 'single' ? ARCHETYPES.slide_short.filter(v => ctx.bodyLen <= v.maxBody && (!v.minHead || ctx.headLen >= v.minHead) && (!v.maxHead || ctx.headLen <= v.maxHead) && (!v.last || ctx.isLast)) : base;
         const { cols, rows, profile, history, rng, hasTimeline, tension, wantsPhoto } = ctx;
         const grid = { colW: 120, fieldH: 100, gap: 10 };
         let best = null;
         list.forEach(variant => {
+            if (variant.perSlideOnly && !ctx.perSlide) return;
+            if (variant.notPerSlide && ctx.perSlide) return;
+            if (variant.needs === 'quote' && !ctx.hasQuote) return;
+            if (variant.needs === 'figures' && !ctx.hasFigures) return;
+            if (variant.needs === 'body' && !ctx.hasBody) return;
+            if (variant.maxBody && !(ctx.bodyLen <= variant.maxBody)) return;
+            if (variant.last && !ctx.isLast) return;
+            if (variant.maxHead && !(ctx.headLen <= variant.maxHead)) return;
+            if (variant.minHead && !(ctx.headLen >= variant.minHead)) return; // un titular corto en una caja de cuatro filas dejaría la placa vacía
             const slots = slotsOfVariant(variant, cols, rows, hasTimeline);
             // Un titular, una bajada o una cita en una caja más estrecha de lo que admite su texto saldría cortado.
             let tooNarrow = 0;
@@ -246,6 +335,11 @@
             if (tension >= 0.75 && (variant.tags.includes('bold') || variant.tags.includes('giant') || variant.tags.includes('overlay'))) score += 6;
             if (tension <= 0.3 && variant.tags.includes('airy')) score += 10;
             if (wantsPhoto === false && variant.slots.heroImg) score -= 6;
+            // Una placa suelta con texto de cuerpo no puede usar una composición sin caja de cuerpo: ese texto se perdería.
+            if (role === 'single' && ctx.hasBody && !variant.slots.body1 && !variant.needs) score -= 200;
+            // Con cuerpo breve, las composiciones compactas llenan la placa; las normales dejan el pie vacío.
+            if (variant.maxBody) score += 45;
+            if (variant.last) score += 140; // el cierre con llamada a la acción lleva la firma de la marca al pie
             score += rng() * 11; // variación reproducible entre candidatas de calidad parecida
             if (!best || score > best.score) best = { variant, score, slots, signature: sig };
         });
@@ -253,15 +347,17 @@
     }
 
     // ---- Lenguaje gráfico: primitivas overprint --------------------------------------------------------------------
-    function graphicElements(role, pageIdx, total, tension, variant, proposal, slots) {
+    function graphicElements(role, pageIdx, total, tension, variant, proposal, slots, isSocialPlan) {
         const out = [];
         const decor = (d) => Array.isArray(proposal.decorativeResources) && proposal.decorativeResources.includes(d);
         const accent = proposal.palette && proposal.palette.accentColor;
-        const folio = `PÁG. ${String(pageIdx + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+        const folio = isSocialPlan ? '' : `PÁG. ${String(pageIdx + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
         const overPhoto = variant.tags.includes('overlay');
         const t = total <= 1 ? 0.5 : pageIdx / (total - 1);
 
-        if (decor('rules') && role !== 'rest' && !overPhoto) {
+        // El filete bajo la cabecera solo cabe si ninguna otra caja arranca en la primera fila: si no, atravesaría la foto o el titular.
+        const crossesTop = Object.keys(slots).some(k => k !== 'masthead' && slots[k] && slots[k].r === 1);
+        if (decor('rules') && !isSocialPlan && role !== 'rest' && !overPhoto && !crossesTop && !(role === 'single' && slots.heroImg)) {
             out.push({ type: 'overprint', overprintKind: 'rule', position: { x: 0.5, y: slots.masthead ? 0.145 : 0.06 }, size: { w: 0.9, h: 0.0012 }, layer: 'front', color: accent, opacity: 0.9 });
         }
         // Folios, motivo recurrente y puentes de pliego los gestiona el Narrative Continuity Engine (Fase 5).
@@ -270,7 +366,7 @@
         }
         if (decor('stickers') && role === 'cover') {
             out.push({ type: 'overprint', overprintKind: 'sticker', position: { x: 0.84, y: 0.86 }, scale: 0.85, rot: 8, text: String(proposal.name || '').toUpperCase().slice(0, 16), color: accent });
-        } else if (decor('folios') && role === 'rest') {
+        } else if (decor('folios') && role === 'rest' && folio) {
             out.push({ type: 'overprint', overprintKind: 'serial', position: { x: 0.82, y: 0.86 }, scale: 0.8, rot: 0, text: folio, color: accent });
         }
         if (decor('tape') && (role === 'photo_essay' || role === 'feature') && slots.heroImg) {
@@ -310,9 +406,35 @@
         // 1. Cuerpo: reparto del artículo entre las cajas de cuerpo.
         const bodyEls = pages.map(pg => find(pg, 'body1'));
         const caps = bodyEls.map(el => (el ? fitLib.capacity('body1', el.slot, ds) : 0));
-        const sections = Array.isArray(analysis.sections) && analysis.sections.length ? analysis.sections : (analysis.rawText ? [analysis.rawText] : []);
+        let sections = Array.isArray(analysis.sections) && analysis.sections.length ? analysis.sections : (analysis.rawText ? [analysis.rawText] : []);
+        // El titular y la bajada ya tienen su caja: no se repiten dentro del cuerpo.
+        const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+        const shown = new Set([norm(analysis.title), norm(analysis.subtitle)].filter(Boolean));
+        const bodyOnly = sections.filter(s => !shown.has(norm(s)));
+        if (bodyOnly.length && bodyOnly.length < sections.length) sections = bodyOnly;
         let flow = { texts: caps.map(() => ''), leftover: '', total: 0, placed: 0 };
-        if (sections.length) flow = fitLib.allocateArticle(sections, caps);
+        if (sections.length && analysis.perSlide) {
+            // Una idea por placa: cada sección va a su placa (la portada lleva titular y bajada); lo que no cabe se cuenta como sobrante.
+            const texts = pages.map((pg, i) => (i === 0 || !bodyEls[i] ? '' : (perSlideParts(sections[i - 1] || '').body || '')));
+            if (sections.length > pages.length - 1 && pages.length > 1) texts[pages.length - 1] = [texts[pages.length - 1]].concat(sections.slice(pages.length - 1)).filter(Boolean).join(' ');
+            const lost = [];
+            const placedTexts = texts.map((t, i) => {
+                if (!t || !bodyEls[i]) return t;
+                const cut = fitLib.trimToSentences(t, caps[i]);
+                if (cut.length < t.length) lost.push(t.slice(cut.length).trim());
+                return cut;
+            });
+            // Placas sin caja de cuerpo cuya sección tiene cuerpo: ese texto no se ve.
+            pages.forEach((pg, i) => { if (i > 0 && !bodyEls[i]) { const b = perSlideParts(sections[i - 1] || '').body; if (b) lost.push(b); } });
+            const total = sections.join(' ').length;
+            flow = { texts: placedTexts, leftover: lost.join(' '), total, placed: Math.max(0, total - lost.join(' ').length) };
+        } else if (sections.length) flow = fitLib.allocateArticle(sections, caps);
+        // Una placa única sin caja de cuerpo no pierde nada de lo que ya muestra en titular, bajada, cita o cifras.
+        if (pages.length === 1 && pages[0].role === 'single' && !bodyEls[0] && flow.leftover) {
+            const visible = norm(pages[0].elements.map(e => e.content && [e.content.text, e.content.title].filter(Boolean).join(' ')).join(' ')).toLowerCase();
+            const left = sections.filter(s => !visible.includes(norm(s).slice(0, 28).toLowerCase()) && !visible.includes(norm(s).replace(/\.\s*$/, '').slice(0, 60).toLowerCase()));
+            flow = Object.assign({}, flow, { leftover: left.join(' '), placed: flow.total - left.join(' ').length });
+        }
         const perPage = pages.map((pg, i) => ({ page: pg.number, cap: caps[i], used: (flow.texts[i] || '').length }));
         bodyEls.forEach((el, i) => {
             if (!el) return;
@@ -349,6 +471,11 @@
         // 2. Titular, bajada, cita y colofón: caben en su caja.
         let trimmed = 0;
         const quotes = Array.isArray(analysis.quotes) ? analysis.quotes : [];
+        // Sin citas reales, la cita de apoyo es una frase del texto que no se lea ya en el cuerpo de esa página (y sin firma inventada).
+        const bodyAll = norm(flow.texts.join(' ')).toLowerCase();
+        const pullPool = [analysis.subtitle].concat(...sections.map(s => fitLib.splitSentences(s))).map(norm).filter(s => s.length >= 30 && s.length <= 130);
+        const pullUnused = pullPool.filter(s => !bodyAll.includes(s.slice(0, 28).toLowerCase()));
+        let pullN = 0;
         pages.forEach((pg, i) => {
             const fit = (type, field, max, opts = {}) => {
                 const el = find(pg, type);
@@ -365,6 +492,11 @@
             fit('deck', 'text', 0);
             fit('colophon', 'text', 0);
             const qEl = find(pg, 'quote');
+            if (qEl && !quotes.length) {
+                const here = norm(flow.texts[i] || '').toLowerCase();
+                const own = pullUnused.length ? pullUnused : pullPool.filter(s => !here.includes(s.slice(0, 28).toLowerCase()));
+                if (own.length) qEl.content = Object.assign({}, qEl.content, { text: `«${own[pullN++ % own.length].replace(/^[«"]|[»"]$/g, '')}»`, author: '' });
+            }
             if (qEl) {
                 const qCap = fitLib.capacity('quote', qEl.slot, ds);
                 const pick = fitLib.pickFittingText(quotes.length ? quotes : [{ text: qEl.content.text, author: qEl.content.author }], qCap);
@@ -389,10 +521,11 @@
         const total = requested.length;
         const pubMode = mode || a.mode || 'magazine';
         const decorOn = (d) => Array.isArray(p.decorativeResources) && p.decorativeResources.includes(d);
+        const isSocialPub = pubMode === 'social' || !!a.socialKind;
         const accent = (p.palette && p.palette.accentColor) || null;
         // Plan de continuidad narrativa: arco de tensión, folios, motivo, puentes de pliego y de carrusel.
         const cont = contLib && contLib.planContinuity
-            ? contLib.planContinuity({ plan: requested, mode: pubMode, paperFormat: paperFormat || a.paperFormat, accent, density: p.density, socialKind: a.socialKind })
+            ? contLib.planContinuity({ plan: requested, mode: pubMode, paperFormat: paperFormat || a.paperFormat, accent, density: p.density, socialKind: a.socialKind, noBridges: !!a.perSlide })
             : null;
         const cols = (p.grid && p.grid.cols) || 4;
         const rows = (p.grid && p.grid.rows) || 6;
@@ -410,10 +543,14 @@
         const history = [];
         // Retícula y formato reales: con ellos se mide cuánto texto cabe en cada caja.
         const ds = { paperFormat: paperFormat || a.paperFormat || 'a4', cols, rows, margin: p.grid && p.grid.margin, gap: p.grid && p.grid.gap, baselineStep: p.grid && p.grid.baselineStep, gridFamily: p.grid && p.grid.gridFamily };
+        // Secciones de cuerpo = las que no son ya el titular ni la bajada.
+        const normSec = (x) => String(x || '').replace(/\s+/g, ' ').trim();
+        const shownSec = new Set([normSec(a.title), normSec(a.subtitle)].filter(Boolean));
+        const bodySectionCount = (Array.isArray(a.sections) ? a.sections : []).filter(x => !shownSec.has(normSec(x))).length;
         const pages = entries.map((entry, idx) => {
             const role = ARCHETYPES[entry.role] ? entry.role : 'feature';
             const content = contentFactory(a, p, idx, total, role);
-            const pick = pickVariant(role, { cols, rows, profile, history, rng, hasTimeline: content.hasTimeline, tension: tensions[idx], wantsPhoto: !(a.imageCount === 0), ds });
+            const pick = pickVariant(role, { cols, rows, profile, history, rng, hasTimeline: content.hasTimeline, tension: tensions[idx], wantsPhoto: !(a.imageCount === 0), ds, hasQuote: Array.isArray(a.quotes) && a.quotes.length > 0, hasFigures: Array.isArray(a.metrics) && a.metrics.length >= 2, hasBody: bodySectionCount > 0, perSlide: !!a.perSlide, isLast: idx === total - 1, bodyLen: a.perSlide && idx >= 1 && bodySectionsOf(a)[idx - 1] ? perSlideParts(bodySectionsOf(a)[idx - 1]).body.length : null, headLen: a.perSlide && idx >= 1 && bodySectionsOf(a)[idx - 1] ? perSlideParts(bodySectionsOf(a)[idx - 1]).head.length : 0 });
             const { variant, signature } = pick;
             let slots = pick.slots;
             history.push({ variantId: variant.id, signature });
@@ -437,10 +574,13 @@
                 }
                 return el;
             });
-            const graphics = graphicElements(role, idx, total, tensions[idx], variant, p, slots);
+            const graphics = graphicElements(role, idx, total, tensions[idx], variant, p, slots, isSocialPub);
             if (cont) {
-                if (decorOn('folios') && cont.folios[idx]) graphics.push(cont.folios[idx]);
-                if (decorOn('geometric_blocks') && role !== 'rest') graphics.push(cont.motifs[idx]);
+                if (decorOn('folios') && cont.folios[idx] && !isSocialPub) graphics.push(cont.folios[idx]);
+                if (decorOn('geometric_blocks') && role !== 'rest') {
+                    const motif = clearOfText(cont.motifs[idx], slots, cols, rows);
+                    if (motif) graphics.push(motif);
+                }
                 // Los puentes de pliego se usan salvo en direcciones puramente minimalistas.
                 const wantsBridges = (p.decorativeResources || []).some(d => d !== 'minimal');
                 if (wantsBridges && cont.spreadElements[idx]) cont.spreadElements[idx].forEach(el => graphics.push(el));
@@ -466,7 +606,7 @@
         const consecutiveRepeats = pages.filter((pg, i) => i > 0 && pages[i - 1].variantId === pg.variantId).length;
         const signatureRepeats = pages.filter((pg, i) => i > 0 && pages[i - 1].signature === pg.signature).length;
         const audit = contLib && contLib.auditContinuity
-            ? contLib.auditContinuity(pages, { mode: pubMode, carousel: cont && cont.carousel, expect: { motif: decorOn('geometric_blocks'), folio: decorOn('folios') } })
+            ? contLib.auditContinuity(pages, { mode: pubMode, carousel: cont && cont.carousel, expect: { motif: decorOn('geometric_blocks'), folio: decorOn('folios') && !isSocialPub } })
             : null;
         return {
             pages,

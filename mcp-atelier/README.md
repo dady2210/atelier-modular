@@ -16,6 +16,17 @@ Claude (redacta el texto de cada pieza)
 
 La redacción la hace el cliente; el MCP no inventa texto. Lo que entrega es siempre lo que saldría de la app a mano.
 
+## Lo que lo distingue: cada dato publicado trae su prueba
+
+Un generador de carruseles te da imágenes. Este además te da **el expediente de cada cifra y cada cita** que sale en ellas:
+
+- Por pieza declaras `respaldo`: para cada dato, la fuente, el enlace y **la frase textual** de la fuente donde aparece.
+- El servidor extrae del texto todas las cifras (porcentajes, «N de cada M», montos, «N veces») y las citas, y las cruza con tu respaldo. Cada una queda **respaldada**, **sin respaldo**, **no coincide** (la frase de la fuente no contiene ese número: por ejemplo escribiste 8,8% y la fuente dice 88%) o **traducida** (hay que compararla con el original).
+- Se escribe `verificacion.json` por pieza y una **hoja de revisión** `revision.html` para toda la tanda: las placas, la leyenda, avisos y la tabla de datos con su prueba y enlace, con casilla «Aprobada» por pieza. Se abre con doble clic, sin servidor.
+- `listoParaPublicar` solo es `true` si todos los datos están respaldados, la calidad es ≥ 85, no sobra texto y ninguna placa tiene la hoja medio vacía.
+
+Límite honesto: «respaldada» significa que la frase declarada contiene el dato. No comprueba que la fuente sea cierta ni que la frase exista de verdad en esa página: eso lo decides tú abriendo el enlace.
+
 ## Registro
 
 Añade el servidor a la configuración MCP de tu cliente (ver `mcp-config.example.json`):
@@ -41,7 +52,8 @@ Requisitos: Chrome en una ruta habitual (o `CHROME_PATH=ruta/chrome.exe`) y cone
 |---|---|
 | `leer_feed` | Lee un feed por enlace o XML y devuelve las notas (título, medio, fecha, autoría, licencia, resumen, texto opcional). Marca las que solo traen resumen. Rechaza direcciones de la red local. |
 | `analizar` | Limpia un texto y devuelve titular, cifras clave, citas, comparativas, propuestas con puntaje y si cabe en N placas. |
-| `crear_piezas` | Compone y exporta hasta 14 piezas por llamada. |
+| `crear_piezas` | Compone y exporta hasta 14 piezas por llamada, con verificación de datos y hoja de revisión. |
+| `guardar_marca` / `leer_marca` | Guarda (en `marca.json`) o lee el kit de marca que se aplica a todas las piezas. |
 
 ### Texto de cada pieza
 
@@ -65,7 +77,10 @@ Fuente: Medio, título breve ← se quita del cuerpo y va a fuentes.txt
 
 | Parámetro | Descripción |
 |---|---|
-| `piezas[]` | `texto` (obligatorio), `id`, `titulo`, `placas` (1–10), `formato`, `propuesta` (0–2), `semilla`, `direccion`, `fuentes[]`, `leyenda` |
+| `piezas[]` | `texto` (obligatorio), `id`, `titulo`, `placas` (1–10), `formato`, `propuesta` (0–2), `semilla`, `direccion`, `fuentes[]`, `leyenda`, `respaldo[]`, `imagenes[]` |
+| `respaldo[]` | Por dato: `{ dato: "88%", fuente, url, evidencia: "frase textual de la fuente", traduccion? }`. Sin esto, el dato sale «sin respaldo». |
+| `imagenes[]` | Archivos propios png/jpg/webp (≤ 6 MB, máx. 6) con `{ ruta, credito, licencia }`: sustituyen a las fotos del banco; el crédito va a `fuentes.txt`. Con `ATELIER_IMAGES_DIR` se limita la carpeta de donde se pueden leer. |
+| `marca` | Kit de marca de la llamada (si falta, el de `marca.json`): `nombre` (sale en la cabecera de cada placa), `handle`, `escuela`, `tipografia`, `papel`, `acento`, `densidad`, `capitular`, `fotos`, `firma_leyenda`, `hashtags[]`. Lo que digan `direccion` o la pieza gana. |
 | `carpeta` | Subcarpeta dentro de `salida-atelier/` (por defecto `semana-AAAA-MM-DD`). No admite rutas absolutas ni `..`. |
 | `formato` | `ig_portrait` 1080×1350 (por defecto), `ig_story` 1080×1920, `square` 1080×1080 |
 | `placas` | Placas por defecto (8). `1` = placa suelta. Máximo 10 (límite de un carrusel). |
@@ -78,6 +93,8 @@ Por pieza se crea `salida-atelier/<carpeta>/<id>/`:
 ```
 01-hook.png / .jpg   02-editorial.png / .jpg   …   (una por placa)
 proyecto.json        ← se reabre en el editor con «Importar»
+verificacion.json    ← cada cifra y cita con su estado, fuente y evidencia
+revision.html        ← (en la carpeta de la tanda) hoja para revisar y aprobar todo
 fuentes.txt          ← fuentes declaradas + las «Fuente:» detectadas en el texto
 leyenda.txt          ← si diste `leyenda`
 ```
@@ -103,8 +120,27 @@ Con `borrador_instagram: true` cada pieza queda en la bandeja de `mcp-instagram`
 - Una sola sesión de Chrome a la vez (las llamadas se encolan). Cuenta unos 4–12 s por pieza.
 - Solo modo **Redes**. Revista, fanzine e infografía siguen siendo de la app.
 - No busca ni descarga fotos. El banco de la app trae fotos de archivo que casi nunca tienen que ver con el tema, así que por defecto (`fotos: "abstracto"`) se sustituyen por composiciones geométricas en el color de acento. Con `fotos: "banco"` se dejan las del banco. Las fotos propias se ponen después en el editor (`proyecto.json`).
-- Las placas sueltas (`placas: 1`) usan una plantilla horizontal que deja mucho blanco en un formato 4:5, y la cita larga cabe en la bajada, no en el titular. Para piezas con más peso visual usa un mini-carrusel de 3 a 5 placas.
-- Si el texto no trae citas, la placa de cita del carrusel repite la bajada con la autoría «Dirección editorial»: revisa esa placa.
+- Las placas sueltas (`placas: 1`) usan plantillas verticales propias (titular gigante, foto con titular, cita, cifras con gráfico) que llenan la hoja. La variante de cita o de cifras solo se elige si el texto trae una cita real o al menos dos cifras.
+- Si el texto no trae citas, la placa de cita destaca una frase del propio texto que no se lea ya en el cuerpo, **sin autoría inventada**.
+- Además del revisor de la app, cada placa exportada se mide en píxeles (sin dependencias): si el 18 % inferior o el 25 % superior de la hoja está vacío, o casi no hay contenido, sale como aviso y la pieza no queda «lista».
 - Los datos «Etiqueta: valor» del texto alimentan las tarjetas de cifras y el gráfico; si no los pones, el motor intenta sacarlos de las frases y las etiquetas salen peores.
 - El revisor mide la composición, no verifica hechos: **revisa los datos antes de publicar**.
 - Respeta la licencia del contenido que uses como fuente.
+
+## Abrir una pieza en Atelier desde la hoja de revisión
+
+Cada pieza de `revision.html` tiene un botón **Abrir en Atelier ↗**: abre el editor con esa pieza ya cargada (retícula, textos, colores, fotos), para retocarla a mano, y además un enlace para descargar su `proyecto.json`.
+
+- Atelier tiene que estar en marcha: `npm start` (sirve en `http://127.0.0.1:4173/Grilla.html`). Si lo sirves en otra dirección, define `ATELIER_URL` antes de generar las piezas.
+- La hoja le entrega el proyecto a la ventana que ella misma abrió (`postMessage`); Atelier solo lo acepta de esa ventana y después de que confirmes, porque reemplaza lo que tengas abierto (Ctrl+Z lo recupera).
+- Si el navegador bloquea la ventana emergente, permítela para la hoja, o descarga `proyecto.json` y usa «Importar proyecto».
+- Las propuestas de dirección de arte se pueden pedir por nombre en cada pieza: `"propuesta": "Editorial Suizo"` (el orden numérico cambia con el texto).
+
+## Calidad automática: una idea por placa y autocorrección
+
+- **Una idea por placa** (`flujo`): si los párrafos del texto casan con el número de placas (portada + un párrafo por placa), cada párrafo es una placa: su primera frase es el titular y el resto el cuerpo. Sin duplicar texto, sin cortes a mitad de frase y con composiciones compactas que llenan la hoja. `"flujo": "placas"` lo fuerza; `"flujo": "continuo"` reparte un artículo largo como en una revista. Por defecto es automático.
+- **Autocorrección** (`intentos`, por defecto 6): cada placa exportada se mide en píxeles. Si una pieza sale con huecos o texto sobrante, se prueban otras semillas de composición (con la misma propuesta y la misma marca) y se conserva la mejor. `"intentos": 1` la desactiva. El resultado indica la `composicion` elegida.
+- En Redes el motor ya no pone un segundo folio dentro de la placa, no fuerza placas de «descanso», no dibuja filetes ni motivos sobre el texto, y no muestra rótulos internos («Editorial Suizo», «Edición especial»).
+- Una pieza sin cifras ni citas cuenta como verificada: no hay nada que respaldar.
+- **Figuras con sentido**: sin imágenes propias, cada placa recibe una ilustración vectorial según lo que dice su titular y su texto visible: retícula → módulos, tipografía → una letra gigante, IA → red de nodos, proceso → pasos, jerarquía → barras, color → muestras, marca → monograma, texto → líneas de lectura. Si ningún tema encaja, se usa el del título de la pieza. `"figura": "ia"` (u otro motivo) lo fuerza para toda la pieza; con `imagenes` o `fotos: "banco"` no se dibuja nada. Cada dibujo está pensado para recortarse bien a cualquier caja de la placa.
+- El revisor de píxeles también avisa de un **hueco en medio** de la hoja (≥ 30 % de la altura entre dos zonas de contenido) y la autocorrección lo penaliza.
