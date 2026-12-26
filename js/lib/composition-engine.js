@@ -130,6 +130,22 @@
         V('slide_cta_band', ['photo', 'editorial', 'swiss'], { headline: [1, 4, 1, 2], heroImg: [1, 4, 3, 3], colophon: [1, 4, 6, 1] }, {}, { maxBody: 0, last: true }),
         V('slide_band_short', ['photo', 'editorial', 'swiss'], { headline: [1, 4, 1, 2], heroImg: [1, 4, 3, 3], body1: [1, 4, 6, 1] }, {}, { maxBody: 130, minHead: 18 })
     ];
+    // «Visual primero» (analysis.visual): la imagen llena la placa y el titular son pocas palabras encima; el cuerpo no va en la placa
+    // (va a la leyenda del post). Cada composición lleva su escudo (degradado o velo) para que el texto se lea sobre cualquier imagen.
+    ARCHETYPES.slide_visual = [
+        // El titular va siempre abajo, sobre un degradado suave (sin cajas ni velos con borde duro que tapen las letras de la imagen).
+        V('vis_cover', ['overlay', 'photo', 'bold'], { heroImg: [1, 4, 1, 6], headline: [1, 4, 4, 3] }, { headline: { backdrop: 'gradient', backdropOpacity: 0.95 } }, { visualCover: true }),
+        // Portada con titular en banda (analysis.visualCoverBand): para capturas de pantalla y marcos, donde un titular encima taparía la interfaz.
+        V('vis_cover_band', ['photo', 'editorial', 'swiss'], { heroImg: [1, 4, 1, 4], headline: [1, 4, 5, 2] }, {}, { visualCover: true, coverBand: true, minHead: 35 }),
+        // Titular corto: una sola fila de banda (en dos filas quedaba aire muerto bajo la imagen).
+        V('vis_cover_band_low', ['photo', 'editorial', 'swiss'], { heroImg: [1, 4, 1, 5], headline: [1, 4, 6, 1] }, {}, { visualCover: true, coverBand: true, maxHead: 34 }),
+        V('vis_bottom', ['overlay', 'photo', 'bold'], { heroImg: [1, 4, 1, 6], headline: [1, 4, 5, 2] }, { headline: { backdrop: 'gradient' } }),
+        // Con el titular en una banda propia la imagen (lettering, retrato…) queda entera y sin texto encima: es la composición por defecto.
+        V('vis_band', ['photo', 'editorial', 'swiss'], { heroImg: [1, 4, 1, 5], headline: [1, 4, 6, 1] }, {}, { maxHead: 34 }),
+        V('vis_band_top', ['photo', 'editorial', 'swiss'], { heroImg: [1, 4, 2, 5], headline: [1, 4, 1, 1] }, {}, { maxHead: 34 })
+        // Sin variante propia para el cierre: un colofón apilado dejaba un corte entre degradados y una banda de dos filas, aire muerto.
+        // La última placa usa las bandas como las demás; la firma de la marca va en la leyenda del post.
+    ];
     ARCHETYPES.editorial_mix = ARCHETYPES.feature;
     ARCHETYPES.toc = ARCHETYPES.closing;
 
@@ -231,7 +247,8 @@
         const headSections = subKey ? sections.filter(s => !String(s).replace(/\s+/g, ' ').trim().startsWith(subKey)) : sections;
         const slideSec = a.perSlide && pageIdx >= 1 ? bodySectionsOf(a)[pageIdx - 1] : null;
         const slideParts = slideSec ? perSlideParts(slideSec) : null;
-        const headlineTxt = slideParts ? slideParts.head.toUpperCase() : pageIdx === 0
+        // Visual primero: el titular son pocas palabras (cabe grande sobre la imagen).
+        const headlineTxt = slideParts ? (a.visual ? wholeWords(slideParts.head, 40) : slideParts.head).toUpperCase() : pageIdx === 0
             ? String(a.title || '').toUpperCase().slice(0, 68)
             : ((headSections[pageIdx - 1] && wholeWords(headSections[pageIdx - 1].split(/[.!?]/)[0], 44).toUpperCase())
                 || `${String(a.topic || 'EDICIÓN').toUpperCase().slice(0, 32)} · ${String(pageIdx + 1).padStart(2, '0')}`);
@@ -300,7 +317,8 @@
     function pickVariant(role, ctx) {
         const base = ARCHETYPES[role] || ARCHETYPES.feature;
         // Con «una idea por placa» y un cuerpo breve se usan las composiciones compactas (la portada conserva las suyas): llenan la placa en vez de dejar el pie vacío.
-        const list = ctx.perSlide && ctx.bodyLen !== null && ctx.bodyLen !== undefined && role !== 'cover' && role !== 'single' ? ARCHETYPES.slide_short.filter(v => ctx.bodyLen <= v.maxBody && (!v.minHead || ctx.headLen >= v.minHead) && (!v.maxHead || ctx.headLen <= v.maxHead) && (!v.last || ctx.isLast)) : base;
+        const visualList = ctx.visual && role !== 'single' ? ARCHETYPES.slide_visual.filter(v => !!v.visualCover === (role === 'cover') && (!v.last || ctx.isLast) && (role !== 'cover' || !!v.coverBand === !!ctx.coverBand)) : null;
+        const list = visualList || (ctx.perSlide && ctx.bodyLen !== null && ctx.bodyLen !== undefined && role !== 'cover' && role !== 'single' ? ARCHETYPES.slide_short.filter(v => ctx.bodyLen <= v.maxBody && (!v.minHead || ctx.headLen >= v.minHead) && (!v.maxHead || ctx.headLen <= v.maxHead) && (!v.last || ctx.isLast)) : base);
         const { cols, rows, profile, history, rng, hasTimeline, tension, wantsPhoto } = ctx;
         const grid = { colW: 120, fieldH: 100, gap: 10 };
         let best = null;
@@ -339,6 +357,7 @@
             if (role === 'single' && ctx.hasBody && !variant.slots.body1 && !variant.needs) score -= 200;
             // Con cuerpo breve, las composiciones compactas llenan la placa; las normales dejan el pie vacío.
             if (variant.maxBody) score += 45;
+            if (ctx.visual && !variant.tags.includes('overlay')) score += 25; // titular en banda: no pisa la imagen
             if (variant.last) score += 140; // el cierre con llamada a la acción lleva la firma de la marca al pie
             score += rng() * 11; // variación reproducible entre candidatas de calidad parecida
             if (!best || score > best.score) best = { variant, score, slots, signature: sig };
@@ -425,7 +444,8 @@
                 return cut;
             });
             // Placas sin caja de cuerpo cuya sección tiene cuerpo: ese texto no se ve.
-            pages.forEach((pg, i) => { if (i > 0 && !bodyEls[i]) { const b = perSlideParts(sections[i - 1] || '').body; if (b) lost.push(b); } });
+            // (En «visual primero» el cuerpo no va en la placa: va a la leyenda del post, así que no cuenta como perdido.)
+            if (!analysis.visual) pages.forEach((pg, i) => { if (i > 0 && !bodyEls[i]) { const b = perSlideParts(sections[i - 1] || '').body; if (b) lost.push(b); } });
             const total = sections.join(' ').length;
             flow = { texts: placedTexts, leftover: lost.join(' '), total, placed: Math.max(0, total - lost.join(' ').length) };
         } else if (sections.length) flow = fitLib.allocateArticle(sections, caps);
@@ -550,7 +570,7 @@
         const pages = entries.map((entry, idx) => {
             const role = ARCHETYPES[entry.role] ? entry.role : 'feature';
             const content = contentFactory(a, p, idx, total, role);
-            const pick = pickVariant(role, { cols, rows, profile, history, rng, hasTimeline: content.hasTimeline, tension: tensions[idx], wantsPhoto: !(a.imageCount === 0), ds, hasQuote: Array.isArray(a.quotes) && a.quotes.length > 0, hasFigures: Array.isArray(a.metrics) && a.metrics.length >= 2, hasBody: bodySectionCount > 0, perSlide: !!a.perSlide, isLast: idx === total - 1, bodyLen: a.perSlide && idx >= 1 && bodySectionsOf(a)[idx - 1] ? perSlideParts(bodySectionsOf(a)[idx - 1]).body.length : null, headLen: a.perSlide && idx >= 1 && bodySectionsOf(a)[idx - 1] ? perSlideParts(bodySectionsOf(a)[idx - 1]).head.length : 0 });
+            const pick = pickVariant(role, { cols, rows, profile, history, rng, hasTimeline: content.hasTimeline, tension: tensions[idx], wantsPhoto: !(a.imageCount === 0), ds, hasQuote: Array.isArray(a.quotes) && a.quotes.length > 0, hasFigures: Array.isArray(a.metrics) && a.metrics.length >= 2, hasBody: bodySectionCount > 0, perSlide: !!a.perSlide, visual: !!a.visual, coverBand: !!a.visualCoverBand, isLast: idx === total - 1, bodyLen: a.perSlide && idx >= 1 && bodySectionsOf(a)[idx - 1] ? perSlideParts(bodySectionsOf(a)[idx - 1]).body.length : null, headLen: a.perSlide && idx >= 1 && bodySectionsOf(a)[idx - 1] ? perSlideParts(bodySectionsOf(a)[idx - 1]).head.length : (a.visual && idx === 0 ? Math.min(68, String(a.title || '').length) : 0) });
             const { variant, signature } = pick;
             let slots = pick.slots;
             history.push({ variantId: variant.id, signature });
@@ -577,7 +597,7 @@
             const graphics = graphicElements(role, idx, total, tensions[idx], variant, p, slots, isSocialPub);
             if (cont) {
                 if (decorOn('folios') && cont.folios[idx] && !isSocialPub) graphics.push(cont.folios[idx]);
-                if (decorOn('geometric_blocks') && role !== 'rest') {
+                if (decorOn('geometric_blocks') && role !== 'rest' && !a.visual) {
                     const motif = clearOfText(cont.motifs[idx], slots, cols, rows);
                     if (motif) graphics.push(motif);
                 }

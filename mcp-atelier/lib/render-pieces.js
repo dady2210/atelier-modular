@@ -8,6 +8,7 @@ const { buildVerification, renderReviewHtml } = require('./verify.js');
 const { measurePlate, plateWarnings } = require('./png-measure.js');
 const brandLib = require('./brand.js');
 const figurasLib = require('./figuras.js');
+const collageLib = require('./collage.js');
 
 const REPO = path.resolve(__dirname, '..', '..');
 const DEFAULT_OUT = process.env.ATELIER_OUT_DIR ? path.resolve(process.env.ATELIER_OUT_DIR) : path.join(REPO, 'salida-atelier');
@@ -30,11 +31,12 @@ function resolveOutDir(carpeta, baseDir = DEFAULT_OUT) {
 
 const IMG_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
 const MAX_IMG_BYTES = 6 * 1024 * 1024;
+const TRATAMIENTOS = ['ninguno', 'bn', 'duotono', 'trama', 'grano', 'alterno'];
 
 /** Imágenes propias de una pieza: archivos locales png/jpg/webp (≤ 6 MB, máx. 6) que sustituyen a las fotos del banco. */
-function loadImages(list, i) {
+function loadImages(list, i, max = 6) {
     if (!list) return { urls: [], creditos: [] };
-    if (!Array.isArray(list) || list.length > 6) throw new Error(`Pieza ${i + 1}: «imagenes» admite hasta 6 archivos.`);
+    if (!Array.isArray(list) || list.length > max) throw new Error(`Pieza ${i + 1}: «imagenes» admite hasta ${max} archivos.`);
     const urls = [], creditos = [];
     const baseDir = process.env.ATELIER_IMAGES_DIR ? path.resolve(process.env.ATELIER_IMAGES_DIR) : null;
     for (const it of list) {
@@ -68,11 +70,26 @@ function normalizePiece(raw, i, defaults = {}) {
     const first = texto.split('\n').find(l => l.trim()) || '';
     const titulo = String(p.titulo || first).trim().slice(0, 120);
     const id = slug(p.id || `${String(i + 1).padStart(2, '0')}-${titulo}`);
-    const imgs = loadImages(p.imagenes, i);
+    // «Visual primero»: una imagen por placa (hasta 10) y el texto largo va a la leyenda del post, no a la placa.
+    const visual = p.visual === true || (p.visual === undefined && defaults.visual === true);
+    // Las imágenes propias van tal cual (a color): el filtro de fotos del estilo las dejaba en gris. El tratamiento se pide con «tratamiento».
+    if (visual && !Object.assign({}, defaults.direccion, p.direccion).fotos) direccion.imageFilter = 'normal';
+    const imgs = loadImages(p.imagenes, i, visual ? 10 : 6);
+    const tratamiento = TRATAMIENTOS.includes(p.tratamiento) ? p.tratamiento : (TRATAMIENTOS.includes(defaults.tratamiento) ? defaults.tratamiento : 'ninguno');
     const respaldo = Array.isArray(p.respaldo) ? p.respaldo.slice(0, 60) : [];
-    const leyenda = brandLib.applyCaption(String(p.leyenda || ''), defaults.marca);
+    const leyenda = brandLib.applyCaption(String(p.leyenda || (visual ? texto : '')), defaults.marca);
     const figura = figurasLib.IDS.includes(p.figura) ? p.figura : null;
-    return { figura, motivos: figurasLib.MOTIVOS, motivoPieza: figurasLib.elegirMotivo(titulo) || figurasLib.elegirMotivo(texto), id, titulo, tema: (defaults.marca && defaults.marca.nombre) || titulo, imagenes: imgs.urls, creditosImagenes: imgs.creditos, respaldo, texto, formato, placas, flujo: ['placas', 'continuo'].includes(p.flujo) ? p.flujo : 'auto', propuesta: p.propuesta === undefined || p.propuesta === null ? null : (/^\d+$/.test(String(p.propuesta).trim()) ? parseInt(p.propuesta, 10) : String(p.propuesta).trim().slice(0, 60)), semilla: parseInt(p.semilla, 10) || 0, direccion, fotos: p.fotos === 'banco' ? 'banco' : (p.fotos === 'abstracto' ? 'abstracto' : (defaults.fotos === 'banco' ? 'banco' : 'abstracto')), fuentes: Array.isArray(p.fuentes) ? p.fuentes.map(String).slice(0, 12) : [], leyenda: leyenda.slice(0, 2200) };
+    const collage = collageLib.MODOS.includes(p.collage) ? p.collage : (collageLib.MODOS.includes(defaults.collage) ? defaults.collage : 'no');
+    const marco = collageLib.MARCOS.includes(p.marco) ? p.marco : (collageLib.MARCOS.includes(defaults.marco) ? defaults.marco : 'ninguno');
+    // Color de apoyo según el pilar (kit de marca): obra → dorado, herramienta → cian, proceso → solo el acento.
+    const pilar = ['obra', 'herramienta', 'proceso'].includes(p.pilar) ? p.pilar : null;
+    const apoyo = (defaults.marca && pilar && ({ obra: defaults.marca.dorado, herramienta: defaults.marca.cian })[pilar]) || null;
+    const planCollage = collageLib.planCollage(placas, { marco, modo: collage, semilla: parseInt(p.semilla, 10) || 0 });
+    let logoKit = null;
+    if (defaults.marca && defaults.marca.kit) { try { logoKit = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'kit-marca', 'fuente', 'logo.json'), 'utf8')); } catch (e) { logoKit = null; } }
+    const cabecera = (defaults.marca && defaults.marca.nombre) || null;
+    const pie = (defaults.marca && defaults.marca.handle) || null;
+    return { logoKit, cabecera, pie, pilar, apoyo, planCollage, collage, marco, visual, tratamiento, figura, motivos: figurasLib.MOTIVOS, motivoPieza: figurasLib.elegirMotivo(titulo) || figurasLib.elegirMotivo(texto), id, titulo, tema: (defaults.marca && defaults.marca.nombre) || titulo, imagenes: imgs.urls, creditosImagenes: imgs.creditos, respaldo, texto, formato, placas, flujo: ['placas', 'continuo'].includes(p.flujo) ? p.flujo : 'auto', propuesta: p.propuesta === undefined || p.propuesta === null ? null : (/^\d+$/.test(String(p.propuesta).trim()) ? parseInt(p.propuesta, 10) : String(p.propuesta).trim().slice(0, 60)), semilla: parseInt(p.semilla, 10) || 0, direccion, fotos: p.fotos === 'banco' ? 'banco' : (p.fotos === 'abstracto' ? 'abstracto' : (defaults.fotos === 'banco' ? 'banco' : 'abstracto')), fuentes: Array.isArray(p.fuentes) ? p.fuentes.map(String).slice(0, 12) : [], leyenda: leyenda.slice(0, 2200) };
 }
 
 // ---- Código que corre DENTRO de la página (se serializa: no puede usar nada de Node) ------------------------------
@@ -97,6 +114,10 @@ async function atelierRenderPiece(p, fmts) {
         const cuerpo = (an.sections || []).filter(x => !shown.includes(String(x).replace(/\s+/g, ' ').trim())).length;
         const casa = p.placas > 1 && cuerpo >= (p.placas - 1) * 0.7 && cuerpo <= (p.placas - 1) * 1.3;
         an.perSlide = p.flujo === 'placas' || (p.flujo !== 'continuo' && casa);
+        // «Visual primero»: imagen a sangre y titular corto en cada placa; el párrafo largo va a la leyenda. Siempre una idea por placa.
+        an.visual = p.visual === true;
+        an.visualCoverBand = an.visual && p.marco && p.marco !== 'ninguno';
+        if (an.visual) an.perSlide = true;
     }
     let idx = p.propuesta;
     // También se puede pedir por nombre («Editorial Suizo»): el orden de las propuestas cambia con el texto.
@@ -112,19 +133,92 @@ async function atelierRenderPiece(p, fmts) {
     if (!applySelectedArtDirectionToEditor()) return { ok: false, error: 'No se pudo aplicar la dirección artística a esta pieza.' };
     await wait(1500);
     if (!socialActive()) return { ok: false, error: 'La aplicación no quedó en modo Redes.' };
+    // Identidad en el marco de la placa: cabecera = nombre de la marca y pie = su handle (no los rótulos internos del motor).
+    state.social.footerLabel = p.pie || ''; // no heredar el pie de la pieza anterior
+    if (p.cabecera || p.pie) {
+        if (p.cabecera) for (const page of bankPageKeys()) { const m = pageData(page).modules.masthead; if (m) m.pub = p.cabecera; }
+        saveStateToLocalStorage();
+        renderA4Page();
+        await wait(300);
+    }
     // Las fotos del banco no tienen relación con el tema de la pieza: por defecto se sustituyen por composiciones geométricas
     // en el color de acento (neutras y coherentes con un estilo suizo). Con fotos:'banco' se dejan las del banco.
     if (p.imagenes && p.imagenes.length) {
-        let n = 0;
+        // Tratamientos de imagen sobre el lienzo (sin IA): dan una misma mano a fotos de orígenes distintos.
+        const acento = (cur && cur.palette && cur.palette.accentColor) || '#2563eb';
+        const cargar = (src) => new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ko(new Error('imagen ilegible')); im.src = src; });
+        const rgb = (c) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(c || '')); const v = m ? parseInt(m[1], 16) : 0x2563eb; return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
+        const tratar = async (src, modo) => {
+            if (!modo || modo === 'ninguno') return src;
+            const im = await cargar(src);
+            const esc = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight));
+            const w = Math.round(im.naturalWidth * esc), h = Math.round(im.naturalHeight * esc);
+            const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+            const g = cv.getContext('2d'); g.drawImage(im, 0, 0, w, h);
+            const dat = g.getImageData(0, 0, w, h), px = dat.data, ac = rgb(acento);
+            const INKC = [14, 14, 16], PAPERC = [244, 242, 236];
+            const lum = (i) => 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+            const pon = (i, c) => { px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; };
+            const mezcla = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+            if (modo === 'bn' || modo === 'grano') {
+                for (let i = 0; i < px.length; i += 4) {
+                    let v = (lum(i) - 128) * 1.25 + 128;
+                    if (modo === 'grano') v += (Math.random() - 0.5) * 46;
+                    v = Math.max(0, Math.min(255, v)); pon(i, [v, v, v]);
+                }
+            } else if (modo === 'duotono') {
+                // Sombras negras, medios en el acento, luces en papel: tres tintas como en un cartel serigrafiado.
+                for (let i = 0; i < px.length; i += 4) {
+                    const t = Math.max(0, Math.min(1, (lum(i) / 255 - 0.08) / 0.84));
+                    pon(i, t < 0.5 ? mezcla(INKC, ac, t * 2) : mezcla(ac, PAPERC, (t - 0.5) * 2));
+                }
+            } else if (modo === 'trama') {
+                // Semitono: puntos negros sobre papel; más grandes donde la imagen es oscura.
+                const celda = Math.max(7, Math.round(Math.max(w, h) / 150));
+                const cv2 = document.createElement('canvas'); cv2.width = w; cv2.height = h;
+                const g2 = cv2.getContext('2d'); g2.fillStyle = 'rgb(' + PAPERC.join(',') + ')'; g2.fillRect(0, 0, w, h);
+                g2.fillStyle = 'rgb(' + INKC.join(',') + ')';
+                for (let y = 0; y < h; y += celda) for (let x = 0; x < w; x += celda) {
+                    const i = (Math.min(h - 1, y + (celda >> 1)) * w + Math.min(w - 1, x + (celda >> 1))) * 4;
+                    const osc = 1 - Math.max(0, Math.min(1, (lum(i) / 255 - 0.05) / 0.9));
+                    const r = Math.sqrt(osc) * celda * 0.72;
+                    if (r > 0.6) { g2.beginPath(); g2.arc(x + celda / 2, y + celda / 2, r, 0, Math.PI * 2); g2.fill(); }
+                }
+                return cv2.toDataURL('image/jpeg', 0.9);
+            }
+            g.putImageData(dat, 0, 0);
+            return cv.toDataURL('image/jpeg', 0.9);
+        };
+        const modoDe = (k) => p.tratamiento === 'alterno' ? ['duotono', 'bn', 'trama'][k % 3] : (p.tratamiento || 'ninguno');
+        const tratadas = {};
+        const destinos = [];
         for (const page of bankPageKeys()) {
             for (const key of PHOTO_KEYS) {
                 const mod = pageData(page).modules[key];
-                if (!mod || mod.locked || !isReplaceablePhoto(mod)) continue;
-                mod.url = p.imagenes[n++ % p.imagenes.length];
-                delete mod.bankId; delete mod.credit;
-                mod.caption = '';
+                if (!mod || mod.locked || !(isReplaceablePhoto(mod) || mod.figuraAtelier)) continue;
+                if (p.visual && !((pageData(page).currentSlots || {})[key])) continue; // la imagen es de una caja visible de esa placa
+                destinos.push(mod);
             }
         }
+        // Una imagen por destino (se repiten en orden si faltan), con su tratamiento.
+        const fuentes = [];
+        for (let k = 0; k < destinos.length; k++) {
+            const idxImg = k % p.imagenes.length, modo = modoDe(k);
+            const clave = idxImg + '|' + modo;
+            if (!(clave in tratadas)) tratadas[clave] = await tratar(p.imagenes[idxImg], modo);
+            fuentes.push(tratadas[clave]);
+        }
+        // Collage: formas, tramas y marcos alrededor de la imagen (o una tira panorámica que cruza las placas).
+        let finales = fuentes;
+        if (p.collage && p.collage !== 'no' && window.__collage && fuentes.length) {
+            finales = await window.__collage({ fuentes, plan: p.planCollage, acento, apoyo: p.apoyo, logo: p.logoKit, marcas: p.logoKit ? 'corchetes' : 'registro', panorama: p.collage === 'panorama', marco: p.marco, etiqueta: String((p.tema || 'KRON')).slice(0, 12).toUpperCase(), semilla: p.semilla || 0 });
+        }
+        destinos.forEach((mod, k) => {
+            mod.url = finales[k];
+            mod.figuraAtelier = true; // la portada conserva la imagen de la pieza anterior: así se puede volver a sustituir
+            delete mod.bankId; delete mod.credit;
+            mod.caption = '';
+        });
         saveStateToLocalStorage();
         renderA4Page();
         if (typeof renderImageCredits === 'function') renderImageCredits();
@@ -251,6 +345,20 @@ async function atelierRenderPiece(p, fmts) {
     if (sobrante > 0) aviso.push(`Sobran ${sobrante} caracteres de texto que no caben en las ${count} placas.`);
     const recortes = (adState.textFlow && adState.textFlow.trimmed) || 0;
     if (recortes > 0) aviso.push(`Se recortaron ${recortes} titulares, bajadas o citas que no cabían en su caja.`);
+    // «Visual primero»: se mide cuánto de cada placa es imagen y cuántas palabras tiene el titular.
+    let visual = null;
+    if (p.visual) {
+        const paginas = bankPageKeys().map(pg => ({ slots: pageData(pg).currentSlots || {}, head: String(((pageData(pg).modules || {}).headline || {}).text || '') }));
+        let cols = 1, rows = 1;
+        paginas.forEach(pg => Object.values(pg.slots).forEach(s => { cols = Math.max(cols, s.c + s.cs - 1); rows = Math.max(rows, s.r + s.rs - 1); }));
+        const imagenPct = paginas.map(pg => (pg.slots.heroImg ? Math.round(100 * (pg.slots.heroImg.cs * pg.slots.heroImg.rs) / (cols * rows)) : 0));
+        const palabras = paginas.map(pg => (pg.head.trim() ? pg.head.trim().split(/\s+/).length : 0));
+        visual = { imagenPct, palabras, imagenMedia: Math.round(imagenPct.reduce((a, b) => a + b, 0) / Math.max(1, imagenPct.length)) };
+        if (!(p.imagenes && p.imagenes.length)) aviso.push('Modo visual sin imágenes propias: se usan figuras vectoriales. Pasa «imagenes» con tus fotos o letterings para que la placa sea de verdad visual.');
+        if (visual.imagenMedia < 60) aviso.push(`Modo visual: la imagen ocupa solo el ${visual.imagenMedia} % de las placas (mínimo 60 %).`);
+        const largos = palabras.map((n, i) => ({ n, i })).filter(x => x.n > 9);
+        if (largos.length) aviso.push(`Modo visual: titular de más de 9 palabras en la placa ${largos.map(x => x.i + 1).join(', ')}.`);
+    }
     let measured = [];
     try { measured = await collectExportChecks(); } catch (e) { /* sin medición real */ }
     const review = reviewDocument(buildPayload(), { measured });
@@ -274,12 +382,14 @@ async function atelierRenderPiece(p, fmts) {
         escuela: cur && cur.grid ? cur.grid.gridFamily : '',
         placas: count,
         slides,
+        visual,
         sobrante,
         aviso,
         calidad: { puntaje: review.score, correcciones: adState.fixLog ? adState.fixLog.applied : 0, pendientes: (review.fixes || []).filter(f => !f.auto).slice(0, 6).map(f => ({ pagina: f.page, aviso: f.label })) },
         fuentesDetectadas: (adState.analysis.cleanup && adState.analysis.cleanup.sources) || [],
         sugerenciaTamano: adState.sizeHint ? adState.sizeHint.options.slice(0, 2).map(o => o.label) : [],
-        proyecto: JSON.stringify({ generator: 'Atelier Modular Editorial Layout Engine', version: '3.0', date: new Date().toISOString(), state: buildPayload() })
+        // El proyecto puede pesar varios MB (imágenes embebidas): se deja en la página y Node lo trae en trozos.
+        proyectoEnPagina: (window.__atelierProyecto = JSON.stringify({ generator: 'Atelier Modular Editorial Layout Engine', version: '3.0', date: new Date().toISOString(), state: buildPayload() }), true)
     };
 }
 
@@ -289,7 +399,7 @@ async function crearPiezas(args, deps = {}) {
     if (rawPieces.length > 14) throw new Error('Máximo 14 piezas por llamada (usa varias llamadas para más).');
     // Marca: la de la llamada, o la guardada en marca.json; lo que la llamada o la pieza digan explícitamente gana.
     const marca = args.marca ? brandLib.sanitizeBrand(args.marca) : (deps.marca !== undefined ? deps.marca : brandLib.loadBrand());
-    const defaults = { formato: args.formato, placas: args.placas, direccion: Object.assign({ capitular: 'none' }, brandLib.brandToDireccion(marca), args.direccion), fotos: args.fotos || (marca && marca.fotos), marca };
+    const defaults = { formato: args.formato, placas: args.placas, direccion: Object.assign({ capitular: 'none' }, brandLib.brandToDireccion(marca), args.direccion), fotos: args.fotos || (marca && marca.fotos), visual: args.visual === true ? true : undefined, tratamiento: args.tratamiento, collage: args.collage, marco: args.marco, marca };
     const pieces = rawPieces.map((p, i) => normalizePiece(p, i, defaults));
     const ids = new Set();
     pieces.forEach(p => { let id = p.id, n = 2; while (ids.has(id)) id = `${p.id}-${n++}`; p.id = id; ids.add(id); });
@@ -309,16 +419,24 @@ async function crearPiezas(args, deps = {}) {
     const pageFmts = { png: true, jpg: fmts.jpg };
     try {
         await b.goto(deps.appUrl || cdp.APP_URL);
+        // Trae de la página un texto grande (PNG/JPG en base64, proyecto) en trozos: el WebSocket de Chrome no entrega de una vez mensajes de varios MB.
+        const traer = async (expr) => {
+            const len = await b.evaluate(`String(${expr} || '').length`);
+            let out = '';
+            for (let o = 0; o < len; o += 1000000) out += await b.evaluate(`String(${expr} || '').slice(${o}, ${o + 1000000})`);
+            return out;
+        };
         // Una pasada: compone la pieza con una semilla, saca cada placa y la mide. Devuelve también una penalización (menor = mejor).
         const pasada = async (p, semilla, composicion) => {
             let r;
             try {
-                r = JSON.parse(await b.evaluate(`(async () => JSON.stringify(await (${atelierRenderPiece.toString()})(${JSON.stringify(Object.assign({}, p, { semilla, composicion }))}, ${JSON.stringify(pageFmts)})))()`));
+                r = JSON.parse(await b.evaluate(`(async () => { window.__collage = (${collageLib.dibujarCollage.toString()}); return JSON.stringify(await (${atelierRenderPiece.toString()})(${JSON.stringify(Object.assign({}, p, { semilla, composicion }))}, ${JSON.stringify(pageFmts)})); })()`));
+                if (r.ok) r.proyecto = await traer('window.__atelierProyecto');
             } catch (e) { r = { ok: false, error: e.message }; }
             if (!r.ok) return { r, penal: Infinity, semilla };
             const slides = [], medidas = [], blanco = [];
             for (const s of r.slides) {
-                const got = JSON.parse(await b.evaluate(`JSON.stringify(window.__atelierOut[${s.i}])`));
+                const got = { png: await traer(`window.__atelierOut[${s.i}].png`), jpg: await traer(`window.__atelierOut[${s.i}].jpg`) };
                 const png = got.png ? Buffer.from(got.png, 'base64') : null;
                 if (png) { try { const m = measurePlate(png); medidas.push(Object.assign({ placa: s.i + 1 }, m)); blanco.push(...plateWarnings(m, s.i + 1)); } catch (e) { /* sin medición de píxeles */ } }
                 slides.push({ base: `${String(s.i + 1).padStart(2, '0')}-${s.role}`, role: s.role, png, jpg: got.jpg ? Buffer.from(got.jpg, 'base64') : null });
@@ -368,7 +486,7 @@ async function crearPiezas(args, deps = {}) {
                 borrador = deps.saveDraft({ mode: jpgs.length >= 2 ? 'carousel' : 'single', title: p.titulo, caption: p.leyenda, slides: jpgs });
             }
             const listo = verificacion.completa && blanco.length === 0 && (r.calidad.puntaje || 0) >= 85 && !(r.aviso || []).some(a => /Sobran/.test(a));
-            review.push({ id: p.id, titulo: p.titulo, placas: r.placas, propuesta: r.propuesta, calidad: r.calidad.puntaje, avisos: r.aviso, blanco, leyenda: p.leyenda, verificacion, listo, proyecto: (() => { try { return JSON.parse(r.proyecto); } catch (e) { return null; } })(), imagenes: archivos.filter(a => (fmts.png ? /\.png$/ : /\.jpg$/).test(a)) });
+            review.push({ id: p.id, titulo: p.titulo, placas: r.placas, visual: r.visual, propuesta: r.propuesta, calidad: r.calidad.puntaje, avisos: r.aviso, blanco, leyenda: p.leyenda, verificacion, listo, proyecto: (() => { try { return JSON.parse(r.proyecto); } catch (e) { return null; } })(), imagenes: archivos.filter(a => (fmts.png ? /\.png$/ : /\.jpg$/).test(a)) });
             results.push({
                 id: p.id, ok: true, carpeta: dir, archivos: archivos.concat(['proyecto.json', 'fuentes.txt', 'verificacion.json'].concat(p.leyenda ? ['leyenda.txt'] : [])),
                 verificacion: verificacion.resumen, listoParaPublicar: listo, medidas: medidas.map(m => ({ placa: m.placa, tinta: m.tinta, vacioInferior: m.vacioInferior })),

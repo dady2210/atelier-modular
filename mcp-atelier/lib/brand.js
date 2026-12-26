@@ -25,11 +25,18 @@ function sanitizeBrand(raw) {
         if (!/^#[0-9a-f]{6}$/i.test(String(b.acento))) throw new Error('«marca.acento» debe ser un color #rrggbb.');
         out.acento = String(b.acento).toLowerCase();
     }
+    for (const k of ['dorado', 'cian']) {
+        if (b[k] === undefined) continue;
+        if (!/^#[0-9a-f]{6}$/i.test(String(b[k]))) throw new Error(`«marca.${k}» debe ser un color #rrggbb.`);
+        out[k] = String(b[k]).toLowerCase();
+    }
     for (const k of Object.keys(ENUMS)) {
         if (b[k] === undefined) continue;
         if (!ENUMS[k].includes(String(b[k]))) throw new Error(`«marca.${k}» debe ser uno de: ${ENUMS[k].join(', ')}.`);
         out[k] = String(b[k]);
     }
+    // «kit»: usar los activos de kit-marca/ (logo [K] como sello y esquinas de corchete en las placas con collage).
+    if (b.kit !== undefined) out.kit = b.kit === true;
     if (b.fotos !== undefined) out.fotos = b.fotos === 'banco' ? 'banco' : 'abstracto';
     if (b.firma_leyenda) out.firma_leyenda = String(b.firma_leyenda).slice(0, 300);
     if (Array.isArray(b.hashtags)) out.hashtags = b.hashtags.map(h => String(h).trim().replace(/^#?/, '#').replace(/[^#\wáéíóúüñÁÉÍÓÚÜÑ]/g, '')).filter(h => h.length > 1).slice(0, 12);

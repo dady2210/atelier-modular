@@ -853,7 +853,7 @@ function renderSocialContinuity() {
                 `<span class="font-bold opacity-85">${num} / ${totalStr}</span>` +
             `</div>` +
             `<div class="absolute flex items-center justify-between font-mono text-[7px] uppercase tracking-wider" style="bottom:7px;left:${f(ins.left)}px;right:${f(ins.right)}px;color:${tone.fg};">` +
-                `<span class="opacity-55">${escapeHtml(SOCIAL_CONTINUITY_STYLES[plan.style].label)}</span>` +
+                `<span class="opacity-55">${escapeHtml((s.footerLabel || SOCIAL_CONTINUITY_STYLES[plan.style].label))}</span>` +
                 `<span class="font-bold" style="color:${slice.hasNext ? accent : tone.fg};opacity:${slice.hasNext ? 0.95 : 0.75};">${cue}</span>` +
             `</div>`;
     } else {
@@ -873,7 +873,7 @@ function renderSocialContinuity() {
                 `</div>` +
             `</div>` +
             `<div class="absolute flex items-center justify-between font-mono text-[7px] uppercase tracking-wider" style="top:${f(botY)}px;left:${f(ins.left)}px;right:${f(ins.right)}px;color:${tone.fg};">` +
-                `<span class="opacity-60">${escapeHtml(SOCIAL_CONTINUITY_STYLES[plan.style].label)}</span>` +
+                `<span class="opacity-60">${escapeHtml((s.footerLabel || SOCIAL_CONTINUITY_STYLES[plan.style].label))}</span>` +
                 `<span class="font-bold" style="color:${slice.hasNext ? accent : tone.fg};">${cue}</span>` +
             `</div>`;
     }

@@ -58,6 +58,9 @@ const MARCA_SCHEMA = {
         escuela: DIRECCION_SCHEMA.properties.escuela, tipografia: DIRECCION_SCHEMA.properties.tipografia, papel: DIRECCION_SCHEMA.properties.papel,
         acento: DIRECCION_SCHEMA.properties.acento, densidad: DIRECCION_SCHEMA.properties.densidad, capitular: DIRECCION_SCHEMA.properties.capitular,
         fotos: { type: 'string', enum: ['abstracto', 'banco'] },
+        kit: { type: 'boolean', description: 'Usa los activos de kit-marca/: el logo como sello y esquinas de corchete en las placas con collage.' },
+        dorado: { type: 'string', description: 'Color de apoyo para piezas de obra (#rrggbb). Con pilar «obra» sustituye al papel en las formas oscuras.' },
+        cian: { type: 'string', description: 'Color de apoyo para piezas de herramientas (#rrggbb). Con pilar «herramienta» sale en formas y marcas.' },
         firma_leyenda: { type: 'string', description: 'Texto fijo al final de cada leyenda.' },
         hashtags: { type: 'array', items: { type: 'string' }, maxItems: 12 }
     },
@@ -160,6 +163,10 @@ function createTools({ fetchImpl = fetch, render = crearPiezas, outBase, saveDra
                     direccion: DIRECCION_SCHEMA,
                     marca: MARCA_SCHEMA,
                     fotos: { type: 'string', enum: ['abstracto', 'banco'], description: 'Las fotos del banco de la app no suelen tener relación con el tema: por defecto («abstracto») se sustituyen por composiciones geométricas en el color de acento. «banco» deja las fotos del banco.' },
+                    visual: { type: 'boolean', description: 'Visual primero: la imagen llena cada placa y el titular son pocas palabras encima; el texto largo va a la leyenda del post. Requiere «imagenes» con tus fotos o letterings (una por placa, hasta 10). También se puede fijar por pieza.' },
+                    tratamiento: { type: 'string', enum: ['ninguno', 'bn', 'duotono', 'trama', 'grano', 'alterno'], description: 'Tratamiento de las imágenes propias: bn (blanco y negro con contraste), duotono (negro + acento + papel), trama (semitono de puntos), grano, o alterno (varía entre placas). Por defecto ninguno.' },
+                    collage: { type: 'string', enum: ['no', 'auto', 'panorama'], description: 'Collage de las imágenes propias (con visual): «auto» las rodea de manchas de color, rejilla, arco, número gigante, garabatos y marcas de registro, y funde el lettering con el fondo (el negro desaparece); «panorama» arma una sola tira que cruza todas las placas. El titular sigue siendo texto editable.' },
+                    marco: { type: 'string', enum: ['ninguno', 'telefono', 'ventana'], description: 'Enmarca cada imagen (capturas de pantalla de herramientas) en un teléfono o en una ventana de escritorio. Con collage.' },
                     salida: { type: 'string', enum: ['png', 'jpg', 'ambos'], description: 'Instagram exige JPG; por defecto ambos.' },
                     intentos: { type: 'integer', minimum: 1, maximum: 8, description: 'Autocorrección: si una pieza sale con placas medio vacías o texto que sobra, se prueban hasta N semillas de composición (otra elección de plantillas con la misma propuesta) y se conserva la mejor. Por defecto 6; 1 la desactiva.' },
                     borrador_instagram: { type: 'boolean', description: 'Si es true, guarda cada pieza JPG como borrador en mcp-instagram/outbox para publicarla después con instagram_publish_draft (no publica nada).' },
@@ -175,6 +182,11 @@ function createTools({ fetchImpl = fetch, render = crearPiezas, outBase, saveDra
                                 placas: { type: 'integer', minimum: 1, maximum: 10 },
                                 propuesta: { type: 'integer', minimum: 0, maximum: 2, description: 'Cuál de las 3 direcciones usar; si falta, la elige el motor.' },
                                 fotos: { type: 'string', enum: ['abstracto', 'banco'] },
+                                visual: { type: 'boolean', description: 'Visual primero para esta pieza (ver el parámetro de la llamada).' },
+                                pilar: { type: 'string', enum: ['obra', 'herramienta', 'proceso'], description: 'Pilar de contenido: elige el color de apoyo del collage según el kit de marca (obra → dorado, herramienta → cian, proceso → solo acento).' },
+                                collage: { type: 'string', enum: ['no', 'auto', 'panorama'], description: 'Collage de las imágenes de esta pieza.' },
+                                marco: { type: 'string', enum: ['ninguno', 'telefono', 'ventana'], description: 'Marco de teléfono o ventana para las imágenes de esta pieza.' },
+                                tratamiento: { type: 'string', enum: ['ninguno', 'bn', 'duotono', 'trama', 'grano', 'alterno'], description: 'Tratamiento de las imágenes de esta pieza.' },
                                 figura: { type: 'string', enum: ['reticula', 'tipografia', 'ia', 'proceso', 'jerarquia', 'color', 'marca', 'texto'], description: 'Fuerza el motivo de las figuras de toda la pieza. Si falta, cada placa elige la figura según lo que dice.' },
                                 semilla: { type: 'integer', description: 'Cambia la composición sin cambiar el estilo.' },
                                 direccion: DIRECCION_SCHEMA,
@@ -195,7 +207,7 @@ function createTools({ fetchImpl = fetch, render = crearPiezas, outBase, saveDra
                                         additionalProperties: false
                                     }
                                 },
-                                imagenes: { type: 'array', maxItems: 6, description: 'Imágenes propias (archivos png/jpg/webp de hasta 6 MB) que sustituyen a las fotos del banco, con su crédito y licencia.', items: { type: 'object', properties: { ruta: { type: 'string' }, credito: { type: 'string' }, licencia: { type: 'string' } }, required: ['ruta'], additionalProperties: false } },
+                                imagenes: { type: 'array', maxItems: 10, description: 'Imágenes propias (archivos png/jpg/webp de hasta 6 MB) que sustituyen a las fotos del banco, con su crédito y licencia.', items: { type: 'object', properties: { ruta: { type: 'string' }, credito: { type: 'string' }, licencia: { type: 'string' } }, required: ['ruta'], additionalProperties: false } },
                                 leyenda: { type: 'string', description: 'Texto del post (hasta 2200 caracteres).' }
                             },
                             required: ['texto'],

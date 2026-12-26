@@ -418,7 +418,29 @@ async function publishToInstagram({
     }
 }
 
+const MEDIA_FIELDS = 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count,children{media_type,media_url,thumbnail_url}';
+
+// Lee las publicaciones propias (solo lectura), de la más nueva a la más vieja.
+async function listMedia(cfg, { limit = 30, fetchImpl = fetch } = {}) {
+    if (!cfg || !cfg.igAccessToken) throw new Error('Falta IG_ACCESS_TOKEN en mcp-instagram/.env.');
+    const base = resolveApiBase(cfg);
+    const owner = cfg.igUserId ? encodeURIComponent(cfg.igUserId) : 'me';
+    const out = [];
+    let after = '';
+    while (out.length < limit) {
+        const pageSize = Math.min(25, limit - out.length);
+        const url = `${base}/${owner}/media?fields=${encodeURIComponent(MEDIA_FIELDS)}&limit=${pageSize}${after ? `&after=${encodeURIComponent(after)}` : ''}`;
+        const page = await graphJson(url, { method: 'GET', token: cfg.igAccessToken, fetchImpl });
+        const rows = Array.isArray(page.data) ? page.data : [];
+        out.push(...rows);
+        after = page.paging && page.paging.cursors && page.paging.next ? page.paging.cursors.after : '';
+        if (!rows.length || !after) break;
+    }
+    return out.slice(0, limit);
+}
+
 module.exports = {
+    listMedia,
     MAX_CAPTION_CHARS,
     MAX_CAROUSEL_ITEMS,
     resolveApiBase,

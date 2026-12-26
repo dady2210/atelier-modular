@@ -717,6 +717,8 @@ body.presenting #zoom-controls { display: none !important; }
     -webkit-backdrop-filter: var(--shield-blur, none);
 }
 .module-cell.is-over-photo[data-shield="frosted"] { border: 1px solid var(--shield-border, transparent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.10); }
+/* Los filetes propios de cabecera, titular y colofón no cruzan una foto: con velo o degradado detrás se ocultan. */
+.module-cell.is-over-photo:is([data-shield="scrim"], [data-shield="gradient"]) > div { border-color: transparent !important; }
 .module-cell.is-over-photo[data-shield="knockout"] :is(h1, h2, p, blockquote, cite, span, div, [data-fit-role], .ed-editable-field):not(.lock-btn-overlay):not(.module-grip):not(.module-tag) { text-shadow: var(--shield-shadow); }
 .module-cell[data-bg] { background-color: var(--mod-bg) !important; }
 .module-cell[data-fg],
