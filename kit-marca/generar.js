@@ -106,5 +106,5 @@ function escribir() {
     return K;
 }
 
-module.exports = { PROPUESTAS, esquemas, COL, K, svg, colocarK, rutaK, escribir };
+module.exports = { PROPUESTAS, esquemas, COL, K, svg, colocarK, rutaK, escribir, rutaSuave };
 if (require.main === module) { const k = escribir(); console.log('K: ancho', k.w.toFixed(1), 'alto', k.h.toFixed(1), '· archivos escritos en kit-marca/'); }

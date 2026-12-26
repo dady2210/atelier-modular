@@ -183,6 +183,7 @@ function createTools({ fetchImpl = fetch, render = crearPiezas, outBase, saveDra
                                 propuesta: { type: 'integer', minimum: 0, maximum: 2, description: 'Cuál de las 3 direcciones usar; si falta, la elige el motor.' },
                                 fotos: { type: 'string', enum: ['abstracto', 'banco'] },
                                 visual: { type: 'boolean', description: 'Visual primero para esta pieza (ver el parámetro de la llamada).' },
+                                portada: { type: 'string', enum: ['banda'], description: 'Con «banda», el titular de la portada va en una banda propia bajo la imagen en vez de encima (útil cuando la imagen lleva texto o una interfaz).' },
                                 pilar: { type: 'string', enum: ['obra', 'herramienta', 'proceso'], description: 'Pilar de contenido: elige el color de apoyo del collage según el kit de marca (obra → dorado, herramienta → cian, proceso → solo acento).' },
                                 collage: { type: 'string', enum: ['no', 'auto', 'panorama'], description: 'Collage de las imágenes de esta pieza.' },
                                 marco: { type: 'string', enum: ['ninguno', 'telefono', 'ventana'], description: 'Marco de teléfono o ventana para las imágenes de esta pieza.' },

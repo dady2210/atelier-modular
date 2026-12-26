@@ -89,7 +89,8 @@ function normalizePiece(raw, i, defaults = {}) {
     if (defaults.marca && defaults.marca.kit) { try { logoKit = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'kit-marca', 'fuente', 'logo.json'), 'utf8')); } catch (e) { logoKit = null; } }
     const cabecera = (defaults.marca && defaults.marca.nombre) || null;
     const pie = (defaults.marca && defaults.marca.handle) || null;
-    return { logoKit, cabecera, pie, pilar, apoyo, planCollage, collage, marco, visual, tratamiento, figura, motivos: figurasLib.MOTIVOS, motivoPieza: figurasLib.elegirMotivo(titulo) || figurasLib.elegirMotivo(texto), id, titulo, tema: (defaults.marca && defaults.marca.nombre) || titulo, imagenes: imgs.urls, creditosImagenes: imgs.creditos, respaldo, texto, formato, placas, flujo: ['placas', 'continuo'].includes(p.flujo) ? p.flujo : 'auto', propuesta: p.propuesta === undefined || p.propuesta === null ? null : (/^\d+$/.test(String(p.propuesta).trim()) ? parseInt(p.propuesta, 10) : String(p.propuesta).trim().slice(0, 60)), semilla: parseInt(p.semilla, 10) || 0, direccion, fotos: p.fotos === 'banco' ? 'banco' : (p.fotos === 'abstracto' ? 'abstracto' : (defaults.fotos === 'banco' ? 'banco' : 'abstracto')), fuentes: Array.isArray(p.fuentes) ? p.fuentes.map(String).slice(0, 12) : [], leyenda: leyenda.slice(0, 2200) };
+    const portada = p.portada === 'banda' ? 'banda' : null;
+    return { portada, logoKit, cabecera, pie, pilar, apoyo, planCollage, collage, marco, visual, tratamiento, figura, motivos: figurasLib.MOTIVOS, motivoPieza: figurasLib.elegirMotivo(titulo) || figurasLib.elegirMotivo(texto), id, titulo, tema: (defaults.marca && defaults.marca.nombre) || titulo, imagenes: imgs.urls, creditosImagenes: imgs.creditos, respaldo, texto, formato, placas, flujo: ['placas', 'continuo'].includes(p.flujo) ? p.flujo : 'auto', propuesta: p.propuesta === undefined || p.propuesta === null ? null : (/^\d+$/.test(String(p.propuesta).trim()) ? parseInt(p.propuesta, 10) : String(p.propuesta).trim().slice(0, 60)), semilla: parseInt(p.semilla, 10) || 0, direccion, fotos: p.fotos === 'banco' ? 'banco' : (p.fotos === 'abstracto' ? 'abstracto' : (defaults.fotos === 'banco' ? 'banco' : 'abstracto')), fuentes: Array.isArray(p.fuentes) ? p.fuentes.map(String).slice(0, 12) : [], leyenda: leyenda.slice(0, 2200) };
 }
 
 // ---- Código que corre DENTRO de la página (se serializa: no puede usar nada de Node) ------------------------------
@@ -116,7 +117,7 @@ async function atelierRenderPiece(p, fmts) {
         an.perSlide = p.flujo === 'placas' || (p.flujo !== 'continuo' && casa);
         // «Visual primero»: imagen a sangre y titular corto en cada placa; el párrafo largo va a la leyenda. Siempre una idea por placa.
         an.visual = p.visual === true;
-        an.visualCoverBand = an.visual && p.marco && p.marco !== 'ninguno';
+        an.visualCoverBand = an.visual && ((p.marco && p.marco !== 'ninguno') || p.portada === 'banda');
         if (an.visual) an.perSlide = true;
     }
     let idx = p.propuesta;
