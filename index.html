@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atelier Modular · Un texto, una revista, en minutos</title>
+<meta name="description" content="Atelier Modular arma carruseles, revistas y fanzines desde un texto. Probalo en el navegador, sin registro. Hecho por KRON, en San Juan, Argentina.">
+<meta name="theme-color" content="#0e0e10">
+<link rel="canonical" href="https://dady2210.github.io/atelier-modular/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_AR">
+<meta property="og:title" content="Atelier Modular · Un texto, una revista, en minutos">
+<meta property="og:description" content="Pegás un texto y sale un carrusel, una revista o un fanzine listo para imprimir. Hecho por KRON.">
+<meta property="og:url" content="https://dady2210.github.io/atelier-modular/">
+<meta property="og:image" content="https://dady2210.github.io/atelier-modular/landing/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--negro:#0e0e10;--gris:#17171a;--linea:#2a2a30;--papel:#f1eee6;--suave:#a6a39b;--naranja:#f26a21;--dorado:#e0a526;--cian:#21a08a;--sobre:#0e0e10;--ancho:1120px}
+@media (prefers-color-scheme:light){:root{--negro:#f1eee6;--gris:#e7e3d8;--linea:#cfcabc;--papel:#0e0e10;--suave:#5a574f;--naranja:#a8400a;--sobre:#fff}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--negro);color:var(--papel);font:400 17px/1.6 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}a{color:inherit}
+.wrap{max-width:var(--ancho);margin:0 auto;padding:0 20px}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;font-size:12px;font-weight:700}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:20px 0}
+.logo{display:flex;align-items:center;gap:12px;text-decoration:none;font-weight:800;letter-spacing:.02em}
+.logo b{display:grid;place-items:center;width:36px;height:36px;border:2px solid var(--papel);border-radius:6px;font:700 16px 'JetBrains Mono',monospace}
+nav a{margin-left:22px;text-decoration:none;color:var(--suave);font-size:15px}nav a:hover{color:var(--papel)}
+.btn{display:inline-block;padding:14px 26px;border-radius:999px;background:var(--naranja);color:var(--sobre);font-weight:800;text-decoration:none;border:2px solid var(--naranja);transition:transform .15s}
+.btn:hover{transform:translateY(-2px)}.btn.sec{background:transparent;color:var(--papel);border-color:var(--linea)}.btn.sec:hover{border-color:var(--papel)}
+:focus-visible{outline:3px solid var(--dorado);outline-offset:3px}
+.hero{padding:56px 0 24px;display:grid;grid-template-columns:1.05fr 1fr;gap:48px;align-items:center}
+.hero h1{font-size:clamp(40px,6.4vw,76px);line-height:1;letter-spacing:-.025em;margin:14px 0 22px;font-weight:800}
+.hero h1 em{font-style:normal;color:var(--naranja)}
+.hero p.lead{font-size:20px;color:var(--suave);max-width:34em;margin:0 0 30px}
+.acciones{display:flex;flex-wrap:wrap;gap:14px}
+.marco{border:1px solid var(--linea);border-radius:16px;overflow:hidden;background:var(--gris);box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.marco .barra{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid var(--linea)}.marco .barra i{width:10px;height:10px;border-radius:50%;background:var(--linea)}
+.marco img{width:100%;height:auto}
+section{padding:72px 0}
+section h2{font-size:clamp(30px,4.2vw,48px);line-height:1.08;letter-spacing:-.02em;margin:10px 0 14px;font-weight:800;max-width:18em}
+section .sub{color:var(--suave);max-width:38em;margin:0 0 36px;font-size:18px}
+.pasos{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;counter-reset:p;padding:0;list-style:none;margin:0}
+.pasos li{counter-increment:p;background:var(--gris);border:1px solid var(--linea);border-radius:16px;padding:24px}
+.pasos li::before{content:counter(p,decimal-leading-zero);font:700 13px 'JetBrains Mono',monospace;color:var(--naranja)}
+.pasos h3{margin:10px 0 8px;font-size:21px}.pasos p{margin:0;color:var(--suave);font-size:16px}
+.fun{display:grid;grid-template-columns:1fr 1.15fr;gap:48px;align-items:center;padding:40px 0}
+.fun.inv .txt{order:2}
+.fun h3{font-size:clamp(26px,3.2vw,36px);line-height:1.12;margin:8px 0 14px;letter-spacing:-.015em}
+.fun p{color:var(--suave);margin:0 0 14px}
+.fun ul{margin:0;padding:0;list-style:none}.fun li{padding:6px 0 6px 26px;position:relative;color:var(--papel);font-size:16px}
+.fun li::before{content:'';position:absolute;left:0;top:15px;width:12px;height:2px;background:var(--naranja)}
+.movil{display:grid;grid-template-columns:1fr auto;gap:48px;align-items:center;background:var(--gris);border:1px solid var(--linea);border-radius:24px;padding:40px}
+.movil img{width:200px;border-radius:22px;border:6px solid #000}
+.autor{display:grid;grid-template-columns:340px 1fr;gap:48px;align-items:center}
+.autor img{border-radius:14px;border:1px solid var(--linea)}
+.autor p{color:var(--suave)}.autor p strong{color:var(--papel)}
+.cierre{text-align:center;padding:90px 0}.cierre h2{margin-left:auto;margin-right:auto}.cierre .acciones{justify-content:center}
+footer{border-top:1px solid var(--linea);padding:28px 0 44px;color:var(--suave);font-size:14px;display:flex;flex-wrap:wrap;gap:14px 28px;justify-content:space-between}
+footer a{color:var(--suave)}footer a:hover{color:var(--papel)}
+@media (max-width:860px){
+ .hero,.fun,.autor,.movil{grid-template-columns:1fr;gap:28px}.fun.inv .txt{order:0}
+ .pasos{grid-template-columns:1fr}.movil{padding:26px}.movil img{margin:0 auto}.autor img{max-width:300px}
+ nav a:not(.btn){display:none}nav .btn{margin:0;padding:10px 18px;font-size:15px}
+ section{padding:48px 0}.hero{padding-top:28px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="#" aria-label="Atelier Modular, inicio"><b>[K]</b><span>Atelier Modular</span></a>
+    <nav aria-label="Principal">
+      <a href="#como">Cómo funciona</a><a href="#funciones">Funciones</a><a href="#autor">Quién lo hace</a>
+      <a class="btn" href="Grilla.html">Probar Atelier</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div>
+        <h1>Un texto.<br>Una revista.<br><em>En minutos.</em></h1>
+        <p class="lead">Pegás tu texto y Atelier arma la página: carrusel para Instagram, revista o fanzine listo para imprimir y plegar. Funciona en el navegador, también desde el celular.</p>
+        <div class="acciones">
+          <a class="btn" href="Grilla.html">Probar Atelier ahora</a>
+          <a class="btn sec" href="#como">Ver cómo funciona</a>
+        </div>
+        <p class="mono" style="margin-top:22px;color:var(--suave)">Sin registro · Abrís y probás</p>
+      </div>
+      <div class="marco" aria-hidden="false">
+        <div class="barra"><i></i><i></i><i></i></div>
+        <img src="landing/img/editor.jpg" width="1424" height="805" alt="Atelier Modular: el editor con una página de revista, la barra de formatos arriba y los controles de tipografía y retícula a la derecha.">
+      </div>
+    </div>
+
+    <section id="como">
+      <h2>Del texto a la pieza, en tres pasos.</h2>
+      <p class="sub">Sin empezar de cero y sin elegir plantillas a ciegas: el motor propone una dirección de arte y vos decidís.</p>
+      <ol class="pasos">
+        <li><h3>Pegás el texto</h3><p>Un artículo, una idea o una lista. Atelier lo analiza y entiende su estructura.</p></li>
+        <li><h3>Elegís la dirección</h3><p>Propone tres direcciones artísticas, arma el plan de páginas y revisa la calidad antes de aplicarlas.</p></li>
+        <li><h3>Ajustás y exportás</h3><p>Editás cada bloque a mano y exportás en PNG, PDF o placas listas para Instagram.</p></li>
+      </ol>
+    </section>
+
+    <section id="funciones">
+      <h2>Una herramienta, tres salidas.</h2>
+
+      <div class="fun">
+        <div class="txt">
+          <h3>Carruseles para Instagram</h3>
+          <p>Elegís «Redes», analizás el texto y el motor propone el plan de placas, con una revisión de calidad antes de exportar.</p>
+          <ul><li>Plan de páginas y continuidad narrativa</li><li>Revisión de jerarquía, contraste y márgenes</li><li>Exportás hasta 10 placas listas para subir</li></ul>
+        </div>
+        <div class="marco"><img loading="lazy" src="landing/img/redes-plan.jpg" width="1400" height="875" alt="El motor de dirección de arte mostrando el plan de nueve páginas de un carrusel y su puntaje de calidad de 98 sobre 100."></div>
+      </div>
+
+      <div class="fun inv">
+        <div class="txt">
+          <h3>Fanzine de una sola hoja</h3>
+          <p>Cada página con su diseño, la hoja tal como se imprime y el PDF listo para plegar y cortar. También ves el armado paso a paso.</p>
+          <ul><li>Hoja imprimible con las páginas en su orden</li><li>Vista de armado: pliegues y corte</li><li>Lectura como libreto terminado</li></ul>
+        </div>
+        <div class="marco"><img loading="lazy" src="landing/img/fanzine-hoja.jpg" width="1400" height="875" alt="La hoja impresa de un fanzine de ocho páginas, con la fila superior boca abajo, lista para plegar y cortar."></div>
+      </div>
+
+      <div class="fun">
+        <div class="txt">
+          <h3>Revistas y páginas editoriales</h3>
+          <p>Retícula, tipografía, papel y tinta con ajustes de diseño reales, no filtros: elegís una tendencia tipográfica y editás cada bloque.</p>
+          <ul><li>Retículas y estilos tipográficos editoriales</li><li>Paletas de papel y tinta</li><li>Exportación en PNG de alta resolución y PDF</li></ul>
+        </div>
+        <div class="marco"><img loading="lazy" src="landing/img/fanzine-editor.jpg" width="1400" height="875" alt="El editor de fanzine con las páginas del libreto a la izquierda y la página seleccionada en el centro."></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="movil">
+        <div>
+          <h2>Diseñá desde donde estés.</h2>
+          <p class="sub" style="margin-bottom:26px">El editor se adapta a la pantalla del teléfono. Abrilo, pegá tu texto y mirá cómo queda la página.</p>
+          <a class="btn" href="Grilla.html">Abrir Atelier</a>
+        </div>
+        <img loading="lazy" src="landing/img/movil.jpg" width="484" height="837" alt="Atelier Modular en un teléfono: una página de revista con la barra de formatos y el botón Aleatorio.">
+      </div>
+    </section>
+
+    <section id="autor">
+      <div class="autor">
+        <img loading="lazy" src="landing/img/obra.jpg" width="900" height="1125" alt="Pieza de lettering y calligraffiti de KRON: letras en forma de círculo alrededor de un busto de mármol con serpientes doradas.">
+        <div>
+          <h2>Soy Andrés, de San Juan. Esto es KRON.</h2>
+          <p>Dibujo letras a mano: <strong>lettering y calligraffiti</strong>. Empecé cuando empecé a estudiar Diseño Gráfico y no paré. Atelier Modular nació de mi propio trabajo: quería diseñar páginas sin empezar de cero cada vez.</p>
+          <p>Si necesitás un lettering para vos, tu marca o tu local, <strong>hago trabajos por encargo</strong>.</p>
+          <div class="acciones" style="margin-top:22px">
+            <a class="btn sec" href="https://www.instagram.com/kronstudio.ar/" rel="noopener">Ver el trabajo en Instagram</a>
+            <a class="btn sec" href="https://ig.me/m/kronstudio.ar" rel="noopener">Escribime por mensaje</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cierre">
+      <h2>¿Qué vas a diseñar primero?</h2>
+      <p class="sub" style="margin-left:auto;margin-right:auto">Abrilo, pegá un texto y probá. Si te sirve, contame en Instagram qué armaste.</p>
+      <div class="acciones"><a class="btn" href="Grilla.html">Probar Atelier</a><a class="btn sec" href="https://www.instagram.com/kronstudio.ar/" rel="noopener">@kronstudio.ar</a></div>
+    </section>
+  </main>
+
+  <footer>
+    <span>KRON · Letras a mano. Herramientas con IA.</span>
+    <span><a href="https://www.instagram.com/kronstudio.ar/" rel="noopener">Instagram</a> · <a href="https://github.com/dady2210/atelier-modular" rel="noopener">Código en GitHub</a></span>
+  </footer>
+</div>
+</body>
+</html>
