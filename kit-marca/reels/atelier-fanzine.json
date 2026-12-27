@@ -1,0 +1,418 @@
+{
+  "titulo": "Atelier Modular · fanzine",
+  "adelanto": 1.1,
+  "escenas": [
+    {
+      "tipo": "palabras",
+      "dur": 3.4,
+      "etiqueta": "ATELIER MODULAR",
+      "px": 116,
+      "y": 640,
+      "palabras": "UN *TEXTO.*\n8 *PÁGINAS.*\nUNA *HOJA.*",
+      "locucion": "Un texto, ocho páginas, una sola hoja."
+    },
+    {
+      "tipo": "interfaz",
+      "dur": 4,
+      "titulo": "MODO FANZINE",
+      "imagen": "biblioteca-kron/capturas/atelier-fanzine-modal.png",
+      "vh": 560,
+      "camara": [
+        {
+          "t": 0,
+          "cx": 0.5,
+          "cy": 0.5,
+          "z": 1
+        },
+        {
+          "t": 0.7,
+          "cx": 0.5,
+          "cy": 0.34,
+          "z": 2.2
+        },
+        {
+          "t": 1.8,
+          "cx": 0.73,
+          "cy": 0.27,
+          "z": 2.4
+        },
+        {
+          "t": 2.8,
+          "cx": 0.8,
+          "cy": 0.23,
+          "z": 2.4
+        },
+        {
+          "t": 3.6,
+          "cx": 0.5,
+          "cy": 0.5,
+          "z": 1
+        }
+      ],
+      "cursor": [
+        {
+          "t": 0.1,
+          "x": 0.3,
+          "y": 0.5
+        },
+        {
+          "t": 1,
+          "x": 0.5,
+          "y": 0.34
+        },
+        {
+          "t": 1.9,
+          "x": 0.73,
+          "y": 0.275,
+          "click": true
+        },
+        {
+          "t": 2.9,
+          "x": 0.79,
+          "y": 0.23,
+          "click": true
+        },
+        {
+          "t": 3.7,
+          "x": 0.6,
+          "y": 0.5
+        }
+      ],
+      "marcas": [
+        {
+          "t": 0.9,
+          "x": 0.165,
+          "y": 0.3,
+          "w": 0.67,
+          "h": 0.075,
+          "texto": "TU TEXTO",
+          "dur": 1
+        },
+        {
+          "t": 1.8,
+          "x": 0.672,
+          "y": 0.258,
+          "w": 0.118,
+          "h": 0.034,
+          "texto": "FANZINE · A7",
+          "dur": 1
+        },
+        {
+          "t": 2.85,
+          "x": 0.75,
+          "y": 0.218,
+          "w": 0.085,
+          "h": 0.03,
+          "texto": "ANALIZAR",
+          "dur": 0.9
+        }
+      ],
+      "locucion": "Elegís fanzine, pegás tu texto y se arma solo."
+    },
+    {
+      "tipo": "interfaz",
+      "dur": 4,
+      "titulo": "LA HOJA, COMO SE IMPRIME",
+      "imagen": "biblioteca-kron/capturas/atelier-fanzine-hoja.png",
+      "vh": 560,
+      "camara": [
+        {
+          "t": 0,
+          "cx": 0.5,
+          "cy": 0.5,
+          "z": 1
+        },
+        {
+          "t": 0.7,
+          "cx": 0.8,
+          "cy": 0.71,
+          "z": 2.2
+        },
+        {
+          "t": 2,
+          "cx": 0.5,
+          "cy": 0.25,
+          "z": 1.8
+        },
+        {
+          "t": 3.5,
+          "cx": 0.5,
+          "cy": 0.5,
+          "z": 1
+        }
+      ],
+      "cursor": [
+        {
+          "t": 0.1,
+          "x": 0.3,
+          "y": 0.5
+        },
+        {
+          "t": 0.9,
+          "x": 0.8,
+          "y": 0.7
+        },
+        {
+          "t": 2,
+          "x": 0.5,
+          "y": 0.25
+        },
+        {
+          "t": 3.6,
+          "x": 0.6,
+          "y": 0.5
+        }
+      ],
+      "marcas": [
+        {
+          "t": 0.8,
+          "x": 0.703,
+          "y": 0.482,
+          "w": 0.205,
+          "h": 0.463,
+          "texto": "PORTADA",
+          "dur": 1
+        },
+        {
+          "t": 2,
+          "x": 0.092,
+          "y": 0.02,
+          "w": 0.816,
+          "h": 0.46,
+          "texto": "FILA SUPERIOR, BOCA ABAJO",
+          "dur": 1.3
+        }
+      ],
+      "locucion": "Ocho páginas y la hoja tal como se imprime."
+    },
+    {
+      "tipo": "interfaz",
+      "dur": 3.6,
+      "titulo": "CADA PÁGINA, SU CARÁCTER",
+      "imagen": "biblioteca-kron/capturas/atelier-fanzine-pagina.png",
+      "vh": 560,
+      "camara": [
+        {
+          "t": 0,
+          "cx": 0.5,
+          "cy": 0.5,
+          "z": 1
+        },
+        {
+          "t": 0.6,
+          "cx": 0.37,
+          "cy": 0.8,
+          "z": 1.9
+        },
+        {
+          "t": 1.8,
+          "cx": 0.84,
+          "cy": 0.57,
+          "z": 2.2
+        },
+        {
+          "t": 2.9,
+          "cx": 0.84,
+          "cy": 0.85,
+          "z": 1.8
+        },
+        {
+          "t": 3.4,
+          "cx": 0.5,
+          "cy": 0.5,
+          "z": 1
+        }
+      ],
+      "cursor": [
+        {
+          "t": 0.1,
+          "x": 0.3,
+          "y": 0.5
+        },
+        {
+          "t": 0.8,
+          "x": 0.33,
+          "y": 0.78
+        },
+        {
+          "t": 1.9,
+          "x": 0.84,
+          "y": 0.56,
+          "click": true
+        },
+        {
+          "t": 2.9,
+          "x": 0.84,
+          "y": 0.8,
+          "click": true
+        },
+        {
+          "t": 3.5,
+          "x": 0.6,
+          "y": 0.5
+        }
+      ],
+      "marcas": [
+        {
+          "t": 0.7,
+          "x": 0.221,
+          "y": 0.668,
+          "w": 0.216,
+          "h": 0.217,
+          "texto": "TIPOGRAFÍA EXPRESIVA",
+          "dur": 1
+        },
+        {
+          "t": 1.9,
+          "x": 0.745,
+          "y": 0.52,
+          "w": 0.245,
+          "h": 0.09,
+          "texto": "TINTA DIRECTA",
+          "dur": 0.9
+        },
+        {
+          "t": 2.9,
+          "x": 0.745,
+          "y": 0.62,
+          "w": 0.245,
+          "h": 0.3,
+          "texto": "PAPEL Y PALETAS",
+          "dur": 0.65
+        }
+      ],
+      "locucion": "Elegís estilo, tinta y papel."
+    },
+    {
+      "tipo": "interfaz",
+      "dur": 3,
+      "titulo": "EXPORTÁS Y A IMPRIMIR",
+      "imagen": "biblioteca-kron/capturas/atelier-fanzine-editor.png",
+      "vh": 560,
+      "camara": [
+        {
+          "t": 0,
+          "cx": 0.5,
+          "cy": 0.5,
+          "z": 1
+        },
+        {
+          "t": 0.6,
+          "cx": 0.9,
+          "cy": 0.04,
+          "z": 2.8
+        },
+        {
+          "t": 2.4,
+          "cx": 0.5,
+          "cy": 0.5,
+          "z": 1
+        }
+      ],
+      "cursor": [
+        {
+          "t": 0.1,
+          "x": 0.6,
+          "y": 0.4
+        },
+        {
+          "t": 0.9,
+          "x": 0.93,
+          "y": 0.035,
+          "click": true
+        },
+        {
+          "t": 2.5,
+          "x": 0.6,
+          "y": 0.5
+        }
+      ],
+      "marcas": [
+        {
+          "t": 0.75,
+          "x": 0.87,
+          "y": 0.015,
+          "w": 0.12,
+          "h": 0.035,
+          "texto": "EXPORTAR",
+          "dur": 1.2
+        }
+      ],
+      "locucion": "Exportás el PDF, listo para imprimir."
+    },
+    {
+      "tipo": "secuencia",
+      "dur": 5.4,
+      "titulo": "ASÍ SE ARMA",
+      "imagenes": [
+        "biblioteca-kron/capturas/armado/paso-00.jpg",
+        "biblioteca-kron/capturas/armado/paso-01.jpg",
+        "biblioteca-kron/capturas/armado/paso-02.jpg",
+        "biblioteca-kron/capturas/armado/paso-03.jpg",
+        "biblioteca-kron/capturas/armado/paso-04.jpg",
+        "biblioteca-kron/capturas/armado/paso-05.jpg",
+        "biblioteca-kron/capturas/armado/paso-06.jpg",
+        "biblioteca-kron/capturas/armado/paso-07.jpg",
+        "biblioteca-kron/capturas/armado/paso-08.jpg",
+        "biblioteca-kron/capturas/armado/paso-09.jpg",
+        "biblioteca-kron/capturas/armado/paso-10.jpg",
+        "biblioteca-kron/capturas/armado/paso-11.jpg"
+      ],
+      "etapas": [
+        "1 · PLANO",
+        "1 · PLANO",
+        "2 · PLIEGUE VERTICAL",
+        "3 · PLIEGUE HORIZONTAL",
+        "3 · PLIEGUE HORIZONTAL",
+        "4 · ACORDEÓN",
+        "5 · CORTE CENTRAL",
+        "5 · CORTE CENTRAL",
+        "6 · VENTANA A4",
+        "7 · CRUZ / ROMBO",
+        "8 · LIBRETO A7",
+        "8 · LIBRETO A7"
+      ]
+    },
+    {
+      "tipo": "cierre",
+      "dur": 3.4,
+      "titulo": "¿QUÉ FANZINE\nARMARÍAS?",
+      "cuenta": "@KRONSTUDIO.AR",
+      "cta": "GUARDALO · SEGUÍ PARA MÁS",
+      "locucion": "¿Qué fanzine armarías? Guardalo y seguime.",
+      "subtitulos": true
+    }
+  ],
+  "narracion": {
+    "archivo": "kit-marca/sonido/voz-fanzine.mp3",
+    "rate": 0.95,
+    "grave": 4,
+    "margen": 0.3,
+    "frases": [
+      {
+        "ini": 0.02,
+        "fin": 2.8
+      },
+      {
+        "ini": 3.28,
+        "fin": 6.1
+      },
+      {
+        "ini": 6.54,
+        "fin": 8.96
+      },
+      {
+        "ini": 9.42,
+        "fin": 11.5
+      },
+      {
+        "ini": 11.96,
+        "fin": 14.2
+      },
+      {
+        "ini": 14.72,
+        "fin": 17.22
+      }
+    ]
+  }
+}

@@ -75,7 +75,7 @@ if (require.main === module) {
     if (salida === '--fondo') {
         const [, out, tit, maqueta] = process.argv.slice(2);
         const pag = { 'fondo-negro': fondoSticker({ titulo: tit, variante: 'negro' }), 'fondo-naranja': fondoSticker({ titulo: tit, variante: 'naranja' }), 'vista-previa': fondoSticker({ titulo: tit, variante: 'negro', maqueta }) };
-        (async () => { for (const [n, html] of Object.entries(pag)) { const fh = out + '-' + n + '.html'; fs.writeFileSync(fh, html); const b = await cdp.launch({ width: 1080, height: 1920 }); await b.send('Page.navigate', { url: 'file:///' + path.resolve(fh).split(path.sep).join('/') }); await b.sleep(2500); await b.evaluate('document.fonts.ready.then(() => 1)'); const r = await b.send('Page.captureScreenshot', { format: 'jpeg', quality: 93 }); fs.writeFileSync(out + '-' + n + '.jpg', Buffer.from(r.data, 'base64')); b.close(); fs.unlinkSync(fh); console.log('historia', n); } })();
+        (async () => { for (const [n, html] of Object.entries(pag)) { const fh = out + '-' + n + '.html'; fs.writeFileSync(fh, html); const b = await cdp.launch({ width: 1096, height: 2060 }); await b.send('Emulation.setDeviceMetricsOverride', { width: 1080, height: 1920, deviceScaleFactor: 1, mobile: false }); await b.send('Page.navigate', { url: 'file:///' + path.resolve(fh).split(path.sep).join('/') }); await b.sleep(2500); await b.evaluate('document.fonts.ready.then(() => 1)'); const r = await b.send('Page.captureScreenshot', { format: 'jpeg', quality: 93 }); fs.writeFileSync(out + '-' + n + '.jpg', Buffer.from(r.data, 'base64')); b.close(); fs.unlinkSync(fh); console.log('historia', n); } })();
         return;
     }
     const paginas = { '1-anuncio': anuncio({ titulo, imagen }) };
@@ -84,7 +84,7 @@ if (require.main === module) {
         for (const [n, html] of Object.entries(paginas)) {
             const f = salida + '-' + n + '.html';
             fs.writeFileSync(f, html);
-            const b = await cdp.launch({ width: 1080, height: 1920 });
+            const b = await cdp.launch({ width: 1096, height: 2060 }); await b.send('Emulation.setDeviceMetricsOverride', { width: 1080, height: 1920, deviceScaleFactor: 1, mobile: false });
             await b.send('Page.navigate', { url: 'file:///' + path.resolve(f).replace(/\\/g, '/') });
             await b.sleep(2500); await b.evaluate('document.fonts.ready.then(() => 1)');
             const r = await b.send('Page.captureScreenshot', { format: 'jpeg', quality: 93 });

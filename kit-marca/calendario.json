@@ -1,0 +1,68 @@
+{
+  "2026-12-26": {
+    "estado": "borrador",
+    "leyenda": "",
+    "nota": "Post de BlueBird publicado por la mañana; Reel «Atelier por dentro» subido por la tarde. PRESENTACIÓN, paso 1 (hoy): biografía nueva, botón Contacto con el correo y link de Atelier (ver LEEME-subir.txt).",
+    "reel": {
+      "id": "atelier-por-dentro",
+      "estado": "publicado",
+      "leyenda": "Un texto. Una revista. En minutos.\n\nAsí se arma una página en Atelier Modular, la herramienta que estoy construyendo para diseñar sin empezar de cero: pegás el texto, la página se arma sola y sale lista para tu carrusel. También desde el celular.\n\n¿Qué diseñarías con esto? Contámelo en los comentarios y guardalo para probarlo.\n\nKRON · Letras a mano. Herramientas con IA.\n#lettering #calligraffiti #diseñográfico #kronstudio"
+    }
+  },
+  "2026-12-27": {
+    "pieza": "presentacion-andres/carrusel",
+    "estado": "listo",
+    "leyenda": "Soy Andrés, de San Juan, y esto es KRON.\n\nDibujo letras a mano: lettering y calligraffiti. Empecé cuando empecé a estudiar Diseño Gráfico y desde entonces no paré: primero el boceto a lápiz, después la pieza.\n\nTambién construyo herramientas con IA para diseñadores. La principal es Atelier Modular: pegás un texto y sale un carrusel, una revista o un fanzine. Podés probarla desde el link de mi bio.\n\nQué vas a ver por acá:\n→ Lunes: herramientas\n→ Miércoles: obra\n→ Viernes: proceso\n\n¿Un lettering para vos, tu marca o tu local? Hago trabajos por encargo: escribime desde el botón de contacto del perfil.\n\nKRON · Letras a mano. Herramientas con IA.\n#lettering #calligraffiti #diseñográfico #kronstudio",
+    "nota": "PRESENTACIÓN, paso 2: subir el carrusel de 6 placas y fijarlo (post Nº 1). Después subir las 4 historias (historia-1 a 4) y agregarlas a la destacada «KRON» con su portada. Sin otro post de feed ese día. Ver LEEME-subir.txt.",
+    "hora": "18:40",
+    "programar": false,
+    "publicado": "https://www.instagram.com/p/Dhd6ptEEh1R/"
+  },
+  "2026-12-28": {
+    "pieza": "visual-2-collage/herramienta-ventana",
+    "estado": "borrador",
+    "leyenda": "",
+    "nota": "Carrusel de herramienta y, 4 horas después, el Reel de carruseles. Plantilla de herramienta: cambia las capturas y los pasos por los de Atelier.",
+    "reel": {
+      "id": "atelier-carruseles",
+      "estado": "borrador",
+      "leyenda": "Pegás un texto y Atelier te arma el carrusel.\n\nElegís Redes, analizás, y el motor propone el plan de páginas, revisa la calidad y te deja exportar las placas (hasta 10) listas para Instagram.\n\n¿Qué carrusel armarías con esto? Guardalo y contame en los comentarios.\n\nKRON · Letras a mano. Herramientas con IA.\n#lettering #calligraffiti #diseñográfico #kronstudio"
+    }
+  },
+  "2026-12-30": {
+    "pieza": "visual-2-collage/collage-lettering",
+    "estado": "borrador",
+    "leyenda": "",
+    "nota": "Plantilla de obra: una pieza terminada por placa."
+  },
+  "2027-01-01": {
+    "estado": "borrador",
+    "leyenda": "",
+    "nota": "Viernes de proceso: Reel de BlueBird (boceto a pieza terminada). Es feriado: si preferís, pasalo al sábado 2.",
+    "reel": {
+      "id": "bluebird-proceso",
+      "estado": "borrador",
+      "leyenda": "Un lettering que dejé a medias… hoy lo terminé.\n\nBlueBird fue un ensayo de lettering para un estudio de tatuajes imaginario: quedó en boceto. Acá el recorrido completo: boceto, guías, trazo limpio, entintado en vector y color, hecho con mis herramientas.\n\n¿Qué tenés a medias en tu carpeta? Guardalo para retomarlo y contame en los comentarios.\n\nKRON · Letras a mano. Herramientas con IA.\n#lettering #calligraffiti #diseñográfico #kronstudio"
+    }
+  },
+  "2027-01-04": {
+    "estado": "borrador",
+    "leyenda": "",
+    "nota": "Lunes de herramienta: Reel del fanzine. Falta agendar el carrusel de ese día.",
+    "reel": {
+      "id": "atelier-fanzine",
+      "estado": "borrador",
+      "leyenda": "Un texto, ocho páginas, una sola hoja.\n\nAtelier arma el fanzine por vos: cada página con su diseño, la hoja tal como se imprime y el PDF listo para plegar y cortar.\n\n¿Qué fanzine armarías? Guardalo y mandáselo a quien lo imprimiría con vos.\n\nKRON · Letras a mano. Herramientas con IA.\n#lettering #calligraffiti #diseñográfico #kronstudio"
+    }
+  },
+  "2027-01-11": {
+    "estado": "borrador",
+    "leyenda": "",
+    "nota": "Lunes de herramienta: Reel «Una hoja. Muchas formas.» (el botón Aleatorio de Atelier, con la voz propia «Atelier Voice»). Falta agendar el carrusel de ese día. Sugerido a media tarde; si lo querés automático, poné la hora y marcá «Publicar sola».",
+    "reel": {
+      "id": "atelier-pieza-atelier-voice",
+      "estado": "listo",
+      "leyenda": "¿Cuántas formas hay de armar una misma hoja? Dale a «Aleatorio» y fijate. Cada módulo busca su lugar y vos elegís la composición que te convence. Los cursores son un efecto de animación; el layout lo genera la herramienta.\nProbala sin registro: el link está en mi bio.\n\nKRON · Letras a mano. Herramientas con IA.\n#diseñográfico #diseñoeditorial #kronstudio #lettering"
+    }
+  }
+}

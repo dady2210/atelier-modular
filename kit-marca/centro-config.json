@@ -1,0 +1,117 @@
+{
+  "carpetas": {
+    "presentacion-andres": {
+      "titulo": "Presentación · KRON, por Andrés",
+      "estado": "adaptar",
+      "pilar": "mixto",
+      "nota": "Carrusel de presentación (post fijado), 4 historias para la destacada KRON y portadas de destacadas. Instrucciones en LEEME-subir.txt."
+    },
+    "primer-post-v2": {
+      "titulo": "Primer post · BlueBird",
+      "estado": "publicado",
+      "pilar": "proceso",
+      "nota": "«bluebird-collage» está publicado; «bluebird-limpia» es la alternativa con las imágenes enteras."
+    },
+    "visual-2-collage": {
+      "titulo": "Plantillas de collage y herramientas",
+      "estado": "adaptar",
+      "pilar": "mixto",
+      "nota": "Collage de letterings, panorámica, bocetos y las dos piezas de herramientas (ventana y teléfono). Cambia el texto y las imágenes y quedan listas."
+    },
+    "visual-3-paleta": {
+      "titulo": "Paleta aplicada: obra y herramienta",
+      "estado": "adaptar",
+      "pilar": "mixto",
+      "nota": "Una pieza de obra (dorado) y una de herramienta (cian), con el kit de marca."
+    },
+    "visual-1-kron": {
+      "titulo": "Modo visual primero (primeras pruebas)",
+      "estado": "prueba",
+      "pilar": "mixto",
+      "nota": "Presentación de la cuenta, proceso BlueBird v1, retratos con trama y calligraffiti en duotono."
+    },
+    "primer-post": {
+      "titulo": "BlueBird v1 (superada)",
+      "estado": "archivo",
+      "pilar": "proceso",
+      "nota": "Versión de tres pasos con la secuencia incorrecta. La buena es «Primer post · BlueBird»."
+    },
+    "semana-2-kron": {
+      "titulo": "Semana 2 (estilo editorial anterior)",
+      "estado": "archivo",
+      "pilar": "mixto",
+      "nota": "Cuatro piezas con texto en el estilo previo al modo visual."
+    },
+    "semana-ia-diseno-v2": {
+      "titulo": "Semana de IA y diseño (v2)",
+      "estado": "archivo",
+      "pilar": "herramienta",
+      "nota": "Semana de ejemplo con datos verificados, del estilo anterior."
+    },
+    "semana-ia-diseno-final": {
+      "titulo": "Semana de IA y diseño (final)",
+      "estado": "archivo",
+      "pilar": "herramienta",
+      "nota": "Versión anterior de la semana de ejemplo."
+    }
+  },
+  "plantillas": {
+    "proceso": {
+      "carpeta": "primer-post-v2",
+      "pieza": "bluebird-collage",
+      "nota": "Cambia las imágenes por otra secuencia de tu proceso."
+    },
+    "herramienta": {
+      "carpeta": "visual-2-collage",
+      "pieza": "herramienta-ventana",
+      "nota": "Usa capturas de la herramienta y cambia los pasos."
+    },
+    "obra": {
+      "carpeta": "visual-2-collage",
+      "pieza": "collage-lettering",
+      "nota": "Pon un lettering terminado por placa."
+    }
+  },
+  "etiquetas": {
+    "marco-completo.png": "Marco completo (con ventana para el post)",
+    "marco-completo-vista-previa.jpg": "Vista previa del marco",
+    "sticker-1-etiqueta.png": "Etiqueta «Nuevo en el feed»",
+    "sticker-2-logo.png": "Logo [K] dorado",
+    "sticker-3-titulo.png": "Titular «Del lápiz a la tinta»",
+    "sticker-4a-esquina-sup-izq.png": "Esquina arriba izquierda",
+    "sticker-4b-esquina-sup-der.png": "Esquina arriba derecha",
+    "sticker-4c-esquina-inf-izq.png": "Esquina abajo izquierda",
+    "sticker-4d-esquina-inf-der.png": "Esquina abajo derecha",
+    "sticker-5-mancha.png": "Mancha naranja",
+    "sticker-fondo-negro.jpg": "Fondo negro con hueco para el post",
+    "sticker-fondo-naranja.jpg": "Fondo naranja con hueco para el post",
+    "sticker-vista-previa.jpg": "Vista previa del fondo",
+    "guia-colocacion.jpg": "Guía de colocación de los stickers",
+    "bluebird-1-anuncio.jpg": "Historia de anuncio",
+    "bluebird-2-antes-despues.jpg": "Historia antes y después"
+  },
+  "ritmo": {
+    "herramienta": { "formato": "Carrusel + Reel", "detalle": "Carrusel de una función de Atelier y, el mismo día, el Reel de esa función (con 4 horas de diferencia)." },
+    "obra": { "formato": "Post o carrusel", "detalle": "Una obra terminada: post de una placa o carrusel de la pieza. Sin Reel." },
+    "proceso": { "formato": "Reel", "detalle": "Reel del proceso (boceto → final). Compartilo a historias al subirlo." }
+  },
+  "horarios": {
+    "zona": "Hora de Argentina (UTC−3)",
+    "herramienta": {
+      "dia": "lunes",
+      "hora": "12:30",
+      "motivo": "Mediodía: la ventana de 9 a 12 h rinde bien en estudios 2026 (HubSpot) y Adobe ve su pico de visitas de Reels al mediodía."
+    },
+    "obra": {
+      "dia": "miércoles",
+      "hora": "19:30",
+      "motivo": "Noche: las piezas visuales se miran mejor cuando termina la jornada; tu audiencia es 76 % argentina."
+    },
+    "proceso": {
+      "dia": "viernes",
+      "hora": "12:00",
+      "motivo": "El viernes al mediodía aparece entre los mejores momentos en HubSpot y Adobe; sirve para proceso y Reels."
+    },
+    "nota": "Son hipótesis, no un dato tuyo: los estudios se contradicen entre sí. Probá estas horas 3 semanas y compará el alcance en Resultados."
+  }
+}

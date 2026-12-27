@@ -1,0 +1,364 @@
+{
+  "titulo": "Atelier Modular · carruseles",
+  "adelanto": 1.1,
+  "escenas": [
+    {
+      "tipo": "palabras",
+      "dur": 3.4,
+      "etiqueta": "ATELIER MODULAR",
+      "px": 116,
+      "y": 640,
+      "palabras": "UN *TEXTO.*\nSALE UN\n*CARRUSEL.*",
+      "locucion": "Pegás un texto, y sale un carrusel."
+    },
+    {
+      "tipo": "interfaz",
+      "dur": 4.2,
+      "titulo": "ELEGÍS EL FORMATO",
+      "imagen": "biblioteca-kron/capturas/atelier-redes-modal.png",
+      "vh": 560,
+      "camara": [
+        {
+          "t": 0,
+          "cx": 0.5,
+          "cy": 0.5,
+          "z": 1
+        },
+        {
+          "t": 0.7,
+          "cx": 0.5,
+          "cy": 0.34,
+          "z": 2.2
+        },
+        {
+          "t": 1.9,
+          "cx": 0.73,
+          "cy": 0.27,
+          "z": 2.4
+        },
+        {
+          "t": 3,
+          "cx": 0.8,
+          "cy": 0.23,
+          "z": 2.4
+        },
+        {
+          "t": 3.8,
+          "cx": 0.5,
+          "cy": 0.5,
+          "z": 1
+        }
+      ],
+      "cursor": [
+        {
+          "t": 0.1,
+          "x": 0.3,
+          "y": 0.5
+        },
+        {
+          "t": 1,
+          "x": 0.5,
+          "y": 0.34
+        },
+        {
+          "t": 1.9,
+          "x": 0.73,
+          "y": 0.275,
+          "click": true
+        },
+        {
+          "t": 3,
+          "x": 0.79,
+          "y": 0.23,
+          "click": true
+        },
+        {
+          "t": 3.9,
+          "x": 0.6,
+          "y": 0.5
+        }
+      ],
+      "marcas": [
+        {
+          "t": 0.9,
+          "x": 0.165,
+          "y": 0.3,
+          "w": 0.67,
+          "h": 0.075,
+          "texto": "TU TEXTO",
+          "dur": 1
+        },
+        {
+          "t": 1.85,
+          "x": 0.672,
+          "y": 0.258,
+          "w": 0.118,
+          "h": 0.034,
+          "texto": "REDES · 1 A 10 PLACAS",
+          "dur": 1.1
+        },
+        {
+          "t": 2.95,
+          "x": 0.75,
+          "y": 0.218,
+          "w": 0.085,
+          "h": 0.03,
+          "texto": "ANALIZAR",
+          "dur": 0.9
+        }
+      ],
+      "locucion": "Elegís Redes, pegás tu artículo y analizás."
+    },
+    {
+      "tipo": "interfaz",
+      "dur": 4,
+      "titulo": "LA DIRECCIÓN DE ARTE",
+      "imagen": "biblioteca-kron/capturas/atelier-redes-plan.png",
+      "vh": 560,
+      "camara": [
+        {
+          "t": 0,
+          "cx": 0.5,
+          "cy": 0.5,
+          "z": 1
+        },
+        {
+          "t": 0.7,
+          "cx": 0.5,
+          "cy": 0.3,
+          "z": 1.9
+        },
+        {
+          "t": 1.7,
+          "cx": 0.5,
+          "cy": 0.56,
+          "z": 1.9
+        },
+        {
+          "t": 2.7,
+          "cx": 0.5,
+          "cy": 0.8,
+          "z": 1.9
+        },
+        {
+          "t": 3.5,
+          "cx": 0.5,
+          "cy": 0.5,
+          "z": 1
+        }
+      ],
+      "cursor": [
+        {
+          "t": 0.1,
+          "x": 0.1,
+          "y": 0.3
+        },
+        {
+          "t": 0.9,
+          "x": 0.4,
+          "y": 0.32
+        },
+        {
+          "t": 1.8,
+          "x": 0.5,
+          "y": 0.55
+        },
+        {
+          "t": 2.8,
+          "x": 0.5,
+          "y": 0.8
+        },
+        {
+          "t": 3.6,
+          "x": 0.6,
+          "y": 0.5
+        }
+      ],
+      "marcas": [
+        {
+          "t": 0.8,
+          "x": 0.155,
+          "y": 0.245,
+          "w": 0.69,
+          "h": 0.16,
+          "texto": "9 PÁGINAS PLANIFICADAS",
+          "dur": 1
+        },
+        {
+          "t": 1.8,
+          "x": 0.155,
+          "y": 0.405,
+          "w": 0.69,
+          "h": 0.28,
+          "texto": "CONTINUIDAD 100/100",
+          "dur": 1
+        },
+        {
+          "t": 2.8,
+          "x": 0.155,
+          "y": 0.69,
+          "w": 0.69,
+          "h": 0.2,
+          "texto": "CALIDAD 98/100",
+          "dur": 0.9
+        }
+      ],
+      "locucion": "Arma el plan de páginas y revisa la calidad."
+    },
+    {
+      "tipo": "interfaz",
+      "dur": 3.6,
+      "titulo": "TUS PLACAS",
+      "imagen": "biblioteca-kron/capturas/atelier-redes-editor.png",
+      "vh": 560,
+      "camara": [
+        {
+          "t": 0,
+          "cx": 0.5,
+          "cy": 0.5,
+          "z": 1
+        },
+        {
+          "t": 0.6,
+          "cx": 0.38,
+          "cy": 0.14,
+          "z": 2.3
+        },
+        {
+          "t": 1.8,
+          "cx": 0.4,
+          "cy": 0.185,
+          "z": 2.6
+        },
+        {
+          "t": 2.8,
+          "cx": 0.37,
+          "cy": 0.55,
+          "z": 1.5
+        },
+        {
+          "t": 3.4,
+          "cx": 0.5,
+          "cy": 0.5,
+          "z": 1
+        }
+      ],
+      "cursor": [
+        {
+          "t": 0.1,
+          "x": 0.2,
+          "y": 0.4
+        },
+        {
+          "t": 0.8,
+          "x": 0.42,
+          "y": 0.15
+        },
+        {
+          "t": 1.9,
+          "x": 0.345,
+          "y": 0.186,
+          "click": true
+        },
+        {
+          "t": 2.9,
+          "x": 0.37,
+          "y": 0.6
+        },
+        {
+          "t": 3.5,
+          "x": 0.6,
+          "y": 0.5
+        }
+      ],
+      "marcas": [
+        {
+          "t": 0.7,
+          "x": 0.24,
+          "y": 0.075,
+          "w": 0.27,
+          "h": 0.12,
+          "texto": "9 PLACAS",
+          "dur": 1
+        },
+        {
+          "t": 1.4,
+          "x": 0.483,
+          "y": 0.146,
+          "w": 0.056,
+          "h": 0.024,
+          "texto": "QA 100/100",
+          "dur": 0.8
+        },
+        {
+          "t": 2.15,
+          "x": 0.324,
+          "y": 0.172,
+          "w": 0.11,
+          "h": 0.028,
+          "texto": "ZIP · INSTAGRAM",
+          "dur": 1
+        }
+      ],
+      "locucion": "Nueve placas, revisadas y listas para exportar."
+    },
+    {
+      "tipo": "tira",
+      "dur": 5.2,
+      "titulo": "LA TIRA FINAL",
+      "imagenes": [
+        "biblioteca-kron/capturas/carrusel/placa-1.jpg",
+        "biblioteca-kron/capturas/carrusel/placa-2.jpg",
+        "biblioteca-kron/capturas/carrusel/placa-3.jpg",
+        "biblioteca-kron/capturas/carrusel/placa-4.jpg",
+        "biblioteca-kron/capturas/carrusel/placa-5.jpg",
+        "biblioteca-kron/capturas/carrusel/placa-6.jpg",
+        "biblioteca-kron/capturas/carrusel/placa-7.jpg",
+        "biblioteca-kron/capturas/carrusel/placa-8.jpg",
+        "biblioteca-kron/capturas/carrusel/placa-9.jpg"
+      ],
+      "locucion": "Listas para Instagram."
+    },
+    {
+      "tipo": "cierre",
+      "dur": 3.4,
+      "titulo": "¿QUÉ CARRUSEL\nARMARÍAS?",
+      "cuenta": "@KRONSTUDIO.AR",
+      "cta": "GUARDALO · SEGUÍ PARA MÁS",
+      "locucion": "¿Qué carrusel armarías? Guardalo y seguime.",
+      "subtitulos": true
+    }
+  ],
+  "narracion": {
+    "archivo": "kit-marca/sonido/voz-carruseles.mp3",
+    "rate": 0.95,
+    "grave": 4,
+    "margen": 0.3,
+    "frases": [
+      {
+        "ini": 0.08,
+        "fin": 2.08
+      },
+      {
+        "ini": 2.58,
+        "fin": 5.68
+      },
+      {
+        "ini": 6.12,
+        "fin": 8.28
+      },
+      {
+        "ini": 8.7,
+        "fin": 11.7
+      },
+      {
+        "ini": 12.12,
+        "fin": 13.26
+      },
+      {
+        "ini": 13.7,
+        "fin": 16.26
+      }
+    ]
+  }
+}

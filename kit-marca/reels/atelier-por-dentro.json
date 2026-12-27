@@ -1,0 +1,172 @@
+{
+  "titulo": "Atelier Modular, por dentro",
+  "adelanto": 1.1,
+  "escenas": [
+    {
+      "tipo": "palabras",
+      "dur": 3.6,
+      "etiqueta": "ATELIER MODULAR",
+      "px": 116,
+      "y": 640,
+      "palabras": "UN *TEXTO.*\nUNA *REVISTA.*\nEN *MINUTOS.*",
+      "locucion": "Un texto. Una revista. En minutos."
+    },
+    {
+      "tipo": "interfaz",
+      "dur": 4,
+      "titulo": "ATELIER EN ACCIÓN",
+      "imagen": "biblioteca-kron/capturas/atelier-escritorio.png",
+      "vh": 560,
+      "camara": [
+        {
+          "t": 0,
+          "cx": 0.5,
+          "cy": 0.5,
+          "z": 1
+        },
+        {
+          "t": 0.7,
+          "cx": 0.46,
+          "cy": 0.12,
+          "z": 2.1
+        },
+        {
+          "t": 1.8,
+          "cx": 0.3,
+          "cy": 0.82,
+          "z": 2.1
+        },
+        {
+          "t": 2.9,
+          "cx": 0.78,
+          "cy": 0.6,
+          "z": 2
+        },
+        {
+          "t": 3.6,
+          "cx": 0.5,
+          "cy": 0.5,
+          "z": 1
+        }
+      ],
+      "cursor": [
+        {
+          "t": 0.1,
+          "x": 0.15,
+          "y": 0.4
+        },
+        {
+          "t": 1,
+          "x": 0.341,
+          "y": 0.034,
+          "click": true
+        },
+        {
+          "t": 2,
+          "x": 0.235,
+          "y": 0.944,
+          "click": true
+        },
+        {
+          "t": 3,
+          "x": 0.787,
+          "y": 0.646,
+          "click": true
+        },
+        {
+          "t": 3.8,
+          "x": 0.6,
+          "y": 0.5
+        }
+      ],
+      "marcas": [
+        {
+          "t": 1.05,
+          "x": 0.31,
+          "y": 0.012,
+          "w": 0.06,
+          "h": 0.045,
+          "texto": "REDES",
+          "dur": 1.2
+        },
+        {
+          "t": 2.05,
+          "x": 0.19,
+          "y": 0.9,
+          "w": 0.09,
+          "h": 0.08,
+          "texto": "ALEATORIO",
+          "dur": 1.2
+        },
+        {
+          "t": 3.05,
+          "x": 0.75,
+          "y": 0.6,
+          "w": 0.2,
+          "h": 0.1,
+          "texto": "PAPEL Y PALETAS",
+          "dur": 0.9
+        }
+      ],
+      "locucion": "Elegís el formato, probás estilos y colores."
+    },
+    {
+      "tipo": "collage",
+      "dur": 3,
+      "titulo": "Y SALE EL CARRUSEL",
+      "imagenes": [
+        "salida-atelier/visual-2-collage/herramienta-ventana/01-hook.jpg",
+        "salida-atelier/visual-2-collage/herramienta-ventana/02-editorial.jpg",
+        "salida-atelier/visual-2-collage/herramienta-ventana/03-visual.jpg",
+        "salida-atelier/visual-2-collage/herramienta-ventana/04-cta.jpg"
+      ],
+      "locucion": "Y sale el carrusel completo, con tu marca."
+    },
+    {
+      "tipo": "imagen",
+      "dur": 2.4,
+      "titulo": "TAMBIÉN EN EL CELU",
+      "imagen": "biblioteca-kron/capturas/atelier-movil.png",
+      "pos": 0.3,
+      "locucion": "También desde el celular.",
+      "ajuste": "contener"
+    },
+    {
+      "tipo": "cierre",
+      "dur": 3.6,
+      "titulo": "¿QUÉ DISEÑARÍAS\nCON ESTO?",
+      "cuenta": "@KRONSTUDIO.AR",
+      "cta": "GUARDALO · SEGUÍ PARA MÁS",
+      "locucion": "¿Qué diseñarías con esto? Guardalo y seguime.",
+      "subtitulos": true
+    }
+  ],
+  "narracion": {
+    "archivo": "kit-marca/sonido/voz-marco.mp3",
+    "rate": 0.95,
+    "grave": 4,
+    "margen": 0.3,
+    "frases": [
+      {
+        "ini": 0.02,
+        "fin": 2.88
+      },
+      {
+        "ini": 3.3,
+        "fin": 6.06
+      },
+      {
+        "ini": 6.44,
+        "fin": 8.76
+      },
+      {
+        "ini": 9.22,
+        "fin": 10.24
+      },
+      {
+        "ini": 10.72,
+        "fin": 13.44
+      }
+    ]
+  }
+}

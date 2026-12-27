@@ -1,7 +1,7 @@
 'use strict';
 
 const { summarizeConfig } = require('./env.js');
-const { assertValidJpegBuffer, stageImageBuffer } = require('./hosting.js');
+const { assertValidJpegBuffer, assertValidMp4Buffer, stageImageBuffer, stageVideoBuffer } = require('./hosting.js');
 
 const MAX_CAPTION_CHARS = 2200;
 const MAX_CAROUSEL_ITEMS = 10;
@@ -418,7 +418,76 @@ async function publishToInstagram({
     }
 }
 
-const MEDIA_FIELDS = 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count,children{media_type,media_url,thumbnail_url}';
+/**
+ * Publica un Reel por la API oficial: aloja el MP4 (y la portada, si hay) en una URL pública temporal, crea el contenedor
+ * REELS, espera a que Instagram termine de procesar el video (puede tardar minutos) y publica. Con dryRun solo valida.
+ */
+async function publishReelToInstagram({
+    video,
+    cover,
+    caption = '',
+    shareToFeed = true,
+    dryRun = false,
+    keepTempImages = false,
+    cfg,
+    fetchImpl = fetch,
+    sleepImpl = DEFAULT_SLEEP,
+    pollIntervalMs = 5000,
+    pollMaxAttempts = 72
+} = {}) {
+    if (!video || (!video.url && !video.buffer)) throw new Error('Falta el video del reel (buffer MP4 o URL pública).');
+    const captionStr = String(caption || '');
+    if (captionStr.length > MAX_CAPTION_CHARS) {
+        throw new Error(`El copy tiene ${captionStr.length} caracteres y supera el límite de Instagram (${MAX_CAPTION_CHARS}).`);
+    }
+    if (video.url) {
+        if (!isPublicHttpsUrl(video.url) || new URL(video.url.trim()).protocol !== 'https:') throw new Error('La URL pública del video debe usar HTTPS.');
+    } else assertValidMp4Buffer(video.buffer, 'video del reel');
+    if (cover && cover.buffer) assertValidJpegBuffer(cover.buffer, 'portada del reel');
+
+    const summary = summarizeConfig(cfg);
+    const totalBytes = (video.buffer ? video.buffer.length : 0) + (cover && cover.buffer ? cover.buffer.length : 0);
+    const alojaVideo = !!(cfg && cfg.mediaHost === 'cloudinary') || !!video.url;
+    if (dryRun) {
+        return {
+            ok: true, dryRun: true, mode: 'reel', captionLength: captionStr.length, totalBytes,
+            mediaHost: cfg ? cfg.mediaHost : 'none',
+            readyToPublish: summary.readyToPublish && alojaVideo,
+            missing: summary.missing.concat(alojaVideo ? [] : ['MEDIA_HOST=cloudinary (los reels necesitan alojar el video)'])
+        };
+    }
+    if (!cfg || !cfg.igAccessToken || !cfg.igUserId) throw new Error(`Configuración de Instagram incompleta. Faltan: ${summary.missing.join(', ')}.`);
+
+    const base = resolveApiBase(cfg), userPath = `${base}/${encodeURIComponent(cfg.igUserId)}`;
+    const staged = [], cleanupWarnings = [], cleanedPublicIds = [];
+    try {
+        let videoUrl = video.url ? video.url.trim() : '';
+        if (!videoUrl) { const up = await stageVideoBuffer(video.buffer, video.name || 'reel.mp4', cfg, { fetchImpl }); staged.push(up); videoUrl = up.url; }
+        const body = { media_type: 'REELS', video_url: videoUrl, share_to_feed: shareToFeed !== false };
+        if (captionStr) body.caption = captionStr;
+        if (cover && cover.url) body.cover_url = cover.url;
+        else if (cover && cover.buffer) { const up = await stageImageBuffer(cover.buffer, cover.name || 'portada.jpg', cfg, { fetchImpl }); staged.push(up); body.cover_url = up.url; }
+
+        const containerRes = await graphJson(`${userPath}/media`, { method: 'POST', token: cfg.igAccessToken, body, fetchImpl });
+        if (!containerRes || !containerRes.id) throw new Error('Meta no devolvió ID para el contenedor del reel.');
+        await pollContainerStatus(containerRes.id, cfg, { fetchImpl, sleepImpl, intervalMs: pollIntervalMs, maxAttempts: pollMaxAttempts });
+
+        const publishRes = await graphJson(`${userPath}/media_publish`, { method: 'POST', token: cfg.igAccessToken, body: { creation_id: String(containerRes.id) }, fetchImpl });
+        const postId = String(publishRes.id);
+        return { ok: true, dryRun: false, mode: 'reel', containerId: String(containerRes.id), postId, permalink: await fetchPermalinkBestEffort(postId, cfg, fetchImpl), cleanupWarnings, cleanedPublicIds };
+    } finally {
+        if (cfg && cfg.cloudinary && cfg.cloudinary.autoDelete && !keepTempImages) {
+            for (const item of staged) {
+                if (typeof item.cleanup === 'function') {
+                    try { await item.cleanup(); if (item.publicId) cleanedPublicIds.push(item.publicId); }
+                    catch (err) { cleanupWarnings.push(sanitizeErrorMessage(err && err.message, cfg.igAccessToken)); }
+                }
+            }
+        }
+    }
+}
+
+const MEDIA_FIELDS ='id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count,children{media_type,media_url,thumbnail_url}';
 
 // Lee las publicaciones propias (solo lectura), de la más nueva a la más vieja.
 async function listMedia(cfg, { limit = 30, fetchImpl = fetch } = {}) {
@@ -448,5 +517,6 @@ module.exports = {
     graphJson,
     pollContainerStatus,
     verifyInstagramAccount,
-    publishToInstagram
+    publishToInstagram,
+    publishReelToInstagram
 };

@@ -23,7 +23,7 @@ async function launch({ port = 9300 + Math.floor(Math.random() * 600), width = 1
     const userDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cdp-'));
     const proc = spawn(CHROME, [
         '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${userDir}`,
-        `--window-size=${width},${height}`, '--no-first-run', '--disable-gpu', '--hide-scrollbars', 'about:blank'
+        `--window-size=${width},${height}`, '--no-first-run', ...(process.env.CDP_GPU ? [] : ['--disable-gpu']), '--hide-scrollbars', 'about:blank'
     ], { stdio: 'ignore' });
 
     let targets;

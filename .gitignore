@@ -16,3 +16,7 @@ Thumbs.db
 # Salida del MCP de producción
 salida-atelier/
 biblioteca-kron/
+centro-kron/
+
+# Voces generadas (licencia del proveedor): no se suben
+kit-marca/sonido/voz-*

@@ -1,0 +1,107 @@
+{
+  "titulo": "Del lápiz a la tinta",
+  "escenas": [
+    {
+      "tipo": "titulo",
+      "dur": 3,
+      "etiqueta": "NUEVO REEL",
+      "titulo": "UN LETTERING\nQUE NUNCA\nTERMINÉ",
+      "locucion": "Un lettering que dejé a medias."
+    },
+    {
+      "tipo": "imagen",
+      "dur": 2.3,
+      "titulo": "EL BOCETO",
+      "imagen": "biblioteca-kron/2024-07-02_18293597635164576_04.jpg",
+      "locucion": "Primero, el boceto."
+    },
+    {
+      "tipo": "imagen",
+      "dur": 2.3,
+      "titulo": "LAS GUÍAS",
+      "imagen": "biblioteca-kron/2024-07-02_18293597635164576_03.jpg",
+      "locucion": "Después, las guías."
+    },
+    {
+      "tipo": "imagen",
+      "dur": 2.3,
+      "titulo": "EL TRAZO",
+      "imagen": "biblioteca-kron/2024-07-02_18293597635164576_02.jpg",
+      "locucion": "Luego, el trazo limpio."
+    },
+    {
+      "tipo": "barrido",
+      "transicion": "cuna",
+      "dur": 2.8,
+      "titulo": "EL ENTINTADO",
+      "imagen": "biblioteca-kron/2024-07-02_18293597635164576_02.jpg",
+      "imagen2": "biblioteca-kron/bluebird-final/bluebird-entintado.png",
+      "locucion": "Lo vectorizo, conservando el pulso."
+    },
+    {
+      "tipo": "barrido",
+      "transicion": "zoom",
+      "dur": 2.8,
+      "titulo": "EL COLOR",
+      "imagen": "biblioteca-kron/bluebird-final/bluebird-entintado.png",
+      "imagen2": "biblioteca-kron/bluebird-final/bluebird-final.png",
+      "locucion": "Y cada zona toma su color."
+    },
+    {
+      "tipo": "revelar",
+      "transicion": "glitch",
+      "dur": 3.2,
+      "titulo": "LA VERSIÓN FINAL",
+      "imagen": "biblioteca-kron/bluebird-final/bluebird-final.png",
+      "locucion": "Así quedó, por fin, terminado."
+    },
+    {
+      "tipo": "cierre",
+      "dur": 3.6,
+      "titulo": "¿QUÉ TENÉS\nA MEDIAS EN\nTU CARPETA?",
+      "cuenta": "@KRONSTUDIO.AR",
+      "cta": "GUARDALO PARA RETOMARLO",
+      "locucion": "¿Qué tenés a medias? Guardalo y retomalo."
+    }
+  ],
+  "narracion": {
+    "archivo": "kit-marca/sonido/voz-bluebird.mp3",
+    "rate": 0.95,
+    "grave": 4,
+    "margen": 0.3,
+    "frases": [
+      {
+        "ini": 0.02,
+        "fin": 1.8
+      },
+      {
+        "ini": 2.26,
+        "fin": 3.5
+      },
+      {
+        "ini": 3.94,
+        "fin": 5.32
+      },
+      {
+        "ini": 5.7,
+        "fin": 7.22
+      },
+      {
+        "ini": 7.64,
+        "fin": 9.62
+      },
+      {
+        "ini": 10.02,
+        "fin": 11.74
+      },
+      {
+        "ini": 12.28,
+        "fin": 14.52
+      },
+      {
+        "ini": 15.04,
+        "fin": 17.64
+      }
+    ]
+  }
+}

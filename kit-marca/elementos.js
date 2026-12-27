@@ -54,6 +54,7 @@ function escribir() {
         'rejilla-papel': rejilla('rgba(241,238,230,0.35)'), 'rejilla-negro': rejilla('rgba(14,14,16,0.3)'),
         'esquinas-corchete-papel': esquinas(COL.papel), 'esquinas-corchete-naranja': esquinas(COL.naranja)
     };
+    Object.assign(archivos, require('./elementos-mas.js')({ envolver, COL, rnd }));
     for (const [n, s] of Object.entries(archivos)) fs.writeFileSync(path.join(dir, n + '.svg'), s);
     return Object.keys(archivos).length;
 }
