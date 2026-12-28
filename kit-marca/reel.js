@@ -30,6 +30,7 @@ function planificar(guion) {
         if (e.tipo === 'palabras') { const n = e.palabras.split(/\s+/).filter(Boolean).length, paso = Math.max(0.14, (e.dur - 0.8) / n); for (let k = 0; k < n; k += 2) sfx.push({ t: e.t0 + 0.12 + k * paso, tipo: 'clic' }); }
         if (e.tipo === 'interfaz') (e.cursor || []).filter(c => c.click).forEach(c => sfx.push({ t: e.t0 + c.t, tipo: 'clic' }));
         if (e.tipo === 'tira') sfx.push({ t: e.t0 + 0.8, tipo: 'whoosh' });
+        if (e.tipo === 'movil') (e.pasos || []).forEach(p => { if (p.toque) sfx.push({ t: e.t0 + p.t - 0.22, tipo: 'toque' }); });
         if (e.tipo === 'construccion') { sfx.push({ t: e.t0 + 0.15, tipo: 'whoosh' }); (e.clics || []).forEach(c => sfx.push({ t: e.t0 + c, tipo: e.toques ? 'toque' : 'clic' })); }
         if (e.tipo === 'secuencia') { const n = (e.imagenes || []).length; for (let k = 1; k < n; k++) if (e.etapas && e.etapas[k] !== e.etapas[k - 1]) sfx.push({ t: e.t0 + 0.5 + (e.dur - 1.1) * (k - 0.5) / (n - 1), tipo: 'clic' }); }
         if (e.tipo === 'collage') (e.imagenes || []).forEach((_, k) => sfx.push({ t: e.t0 + 0.2 + k * 0.28, tipo: 'whoosh' }));
@@ -303,6 +304,37 @@ function animacion(DATOS) {
         const et = e.etapas && e.etapas[Math.round(s)];
         if (et && reveal >= 1) { g.fillStyle = NEGRO; g.fillRect(60, Y + h + 52, 820, 62); etiqueta(et, 90, Y + h + 94, 30, DORADO); }
     }
+    // Móvil: capturas de una app de celular a su proporción real (nunca achatadas ni en horizontal). Cada paso cambia de pantalla con un
+    // toque (círculo + deslizamiento) y puede traer el color de su facultad: pasos [{t, imagen, color, etiqueta, toque:{x,y}}] (x, y de 0 a 1 sobre la pantalla).
+    function escenaMovil(e, ls, d) {
+        const pasos = e.pasos || [], PH = e.alto || 1170, PW = PH * (e.ratio || 390 / 844), PX = (W - PW) / 2, PY = e.y || 300, R = 58, B = 14;
+        let q = 0; pasos.forEach((p, i) => { if (ls >= p.t) q = i; });
+        const p = pasos[q], ant = pasos[q - 1], k = q ? entra((ls - p.t) / 0.42) : 1, col = (p && p.color) || NARANJA, colAnt = (ant && ant.color) || col;
+        const aparece = sal(ls / 0.55);
+        mancha(PX + PW + 30, 1180, 300 * aparece, col, ls * 0.2);
+        g.save(); g.translate(0, (1 - aparece) * 140); g.globalAlpha = aparece;
+        // Sombra de color y marco del teléfono.
+        g.fillStyle = col; g.globalAlpha = aparece * 0.9; g.beginPath(); g.roundRect(PX + 18, PY + 20, PW, PH, R + B); g.fill(); g.globalAlpha = aparece;
+        g.fillStyle = '#0a0a0c'; g.beginPath(); g.roundRect(PX - B, PY - B, PW + 2 * B, PH + 2 * B, R + B); g.fill();
+        g.strokeStyle = PAPEL; g.lineWidth = 4; g.stroke();
+        g.save(); g.beginPath(); g.roundRect(PX, PY, PW, PH, R); g.clip();
+        const dib = (pp, dx, esc, al) => { const im = imgs[pp.imagen]; if (!im) return; g.save(); g.globalAlpha = al * aparece; const zz = esc; g.translate(PX + PW / 2 + dx, PY + PH / 2); g.scale(zz, zz); g.drawImage(im, -PW / 2, -PH / 2, PW, PH); g.restore(); };
+        const zoom = 1 + 0.025 * (ls / d);
+        if (ant && k < 1) { dib(ant, -PW * 0.28 * k, zoom, 1 - k * 0.6); dib(p, PW * (1 - k), zoom, 1); } else dib(p, 0, zoom, 1);
+        // Toque del dedo justo antes de cada cambio.
+        pasos.forEach(pp => { if (!pp.toque) return; const a = (ls - (pp.t - 0.3)) / 0.5; if (a <= 0 || a >= 1) return;
+            const tx = PX + pp.toque.x * PW, ty = PY + pp.toque.y * PH; g.strokeStyle = col; g.lineWidth = 10 * (1 - a); g.beginPath(); g.arc(tx, ty, 18 + 84 * sal(a), 0, 7); g.stroke();
+            g.fillStyle = 'rgba(241,238,230,' + (0.55 * (1 - a)) + ')'; g.beginPath(); g.arc(tx, ty, 34 * (1 - a * 0.4), 0, 7); g.fill(); });
+        g.restore(); g.restore();
+        // Rótulo sobre el teléfono: facultad o pantalla actual.
+        if (p && p.etiqueta) {
+            const cambio = q ? sal((ls - p.t) / 0.35) : sal(ls / 0.5); fuente(800, 40, true); g.letterSpacing = '3px';
+            const tw = g.measureText(p.etiqueta).width + 52, bx = 540 - tw / 2, by = PY - 58;
+            g.save(); g.globalAlpha = cambio; g.translate(0, (1 - cambio) * 20); g.fillStyle = col; g.beginPath(); g.roundRect(bx, by - 30, tw, 60, 30); g.fill();
+            g.fillStyle = p.contraste || NEGRO; g.textBaseline = 'middle'; g.fillText(p.etiqueta, bx + 26, by + 2); g.restore(); g.textBaseline = 'alphabetic'; g.letterSpacing = '0px';
+        }
+        if (e.titulo) { fuente(700, 28, true); g.fillStyle = 'rgba(241,238,230,.75)'; g.letterSpacing = '4px'; g.textAlign = 'center'; g.fillText(e.titulo, 540, PY + PH + 70); g.textAlign = 'left'; g.letterSpacing = '0px'; }
+    }
     // Construcción: cuadros ya renderizados de una página que se arma sola (reel-mode.js), a 30 fps, dentro de una ventana de la marca.
     // Se piden al servidor local de a pocos (ventana deslizante) para no tener cientos de imágenes decodificadas a la vez.
     function escenaConstruccion(e, ls, d) {
@@ -341,7 +373,7 @@ function animacion(DATOS) {
             const a = (t - k.t0) / 0.22;
             if (a > 0) {
                 const s = 0.7 + 0.3 * rebote(a), activa = t < k.t1;
-                g.save(); g.globalAlpha = salida; g.translate(x + ancho[i] / 2, 1238 - px * 0.3 + (1 - sal(a)) * 26); g.scale(s, s); g.textAlign = 'center';
+                g.save(); g.globalAlpha = salida; g.translate(x + ancho[i] / 2, (e.subY || 1238) - px * 0.3+ (1 - sal(a)) * 26); g.scale(s, s); g.textAlign = 'center';
                 g.lineWidth = 10; g.strokeStyle = NEGRO; g.strokeText(k.texto.toUpperCase(), 0, px * 0.3); g.fillStyle = activa ? DORADO : PAPEL; g.fillText(k.texto.toUpperCase(), 0, px * 0.3); g.restore();
             }
             x += ancho[i] + esp;
@@ -403,7 +435,7 @@ function animacion(DATOS) {
         const e = E[i], ls = t - e.t0 + (i === 0 ? (DATOS.adelanto || 0) : 0), imgIdx = E.slice(0, i + 1).filter(x => x.tipo === 'imagen' || x.tipo === 'barrido').length - 1, total = E.filter(x => x.tipo === 'imagen' || x.tipo === 'barrido').length;
         fondoVivo(t);
         const golpe = 1 + 0.06 * (1 - sal(ls / 0.4)); g.save(); g.translate(W / 2, 900); g.scale(golpe, golpe); g.translate(-W / 2, -900);
-        ({ titulo: escenaTitulo, imagen: escenaImagen, barrido: escenaBarrido, revelar: escenaRevelar, cierre: escenaCierre, palabras: escenaPalabras, interfaz: escenaInterfaz, cifras: escenaCifras, collage: escenaCollage, tira: escenaTira, secuencia: escenaSecuencia, construccion: escenaConstruccion })[e.tipo](e, ls, e.dur, imgIdx, total);
+        ({ titulo: escenaTitulo, imagen: escenaImagen, barrido: escenaBarrido, revelar: escenaRevelar, cierre: escenaCierre, palabras: escenaPalabras, interfaz: escenaInterfaz, cifras: escenaCifras, collage: escenaCollage, tira: escenaTira, secuencia: escenaSecuencia, construccion: escenaConstruccion, movil: escenaMovil })[e.tipo](e, ls, e.dur, imgIdx, total);
         g.restore();
         subtitulos(t, e); barraProgreso(t); transicion(t);
     }
@@ -478,7 +510,7 @@ async function crear(guion, salida, opciones = {}) {
     const plan = planificar(guion);
     const logo = JSON.parse(fs.readFileSync(path.join(__dirname, 'fuente', 'logo.json'), 'utf8'));
     const imagenes = {};
-    plan.escenas.forEach(e => { ['imagen', 'imagen2'].forEach(k => { if (e[k]) imagenes[e[k]] = dataUrl(e[k]); }); (e.imagenes || []).forEach(n => { imagenes[n] = dataUrl(n); }); });
+    plan.escenas.forEach(e => { (e.pasos || []).forEach(p => { if (p.imagen) imagenes[p.imagen] = dataUrl(p.imagen); }); ['imagen', 'imagen2'].forEach(k => { if (e[k]) imagenes[e[k]] = dataUrl(e[k]); }); (e.imagenes || []).forEach(n => { imagenes[n] = dataUrl(n); }); });
     // Escenas «construccion»: sus cuadros (JPG numerados) se sirven por HTTP local con CORS para que el canvas no quede «contaminado».
     const carpetas = []; let servidor = null;
     plan.escenas.filter(e => e.frames).forEach(e => { carpetas.push(path.resolve(RAIZ, e.frames.dir)); e.frames.idx = carpetas.length - 1; });

@@ -82,6 +82,38 @@ function sincronizarRegistro(posts, desde = '2026-12-01') {
     return nuevos;
 }
 
+// ---- Historias: conjuntos de imágenes 9:16 y su publicación ----
+const IMG_HISTORIA = /^(historia-[0-9]+|[0-9]{2}-.+|bluebird-[0-9]-.+)[.]jpe?g$/i;
+const SET_HISTORIA = /^[A-Za-z0-9_.-]+([/][A-Za-z0-9_.-]+)?$/;
+const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true });
+/** Imágenes (rutas absolutas) de un conjunto de historias: «<carpeta>/historias» o «historias» dentro de la salida. */
+function archivosHistorias(set) {
+    if (!SET_HISTORIA.test(String(set)) || String(set).includes('..')) throw new Error('Conjunto de historias inválido.');
+    const dir = path.join(SAL_(), ...String(set).split('/'));
+    let nombres = []; try { nombres = fs.readdirSync(dir); } catch (x) { /* no existe */ }
+    return nombres.filter(n => IMG_HISTORIA.test(n)).sort(natural).map(n => path.join(dir, n));
+}
+/**
+ * Publica (o ensaya) las historias agendadas un día: una historia por imagen, en orden, sin leyenda. Solo en estado «listo» y una vez.
+ * Instagram no devuelve enlace de una historia: se guarda «publicado».
+ */
+async function publicarHistorias(fecha, { ensayo = true, cli, publicador } = {}) {
+    const cal = leerJson(path.join(DATOS(), 'calendario.json'), {}), e = cal[fecha], h = e && e.historias;
+    if (!h || !h.set) throw new Error('No hay historias agendadas ese día.');
+    if (h.publicado || h.estado === 'publicado') throw new Error('Estas historias ya se publicaron.');
+    if (h.estado !== 'listo') throw new Error('Solo se publican las historias en estado «Listo».');
+    const archivos = archivosHistorias(h.set);
+    if (!archivos.length) throw new Error('El conjunto no tiene imágenes de historia.');
+    if (archivos.length > 10) throw new Error('Instagram admite hasta 10 historias por tanda.');
+    const slides = archivos.map((f, i) => ({ buffer: fs.readFileSync(f), name: path.basename(f), altText: ('Historia ' + (i + 1) + ' de ' + archivos.length).slice(0, 400) }));
+    const r = await publicador({ slides, caption: '', mode: 'story', dryRun: !!ensayo, cfg: cli.cfg });
+    if (ensayo) return { ensayo: true, tipo: 'historias', historias: slides.length, bytes: r.totalBytes, listoParaPublicar: r.readyToPublish !== false, faltan: r.missing || [] };
+    const cal2 = leerJson(path.join(DATOS(), 'calendario.json'), {});
+    cal2[fecha].historias.estado = 'publicado'; cal2[fecha].historias.publicado = 'publicado'; cal2[fecha].historias.programar = false;
+    escribirJson(path.join(DATOS(), 'calendario.json'), cal2);
+    return { ensayo: false, tipo: 'historias', publicado: true, historias: slides.length };
+}
+
 // ---- Publicar una entrada del calendario ------------------------------------------------------------------------------
 function placasDe(carpeta, pieza) {
     const dir = path.join(SAL_(), carpeta, pieza);
@@ -186,10 +218,10 @@ async function publicarReel(fecha, { ensayo = true, cli, publicador } = {}) {
  */
 async function tickProgramador({ ahora = new Date(), cli, publicador, publicadorReel, toleranciaMin = 180 } = {}) {
     const archivo = path.join(DATOS(), 'calendario.json'), hechos = [];
-    const marcar = (fecha, tipo, cambios) => { const c = leerJson(archivo, {}); const o = c[fecha] && (tipo === 'reel' ? c[fecha].reel : c[fecha]); if (o) { Object.assign(o, cambios); escribirJson(archivo, c); } };
+    const marcar = (fecha, tipo, cambios) => { const c = leerJson(archivo, {}); const o = c[fecha] && (tipo === 'reel' ? c[fecha].reel : tipo === 'historias' ? c[fecha].historias : c[fecha]); if (o) { Object.assign(o, cambios); escribirJson(archivo, c); } };
     for (const fecha of Object.keys(leerJson(archivo, {})).sort()) {
-        for (const tipo of ['pieza', 'reel']) {
-            const e = leerJson(archivo, {})[fecha], o = e && (tipo === 'reel' ? e.reel : e);
+        for (const tipo of ['pieza', 'reel', 'historias']) {
+            const e = leerJson(archivo, {})[fecha], o = e && (tipo === 'reel' ? e.reel : tipo === 'historias' ? e.historias : e);
             if (!o || o.programar !== true || o.publicado || !o.hora) continue;
             const cuando = new Date(fecha + 'T' + o.hora + ':00');
             if (cuando > ahora) continue;
@@ -197,8 +229,8 @@ async function tickProgramador({ ahora = new Date(), cli, publicador, publicador
             if (ahora - cuando > toleranciaMin * 60000) { marcar(fecha, tipo, { errorProg: 'Se pasó la hora (' + fecha + ' ' + o.hora + ') con el Centro apagado. No se publicó; reprogramalo.' }); hechos.push({ fecha, tipo, ok: false, motivo: 'tarde' }); continue; }
             try {
                 if (typeof cli === 'function') cli = cli(); // el cliente de Instagram se arma solo si hay algo que publicar
-                const hacer = tipo === 'reel' ? publicarReel : publicarEntrada, pub = tipo === 'reel' ? publicadorReel : publicador;
-                if (!pub) throw new Error('No hay publicador configurado para ' + (tipo === 'reel' ? 'reels' : 'posts') + '.');
+                const hacer = tipo === 'reel' ? publicarReel : tipo === 'historias' ? publicarHistorias : publicarEntrada, pub = tipo === 'reel' ? publicadorReel : publicador;
+                if (!pub) throw new Error('No hay publicador configurado para ' + (tipo === 'reel' ? 'reels' : tipo === 'historias' ? 'historias' : 'posts') + '.');
                 const ens = await hacer(fecha, { ensayo: true, cli, publicador: pub });
                 if (ens.listoParaPublicar === false) throw new Error('El ensayo no quedó listo para publicar' + (ens.faltan && ens.faltan.length ? ' (falta: ' + ens.faltan.join(', ') + ')' : '') + '.');
                 const r = await hacer(fecha, { ensayo: false, cli, publicador: pub });
@@ -268,4 +300,4 @@ function crearPiezaDesdeCentro(b, crear, despues) {
 }
 const estadoTrabajo =(id) => trabajos.get(String(id)) || { estado: 'desconocido' };
 
-module.exports = { elegirPortada, reelConVoz, estadoTrabajo, bibliotecaLista, bibliotecaImagen, crearPiezaDesdeCentro, clienteInstagram, leerResultados, sincronizarRegistro, publicarEntrada, publicarReel, tickProgramador, explicarError, leerComentarios, placasDe, primeraLinea, RAIZ, BIB, leerJson, escribirJson, hoyISO };
+module.exports = { elegirPortada, reelConVoz, estadoTrabajo, bibliotecaLista, bibliotecaImagen, crearPiezaDesdeCentro, clienteInstagram, leerResultados, sincronizarRegistro, publicarEntrada, publicarReel, publicarHistorias, archivosHistorias, tickProgramador, explicarError, leerComentarios, placasDe, primeraLinea, RAIZ, BIB, leerJson, escribirJson, hoyISO };

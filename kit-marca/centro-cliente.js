@@ -95,6 +95,8 @@
     function ritmoDe(dow) { var r = D.ritmo, p = PILAR_DIA[dow]; return r && p && r[p] ? r[p] : null; }
     function formatoDe(clave) { var p = D.piezas[clave]; return p && p.placas.length > 1 ? 'Carrusel · ' + p.placas.length : 'Post'; }
     function reelDe(id) { return (D.reels || []).filter(function (r) { return r.id === id; })[0]; }
+    function conjuntoHist(id) { return (D.historias || []).filter(function (h) { return h.id === id; })[0]; }
+    function nHistorias(id) { var c = conjuntoHist(id); return c ? c.imagenes.length : 0; }
     var ETIQ = { borrador: 'Borrador', listo: 'Listo', saltado: 'Saltado', publicado: 'Publicado' };
 
     function dibujarCalendario() {
@@ -107,9 +109,10 @@
             var pub = pubDe(k), ent = D.calendario[k], cls = 'dia', cuerpo = '';
             if (pub) { cls += ' d-pub'; cuerpo = '<div class="mini">' + miniatura(claveDe(pub)) + '</div><span class="et ok">Publicado</span><b>' + esc(pub.titulo) + '</b>'; }
             else if (ent && ent.pieza) { cls += ' plan e-' + ent.estado; var h2 = horarioDe(dow); var cl = ent.pieza, tit = D.piezas[cl] ? cl.split('/')[1] : cl; cuerpo = '<div class="mini">' + miniatura(cl) + '</div><span class="et">' + (ent.programar ? '⏱ Programado ' + esc(ent.hora) : (ETIQ[ent.estado] || ent.estado) + (ent.hora ? ' · ' + esc(ent.hora) : (h2 ? ' · ' + h2.hora : ''))) + (ent.errorProg ? ' ⚠' : '') + '</span><span class="chip">' + formatoDe(cl) + '</span><b>' + esc(tit) + '</b>'; }
-            else if (ent && ent.reel) { cls += ' plan e-' + (ent.reel.estado === 'publicado' ? 'publicado' : ent.estado); var h3 = horarioDe(dow); cuerpo = (h3 && ent.reel.estado !== 'publicado' ? '<span class="et">' + h3.hora + '</span>' : ''); }
+            else if (ent && (ent.reel || ent.historias)) { var solo = ent.reel || ent.historias; cls += ' plan e-' + (solo.estado === 'publicado' ? 'publicado' : ent.estado); var h3 = horarioDe(dow); cuerpo = (h3 && solo.estado !== 'publicado' ? '<span class="et">' + h3.hora + '</span>' : ''); }
             else if (slot) { cls += ' sug'; var hh = horarioDe(dow), rt = ritmoDe(dow); cuerpo = '<span class="et">' + slot + (hh ? ' · ' + hh.hora : '') + '</span>' + (rt ? '<span class="chip sug-f">' + esc(rt.formato) + '</span>' : '') + '<span class="mas">+ agendar</span>'; }
             if (ent && ent.reel) cuerpo += '<span class="chip f-reel' + (ent.reel.estado === 'publicado' ? ' hecho' : '') + '">▶ Reel' + (ent.reel.estado === 'publicado' ? ' ✔ subido' : ent.reel.programar ? ' · ⏱ ' + esc(ent.reel.hora) : ' · ' + (ETIQ[ent.reel.estado] || ent.reel.estado)) + (ent.reel.errorProg ? ' ⚠' : '') + '</span><small class="nr">' + esc(ent.reel.id) + '</small>';
+            if (ent && ent.historias) { var hh_ = ent.historias; cuerpo += '<span class="chip f-reel' + (hh_.estado === 'publicado' ? ' hecho' : '') + '">◉ Historias ×' + nHistorias(hh_.set) + (hh_.estado === 'publicado' ? ' ✔ subidas' : hh_.programar ? ' · ⏱ ' + esc(hh_.hora) : ' · ' + (ETIQ[hh_.estado] || hh_.estado)) + (hh_.errorProg ? ' ⚠' : '') + '</span>'; }
             if (iso(f) === iso(hoy)) cls += ' hoy';
             if (f < hoy && !pub && !ent) cls += ' pasado';
             if (!pub && !ent && !slot) cls += ' libre'; // en el celular solo se listan los días con algo
@@ -130,6 +133,7 @@
             items.push('<li><span class="et">' + (ent.programar ? '⏱ Programado ' + esc(ent.hora) : (ETIQ[ent.estado] || ent.estado) + (ent.hora ? ' · ' + esc(ent.hora) : '')) + '</span> <b>' + esc(tit) + '</b> <span class="chip">' + formatoDe(ent.pieza) + '</span>' + (ent.programar ? '' : ' <small class="suave">no sale sola: subila a mano</small>') + '</li>');
         }
         if (ent && ent.reel) items.push('<li><span class="et">' + (ent.reel.estado === 'publicado' ? 'Publicado' : ent.reel.programar ? '⏱ Programado ' + esc(ent.reel.hora) : (ETIQ[ent.reel.estado] || ent.reel.estado)) + '</span> <b>▶ Reel · ' + esc(ent.reel.id) + '</b></li>');
+        if (ent && ent.historias) items.push('<li><span class="et">' + (ent.historias.estado === 'publicado' ? 'Publicado' : ent.historias.programar ? '⏱ Programado ' + esc(ent.historias.hora) : (ETIQ[ent.historias.estado] || ent.historias.estado)) + '</span> <b>◉ ' + nHistorias(ent.historias.set) + ' historias</b> <small class="suave">' + esc(ent.historias.set) + '</small></li>');
         var nota = ent && ent.nota ? '<p class="suave">' + esc(ent.nota) + '</p>' : '';
         cont.innerHTML = '<div class="caja destaca"><span class="mono suave">PARA HOY · ' + NOMBRE_DIA[dow] + ' ' + hoy.getDate() + '/' + (hoy.getMonth() + 1) + '</span>' +
             (items.length ? '<ul class="hoy-lista">' + items.join('') + '</ul>' + nota : '<h3>Nada agendado para hoy</h3><p class="suave">Mirá la sugerencia de abajo o agendá algo en el calendario.</p>') +
@@ -146,7 +150,7 @@
         var f = new Date(k + 'T12:00:00'), dow = f.getDay(), slot = PILAR_DIA[dow], pub = pubDe(k), ent = D.calendario[k] || null;
         var pl = slot && D.plantillas[slot] ? D.plantillas[slot].clave : '';
         var clave = pub ? claveDe(pub) : (ent ? (ent.pieza || '') : pl), p = D.piezas[clave];
-        var editable = estadoSrv.local && !pub, edReel = estadoSrv.local, rl = ent && ent.reel ? ent.reel : null, m = $('#dia-modal');
+        var editable = estadoSrv.local && !pub, edReel = estadoSrv.local, rl = ent && ent.reel ? ent.reel : null, hs = ent && ent.historias ? ent.historias : null, m = $('#dia-modal');
         var leyenda = ent && ent.leyenda ? ent.leyenda : (p ? p.leyenda : '');
         m.innerHTML = '<div class="panel"><header><div><span class="mono suave">' + k + ' · ' + NOMBRE_DIA[dow] + (slot ? ' · ' + slot : '') + '</span><h3>' + (pub ? esc(pub.titulo) : (ent ? 'Publicación agendada' : 'Agendar publicación')) + '</h3></div><button class="btn sec x2">Cerrar ✕</button></header>' +
             (pub ? '<p><span class="et ok">Publicado</span> <a href="' + esc(pub.permalink) + '" target="_blank" rel="noopener">Ver en Instagram ↗</a></p>' : '') +
@@ -167,6 +171,13 @@
                 '<label style="flex-direction:row;gap:8px;align-items:center"><input id="d-reel-prog" type="checkbox"' + (rl && rl.programar ? ' checked' : '') + (edReel ? '' : ' disabled') + '> Publicar el reel solo a esa hora (estado «Listo» y leyenda completa)</label>' +
                 (rl && rl.errorProg ? '<p class="suave" style="color:var(--naranja)">⚠ ' + esc(rl.errorProg) + '</p>' : '')) +
             '<p class="suave" style="font-size:12px">El reel se aloja un momento en Cloudinary, usa la portada que elegiste en la pestaña Reels y se publica por la API oficial (tarda unos minutos en procesarse). Si preferís subirlo vos desde el celular, copiá la leyenda y marcalo «Ya lo subí».</p></div>' +
+            '<div class="caja hist-dia"><h4>◉ Historias de este día</h4><label>Conjunto de historias<select id="d-hist"' + (edReel ? '' : ' disabled') + '><option value="">— sin historias —</option>' + (D.historias || []).map(function (h) { return '<option value="' + esc(h.id) + '"' + (hs && hs.set === h.id ? ' selected' : '') + '>' + esc(h.titulo) + ' (' + h.imagenes.length + ') · ' + esc(h.id) + '</option>'; }).join('') + '</select></label>' +
+            '<label>Estado de las historias<select id="d-hist-estado"' + (edReel ? '' : ' disabled') + '>' + ['borrador', 'listo', 'publicado'].map(function (e) { return '<option value="' + e + '"' + ((hs ? hs.estado : 'borrador') === e ? ' selected' : '') + '>' + (e === 'publicado' ? 'Ya las subí' : ETIQ[e]) + '</option>'; }).join('') + '</select></label>' +
+            '<div id="d-hist-prev"></div>' +
+            (hs && hs.publicado ? '' : '<label>Hora de las historias (reloj de esta PC)<input id="d-hist-hora" type="time" value="' + esc(hs && hs.hora ? hs.hora : '19:00') + '"' + (edReel ? '' : ' disabled') + '></label>' +
+                '<label style="flex-direction:row;gap:8px;align-items:center"><input id="d-hist-prog" type="checkbox"' + (hs && hs.programar ? ' checked' : '') + (edReel ? '' : ' disabled') + '> Publicar las historias solas a esa hora (estado «Listo»)</label>' +
+                (hs && hs.errorProg ? '<p class="suave" style="color:var(--naranja)">⚠ ' + esc(hs.errorProg) + '</p>' : '')) +
+            '<p class="suave" style="font-size:12px">Se suben en orden, una historia por imagen, sin leyenda (los stickers de enlace, ubicación o menciones no los admite la API: agregalos a mano en la app). Si preferís subirlas vos, bajá las imágenes y marcá «Ya las subí».</p></div>' +
             '<p class="acc"><button class="btn" id="d-atelier">Editar en Atelier</button><button class="btn sec" id="d-copiar">Copiar leyenda</button><a class="btn sec" id="d-rev" target="_blank" style="display:none">Hoja de revisión</a>' +
             (edReel ? '<button class="btn" id="d-guardar">Guardar</button>' + (ent ? '<button class="btn sec" id="d-quitar">Quitar del calendario</button>' : '') : '') + '</p>' +
             (editable ? '' : '<p class="suave mono" style="font-size:12px">' + (pub ? 'Ya publicado: solo lectura.' : (SERVIDO ? 'Edición solo desde la PC (node kit-marca/centro.js --servir).' : 'Para editar el calendario abrí el Centro con: node kit-marca/centro.js --servir')) + '</p>') + '</div>';
@@ -190,6 +201,30 @@
         previaReel();
         $('#d-reel').onchange = function () { var r = reelDe(this.value); if (r && !$('#d-reel-ley').value) $('#d-reel-ley').value = r.leyenda || ''; previaReel(); };
         $('#d-reel-copiar').onclick = function () { copiar($('#d-reel-ley').value); };
+        function previaHist() {
+            var c = conjuntoHist($('#d-hist').value), cont = $('#d-hist-prev');
+            cont.innerHTML = c ? '<div class="tira">' + c.imagenes.map(function (s, i) { return '<button class="th chico2" data-hist-idx="' + i + '"><img src="' + esc(s) + '" alt=""></button>'; }).join('') + '</div><p class="acc"><a class="btn sec" href="' + esc(c.imagenes[0]) + '" download>Descargar la primera</a></p>' : '';
+            cont.onclick = function (e) { if (c && e.target.closest('.th')) abrirVisor(c.imagenes); };
+        }
+        previaHist(); $('#d-hist').onchange = previaHist;
+        if (edReel && ent && hs && hs.estado === 'listo' && !hs.publicado) {
+            var hb = document.createElement('button'); hb.className = 'btn'; hb.id = 'd-publicar-hist'; hb.textContent = 'Publicar historias ahora…';
+            $('.acc', m).appendChild(hb);
+            hb.onclick = function () {
+                hb.disabled = true; hb.textContent = 'Revisando…';
+                api('/api/publicar', { fecha: k, tipo: 'historias' }).then(function (r) {
+                    if (!r.ok) throw new Error(r.error);
+                    var x = r.resultado;
+                    if (!x.listoParaPublicar) throw new Error('El ensayo no está listo' + (x.faltan && x.faltan.length ? ' (falta: ' + x.faltan.join(', ') + ')' : '') + '.');
+                    if (!confirm('ENSAYO CORRECTO: ' + x.historias + ' historia(s), ' + (x.bytes / 1048576).toFixed(1) + ' MB.\n\n¿Publicar AHORA en @kronstudio.ar? Quedan 24 h y no se pueden deshacer desde acá.')) { hb.disabled = false; hb.textContent = 'Publicar historias ahora…'; return; }
+                    hb.textContent = 'Publicando…';
+                    return api('/api/publicar', { fecha: k, tipo: 'historias', confirmar: true }).then(function (r2) {
+                        if (!r2.ok) throw new Error(r2.error);
+                        D.calendario[k].historias.estado = 'publicado'; D.calendario[k].historias.publicado = 'publicado'; avisar('Historias publicadas ✔', 4000); m.classList.remove('on'); dibujarCalendario();
+                    });
+                }).catch(function (e) { avisar(e.message, 5000); hb.disabled = false; hb.textContent = 'Publicar historias ahora…'; });
+            };
+        }
         if (editable && ent && ent.pieza && ent.estado === 'listo' && !ent.publicado) {
             var pb = document.createElement('button'); pb.className = 'btn'; pb.id = 'd-publicar'; pb.textContent = 'Publicar en Instagram…';
             $('.acc', m).appendChild(pb);
@@ -227,7 +262,7 @@
         }
         if (edReel) {
             $('#d-guardar').onclick = function () {
-                var c = pub ? '' : $('#d-pieza').value, idr = $('#d-reel').value; if (!c && !idr) { avisar(pub ? 'Elegí un reel' : 'Elegí una pieza o un reel'); return; }
+                var c = pub ? '' : $('#d-pieza').value, idr = $('#d-reel').value, idh = $('#d-hist').value; if (!c && !idr && !idh) { avisar(pub ? 'Elegí un reel o historias' : 'Elegí una pieza, un reel o historias'); return; }
                 var entrada = { estado: pub ? 'borrador' : $('#d-estado').value, leyenda: pub ? '' : $('#d-ley').value, nota: pub ? '' : $('#d-nota').value };
                 if (c) entrada.pieza = c;
                 if ($('#d-hora')) { entrada.hora = $('#d-hora').value; entrada.programar = !!$('#d-prog').checked; }
@@ -236,6 +271,11 @@
                     entrada.reel = { id: idr, estado: $('#d-reel-estado').value, leyenda: $('#d-reel-ley').value };
                     if ($('#d-reel-hora')) { entrada.reel.hora = $('#d-reel-hora').value; entrada.reel.programar = !!$('#d-reel-prog').checked; }
                     if (entrada.reel.programar && !confirm('El REEL se publicará SOLO en @kronstudio.ar el ' + k + ' a las ' + entrada.reel.hora + ' (si este Centro está abierto en la PC). ¿Programar?')) return;
+                }
+                if (idh) {
+                    entrada.historias = { set: idh, estado: $('#d-hist-estado').value };
+                    if ($('#d-hist-hora')) { entrada.historias.hora = $('#d-hist-hora').value; entrada.historias.programar = !!$('#d-hist-prog').checked; }
+                    if (entrada.historias.programar && !confirm('Las HISTORIAS se publicarán SOLAS en @kronstudio.ar el ' + k + ' a las ' + entrada.historias.hora + ' (si este Centro está abierto en la PC). ¿Programar?')) return;
                 }
                 api('/api/calendario', { fecha: k, entrada: entrada }).then(function (r) { if (!r.ok) throw new Error(r.error); D.calendario[k] = r.entrada; avisar('Guardado'); m.classList.remove('on'); dibujarCalendario(); }).catch(function (e) { avisar('No se pudo guardar: ' + e.message, 3500); });
             };
@@ -259,6 +299,37 @@
         var pais = (A.paises || []).map(function (p) { return p.pais + ' ' + p.pct + ' %'; }).join(' · ');
         return '<div class="caja"><h3 class="gt">¿Cuándo están conectados tus seguidores?</h3><div class="barras">' + barras + '</div><p class="suave">Promedio de ' + A.dias + ' días según Instagram. Audiencia: ' + esc(pais) + '. La curva es casi plana entre las 7 y las 21: el horario pesa poco en tu cuenta. Ojo: Instagram no documenta en qué zona horaria vienen estas horas, así que usala solo para ver la forma, no para fijar un horario exacto.</p>' + (H ? '<p class="suave"><b>Horarios sugeridos en el calendario:</b> lunes ' + esc(H.herramienta.hora) + ', miércoles ' + esc(H.obra.hora) + ', viernes ' + esc(H.proceso.hora) + ' (' + esc(H.zona) + '). ' + esc(H.nota) + '</p>' : '') + '</div>';
     }
+    // Panel semanal: semáforos contra metas, últimas semanas, formatos, qué hacer y enlace con medición. Cálculo en kpis.js (compartido con las pruebas).
+    var ETQ_SEM = { bien: 'En meta', regular: 'Cerca', mal: 'Lejos', 'sin-datos': 'Sin datos' };
+    function ddmm(iso) { return iso.slice(8, 10) + '/' + iso.slice(5, 7); }
+    function panelKpis(R) {
+        if (!window.KPIS) return '';
+        var K = window.KPIS.calcular(R, { hoy: iso(hoy), metas: D.metas || undefined });
+        if (!K) return '';
+        var s = K.semaforos, v = function (x, suf) { return x == null ? '–' : x + (suf || ''); };
+        var tarjeta = function (clave, titulo, suf) { var q = s[clave]; return '<div class="kpi ' + q.estado + '"><span>' + titulo + '</span><b>' + v(q.valor, suf) + '</b><small>Meta ' + q.meta + (suf || '') + ' · ' + ETQ_SEM[q.estado] + '</small></div>'; };
+        var seg = K.seguidores, dSeg = seg.delta == null ? 'sin comparación todavía' : (seg.delta > 0 ? '+' : '') + seg.delta + ' desde ' + ddmm(seg.desde);
+        var filas = K.semanas.slice().reverse().map(function (w) {
+            return '<tr><td class="mono">' + ddmm(w.inicio) + '–' + ddmm(w.fin) + '</td><td>' + w.publicaciones + '</td><td>' + v(w.alcanceMedio) + '</td><td>' + v(w.pctSeguidores, ' %') + '</td><td>' + v(w.interaccionesPct, ' %') + '</td><td>' + v(w.guardCompPorPost) + '</td><td>' + (w.mejor ? esc((w.mejor.titulo || '').slice(0, 46)) : '–') + '</td></tr>';
+        }).join('');
+        var forms = K.formatos.length ? '<table class="tabla"><thead><tr><th>Formato (8 semanas)</th><th>Publicaciones</th><th>Alcance medio</th><th>Guard.+compart. por post</th></tr></thead><tbody>' + K.formatos.map(function (f) { return '<tr><td>' + esc(f.nombre) + (f.pocos ? ' <span class="suave">· pocos datos</span>' : '') + '</td><td>' + f.n + '</td><td>' + f.alcanceMedio + '</td><td>' + f.guardCompPorPost + '</td></tr>'; }).join('') + '</tbody></table>' : '';
+        var enCurso = K.semanas[K.semanas.length - 1].inicio === s.semana;
+        return '<h3 class="gt">Panel semanal · semana del ' + ddmm(s.semana) + (enCurso ? '' : ' <span class="suave" style="font-size:13px;font-weight:500">(la semana en curso todavía no tiene publicaciones)</span>') + '</h3>' +
+            '<div class="kpi-sem">' + tarjeta('publicaciones', 'Publicaciones', '') + tarjeta('alcance', 'Alcance por publicación (% de seguidores)', ' %') + tarjeta('interacciones', 'Interacciones por cada 100 alcanzadas', ' %') + tarjeta('guardComp', 'Guardados + compartidos por publicación', '') + '</div>' +
+            '<p class="suave">Seguidores: <b>' + num(seg.actual) + '</b> (' + dSeg + ') · seguís a ' + num(seg.siguiendo) + ' (' + v(seg.relacion) + ' a 1). Las metas son hipótesis de partida: se ajustan en <code>kit-marca/centro-config.json</code> → «metas».</p>' +
+            '<table class="tabla"><thead><tr><th>Semana</th><th>Publ.</th><th>Alcance medio</th><th>% seguidores</th><th>Interacc. por 100</th><th>Guard.+compart.</th><th>Lo de más alcance</th></tr></thead><tbody>' + filas + '</tbody></table>' + forms +
+            (K.recomendaciones.length ? '<div class="caja"><h4>Qué haría esta semana</h4><ul class="kpi-rec">' + K.recomendaciones.map(function (r) { return '<li><b>' + esc(r.tema) + '.</b> ' + esc(r.texto) + '</li>'; }).join('') + '</ul></div>' : '') +
+            '<div class="caja"><h4>Enlace con medición</h4><p class="suave">Para saber qué publicación te trae visitas, usá un enlace distinto en cada una (parámetros de campaña). Copialo y pegalo en la bio, la historia o el comentario; después lo mirás en las estadísticas de tu sitio.</p>' +
+            '<div class="enlace-med"><label>Dirección<input id="em-base" type="text" value="https://dady2210.github.io/atelier-modular/links.html"></label><label>Campaña<input id="em-camp" type="text" value="hub"></label><label>Dónde lo vas a poner<select id="em-medio"><option value="bio">Bio</option><option value="reel">Reel</option><option value="carrusel">Carrusel</option><option value="historia">Historia</option><option value="post">Post</option></select></label></div>' +
+            '<p class="acc"><input id="em-url" type="text" readonly style="flex:1;min-width:240px"><button class="btn" id="em-copiar">Copiar enlace</button></p></div>';
+    }
+    function enlazarMedicion() {
+        var base = $('#em-base'); if (!base || !window.KPIS) return;
+        function act() { $('#em-url').value = window.KPIS.enlaceMedido($('#em-base').value, $('#em-camp').value, $('#em-medio').value) || 'Escribí una dirección que empiece con https://'; }
+        ['#em-base', '#em-camp', '#em-medio'].forEach(function (q) { $(q).oninput = act; $(q).onchange = act; });
+        $('#em-copiar').onclick = function () { act(); copiar($('#em-url').value); };
+        act();
+    }
     function dibujarResultados() {
         var c = $('#res'); if (!c) return;
         var R = D.resultados, btn = estadoSrv.local && EN_PC ? '<button class="btn" id="res-act">Actualizar desde Instagram</button>' : '<span class="suave mono">Para actualizar abrí el Centro con: node kit-marca/centro.js --servir</span>';
@@ -271,6 +342,7 @@
                 '<table class="tabla"><thead><tr><th>Fecha</th><th>Hora</th><th>Publicación</th><th>Alcance</th><th>% seg.</th><th>Vistas</th><th>Me gusta</th><th>Guardados</th><th>Compart.</th></tr></thead><tbody>' +
                 ult.map(function (p) { return '<tr><td class="mono">' + esc(p.fecha) + '</td><td class="mono">' + esc(p.hora || '–') + '</td><td><a href="' + esc(p.permalink) + '" target="_blank" rel="noopener">' + esc(p.titulo || '(sin título)') + '</a></td><td>' + num(p.alcance) + '</td><td>' + (p.alcance ? Math.round(p.alcance / seg * 100) + ' %' : '–') + '</td><td>' + num(p.vistas) + '</td><td>' + num(p.likes) + '</td><td>' + num(p.guardados) + '</td><td>' + num(p.compartidos) + '</td></tr>'; }).join('') + '</tbody></table>' + audienciaHtml(R);
         }
+        if (R) { c.insertAdjacentHTML('afterbegin', panelKpis(R)); enlazarMedicion(); }
         var b = $('#res-act'); if (b) b.onclick = function () {
             b.disabled = true; b.textContent = 'Consultando Instagram…';
             api('/api/resultados').then(function (r) {

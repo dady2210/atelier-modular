@@ -23,8 +23,8 @@ function validarEntrada(fecha, e, ahora = new Date()) {
     if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(fecha))) throw new Error('Fecha inválida.');
     if (e === null) return null;
     if (!e || typeof e !== 'object') throw new Error('Entrada inválida.');
-    const pieza = String(e.pieza || ''), conReel = !!(e.reel && typeof e.reel === 'object' && e.reel.id);
-    if (pieza || !conReel) {
+    const pieza = String(e.pieza || ''), conReel = !!(e.reel && typeof e.reel === 'object' && e.reel.id), conHist = !!(e.historias && typeof e.historias === 'object' && e.historias.set);
+    if (pieza || (!conReel && !conHist)) {
         if (!/^[A-Za-z0-9_.-]+[/][A-Za-z0-9_.-]+$/.test(pieza) || pieza.includes('..') || !esDir(path.join(SAL, ...pieza.split('/')))) throw new Error('La pieza no existe.');
     }
     const estado = ESTADOS_ENTRADA.includes(e.estado) ? e.estado : 'borrador';
@@ -61,6 +61,21 @@ function validarEntrada(fecha, e, ahora = new Date()) {
             sal.reel.programar = true;
         }
     }
+    if (conHist) {
+        const set = String(e.historias.set), imgs = require('./centro-api.js').archivosHistorias(set); // lanza si el nombre no es válido
+        if (!imgs.length) throw new Error('El conjunto de historias no existe o no tiene imágenes.');
+        const estadoH = ESTADOS_REEL.includes(e.historias.estado) ? e.historias.estado : 'borrador';
+        sal.historias = { set, estado: estadoH };
+        const horaH = /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(String(e.historias.hora || '')) ? String(e.historias.hora) : '';
+        if (horaH) sal.historias.hora = horaH;
+        if (e.historias.programar === true) {
+            if (estadoH !== 'listo') throw new Error('Para programar las historias, su estado tiene que ser «Listo».');
+            if (!horaH) throw new Error('Elegí la hora de publicación de las historias.');
+            if (imgs.length > 10) throw new Error('Instagram admite hasta 10 historias por tanda.');
+            if (new Date(fecha + 'T' + horaH + ':00') <= ahora) throw new Error('Esa fecha y hora de las historias ya pasaron.');
+            sal.historias.programar = true;
+        }
+    }
     return sal;
 }
 // ---- Comunidad: cuentas a las que comentar y hashtags donde buscar (se llena a mano; no se inventa ninguna cuenta) ------------
@@ -95,6 +110,10 @@ function guardarEntrada(fecha, e) {
     if (entrada && previa) { // lo que escribe el publicador no viaja por el navegador: se conserva
         if (previa.publicado) entrada.publicado = previa.publicado;
         if (previa.errorProg && !entrada.programar) entrada.errorProg = previa.errorProg;
+        if (entrada.historias && previa.historias && previa.historias.set === entrada.historias.set) {
+            if (previa.historias.publicado) entrada.historias.publicado = previa.historias.publicado;
+            if (previa.historias.errorProg && !entrada.historias.programar) entrada.historias.errorProg = previa.historias.errorProg;
+        }
         if (entrada.reel && previa.reel && previa.reel.id === entrada.reel.id) {
             if (previa.reel.publicado) entrada.reel.publicado = previa.reel.publicado;
             if (previa.reel.errorProg && !entrada.reel.programar) entrada.reel.errorProg = previa.reel.errorProg;
@@ -132,6 +151,11 @@ function piezasDe(carpeta) {
         return { id, placas: placas.map(f => url('salida-atelier', carpeta, id, f)), leyenda };
     }).filter(Boolean);
 }
+/** Conjuntos de historias disponibles para el calendario: «<carpeta>/historias» y la carpeta general «historias». */
+function conjuntosHistorias() {
+    const api = require('./centro-api.js'), ids = ['historias', ...ls(SAL).filter(n => esDir(path.join(SAL, n, 'historias'))).map(n => n + '/historias')];
+    return ids.map(id => { const arch = api.archivosHistorias(id); return arch.length ? { id, titulo: id === 'historias' ? 'Historias generales' : ((CFG.carpetas[id.split('/')[0]] || {}).titulo || id.split('/')[0]), imagenes: arch.map(a => url('salida-atelier', ...id.split('/'), path.basename(a))) } : null; }).filter(Boolean);
+}
 function lotes() {
     const conocidas = Object.keys(CFG.carpetas);
     const reales = ls(SAL).filter(n => esDir(path.join(SAL, n)) && n !== 'historias');
@@ -159,7 +183,7 @@ function datosCliente(ls_, pub) {
         const id = f.replace(/[.]mp4$/i, ''); let leyenda = ''; try { leyenda = fs.readFileSync(path.join(SAL, 'reels', id + '-leyenda.txt'), 'utf8').trim(); } catch (e) { /* sin leyenda */ }
         return { id, video: url('salida-atelier', 'reels', f), leyenda };
     });
-    return { piezas, reels, ritmo: CFG.ritmo || null, comunidad: leerComunidad(), calendario: leerCalendario(), registro: pub, horarios: CFG.horarios || null, resultados: leerJson(path.join(__dirname, 'resultados.json'), null), plantillas, atelier: process.env.ATELIER_URL || 'http://127.0.0.1:4173/Grilla.html' };
+    return { piezas, reels, historias: conjuntosHistorias(), metas: CFG.metas || null, ritmo: CFG.ritmo || null, comunidad: leerComunidad(), calendario: leerCalendario(), registro: pub, horarios: CFG.horarios || null, resultados: leerJson(path.join(__dirname, 'resultados.json'), null), plantillas, atelier: process.env.ATELIER_URL || 'http://127.0.0.1:4173/Grilla.html' };
 }
 
 // ---- Piezas HTML -----------------------------------------------------------------------------------------------------
@@ -351,7 +375,7 @@ code{background:#26262b;padding:1px 6px;border-radius:5px;font-size:14px}audio{w
 #comunidad .ayuda{font-size:12.5px;color:var(--suave);margin:4px 0 0}#comunidad .com{color:var(--suave);font-size:13.5px;margin:2px 0 0}
 @media(max-width:700px){#comunidad .nuevo{grid-template-columns:1fr}}
 .reel{display:grid;grid-template-columns:260px 1fr;gap:18px;align-items:start;margin-top:10px}.reel>div{min-width:0}.reel pre{white-space:pre-wrap;overflow-wrap:anywhere}.reel video{width:100%;border-radius:14px;background:#000;aspect-ratio:9/16}@media(max-width:700px){.reel{grid-template-columns:1fr}.reel video{max-width:300px}}
-.tabla{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}.tabla th,.tabla td{padding:8px 10px;border-bottom:1px solid var(--linea,#333);text-align:left}.tabla th{font-family:'JetBrains Mono',monospace;font-size:11px;text-transform:uppercase;opacity:.7}@media(max-width:700px){.tabla{display:block;overflow-x:auto}}
+.kpi-sem{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}.kpi{background:var(--gris);border-radius:14px;padding:14px 16px;border:1px solid var(--linea)}.kpi b{display:block;font-size:30px;letter-spacing:-.03em}.kpi span{color:var(--suave);font-size:13px}.kpi small{display:block;margin-top:4px;font-size:12px}.kpi.bien{border-color:var(--cian);background:rgba(33,160,138,.1)}.kpi.regular{border-color:var(--dorado);background:rgba(224,165,38,.1)}.kpi.mal{border-color:#e5484d;background:rgba(229,72,77,.1)}.kpi-rec li{margin:8px 0}.kpi-rec b{color:var(--naranja)}.enlace-med{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}.enlace-med input,.enlace-med select{width:100%}.tabla{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}.tabla th,.tabla td{padding:8px 10px;border-bottom:1px solid var(--linea,#333);text-align:left}.tabla th{font-family:'JetBrains Mono',monospace;font-size:11px;text-transform:uppercase;opacity:.7}@media(max-width:700px){.tabla{display:block;overflow-x:auto}}
 .barras{display:flex;gap:3px;align-items:flex-end;height:110px;margin:10px 0 18px}.barra{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}.barra i{display:block;width:100%;background:var(--naranja);border-radius:2px 2px 0 0}.barra small{font:10px 'JetBrains Mono',monospace;opacity:.6;height:12px}.horario{background:rgba(242,106,33,.12);border-left:3px solid var(--naranja);padding:8px 12px;margin:8px 0}
 details.grupo>summary{cursor:pointer;list-style:none;margin:14px 0 8px}details.grupo>summary::-webkit-details-marker{display:none}details.grupo>summary::before{content:'▸ '}details.grupo[open]>summary::before{content:'▾ '}
 .th.chico2{width:74px;flex:none}.th.chico2 img{aspect-ratio:4/5}@media(max-width:700px){
@@ -366,7 +390,7 @@ details.grupo>summary{cursor:pointer;list-style:none;margin:14px 0 8px}details.g
 }
 footer{max-width:1100px;margin:0 auto;padding:0 18px 40px;color:var(--suave);font:12px 'JetBrains Mono',monospace}`;
 
-const JS = fs.readFileSync(path.join(__dirname, 'centro-cliente.js'), 'utf8');
+const JS = fs.readFileSync(path.join(__dirname, 'kpis.js'), 'utf8') + String.fromCharCode(10) + fs.readFileSync(path.join(__dirname, 'centro-cliente.js'), 'utf8');
 
 function pagina() {
     const l = lotes(), pub = registro();
@@ -471,6 +495,7 @@ function servir({ red = false, puerto = 4190, minutos = 60, cliente, publicador,
             try {
                 const b = await leerCuerpo(req);
                 if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(b.fecha))) throw new Error('Fecha inválida');
+                if (b.tipo === 'historias') return json(res, 200, { ok: true, resultado: await api.publicarHistorias(b.fecha, { ensayo: b.confirmar !== true, cli: instagram(), publicador: publicar }) });
                 if (b.tipo === 'reel') return json(res, 200, { ok: true, resultado: await api.publicarReel(b.fecha, { ensayo: b.confirmar !== true, cli: instagram(), publicador: publicarReel }) });
                 return json(res, 200, { ok: true, resultado: await api.publicarEntrada(b.fecha, { ensayo: b.confirmar !== true, cli: instagram(), publicador: publicar }) });
             } catch (e) { return json(res, 400, { ok: false, error: e.message }); }

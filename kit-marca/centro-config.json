@@ -53,6 +53,12 @@
       "estado": "archivo",
       "pilar": "herramienta",
       "nota": "Versión anterior de la semana de ejemplo."
+    },
+    "faud": {
+      "titulo": "SIU Guaraní Móvil · UNSJ",
+      "estado": "adaptar",
+      "pilar": "herramienta",
+      "nota": "App independiente de Andrés (no oficial, solo lectura, datos de demo ficticios). Carrusel de 7 placas, post y 4 historias (carpeta historias/). El reel está en reels/siu-guarani-movil.mp4."
     }
   },
   "plantillas": {
@@ -91,9 +97,18 @@
     "bluebird-2-antes-despues.jpg": "Historia antes y después"
   },
   "ritmo": {
-    "herramienta": { "formato": "Carrusel + Reel", "detalle": "Carrusel de una función de Atelier y, el mismo día, el Reel de esa función (con 4 horas de diferencia)." },
-    "obra": { "formato": "Post o carrusel", "detalle": "Una obra terminada: post de una placa o carrusel de la pieza. Sin Reel." },
-    "proceso": { "formato": "Reel", "detalle": "Reel del proceso (boceto → final). Compartilo a historias al subirlo." }
+    "herramienta": {
+      "formato": "Carrusel + Reel",
+      "detalle": "Carrusel de una función de Atelier y, el mismo día, el Reel de esa función (con 4 horas de diferencia)."
+    },
+    "obra": {
+      "formato": "Post o carrusel",
+      "detalle": "Una obra terminada: post de una placa o carrusel de la pieza. Sin Reel."
+    },
+    "proceso": {
+      "formato": "Reel",
+      "detalle": "Reel del proceso (boceto → final). Compartilo a historias al subirlo."
+    }
   },
   "horarios": {
     "zona": "Hora de Argentina (UTC−3)",

@@ -5,6 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { PROPUESTAS, esquemas, COL } = require('./generar.js');
+const { svgDePagina, pdfDePagina, pdfCombinado } = require('./vectorial.js');
 
 const RAIZ = path.join(__dirname, '..'), BIB = path.join(RAIZ, 'biblioteca-kron'), SAL = path.join(RAIZ, 'salida-atelier', 'presentacion-andres');
 const FOTO = {
@@ -133,9 +134,14 @@ if (require.main === module) {
                 await b.sleep(400);
                 const r = await b.send('Page.captureScreenshot', { format: 'jpeg', quality: 93 });
                 fs.writeFileSync(path.join(SAL, carpeta, nombre + '.jpg'), Buffer.from(r.data, 'base64'));
+                const vd = path.join(SAL, 'vectorial', carpeta); fs.mkdirSync(vd, { recursive: true });
+                fs.writeFileSync(path.join(vd, nombre + '.svg'), await svgDePagina(b, w, h));
+                fs.writeFileSync(path.join(vd, nombre + '.pdf'), await pdfDePagina(b, w, h));
                 console.log(carpeta + '/' + nombre + '.jpg');
             } finally { b.close(); }
         }
+        const htmlCarrusel = trabajos.filter(t => t[0] === 'carrusel').map(t => path.join(tmp, t[1] + '.html'));
+        fs.writeFileSync(path.join(SAL, 'vectorial', 'carrusel', 'carrusel-completo.pdf'), await pdfCombinado(cdp, htmlCarrusel, 1080, 1350, tmp));
         fs.rmSync(tmp, { recursive: true, force: true });
         fs.writeFileSync(path.join(SAL, 'carrusel', 'leyenda.txt'), LEYENDA);
     })().catch(e => { console.error(e.message); process.exit(1); });

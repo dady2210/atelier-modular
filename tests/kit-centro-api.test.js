@@ -159,3 +159,34 @@ test('un día con solo un reel no se publica desde el Centro', async () => {
     fs.writeFileSync(path.join(process.env.CENTRO_DATOS, 'calendario.json'), JSON.stringify({ '2027-01-04': { estado: 'listo', leyenda: '', nota: '', reel: { id: 'atelier-fanzine', estado: 'listo', leyenda: '' } } }));
     await assert.rejects(() => api.publicarEntrada('2027-01-04', { ensayo: true, cli: { cfg: {} }, publicador: async () => ({}) }), /reel/i);
 });
+
+test('historias: ensayo no publica; se publica una vez, en orden, sin leyenda, y el programador también las sube', async () => {
+    const dir = path.join(process.env.CENTRO_SALIDA, 'lote', 'historias');
+    fs.mkdirSync(dir, { recursive: true });
+    ['historia-10.jpg', 'historia-2.jpg', 'historia-1.jpg', 'sticker-1.png'].forEach(n => fs.writeFileSync(path.join(dir, n), Buffer.from([0xff, 0xd8, 0xff, 0xd9])));
+    assert.deepEqual(api.archivosHistorias('lote/historias').map(f => path.basename(f)), ['historia-1.jpg', 'historia-2.jpg', 'historia-10.jpg'], 'orden natural y solo imágenes de historia');
+    assert.throws(() => api.archivosHistorias('../fuera'), /inválido/);
+    const calF = path.join(process.env.CENTRO_DATOS, 'calendario.json'), leer = () => JSON.parse(fs.readFileSync(calF, 'utf8'));
+    const llamadas = [];
+    const publicador = async (a) => { llamadas.push(a); return a.dryRun ? { totalBytes: 12, readyToPublish: true } : { ok: true, mode: 'story', postIds: ['1', '2', '3'] }; };
+    fs.writeFileSync(calF, JSON.stringify({
+        '2027-03-01': { estado: 'borrador', historias: { set: 'lote/historias', estado: 'borrador' } },
+        '2027-03-02': { estado: 'borrador', historias: { set: 'lote/historias', estado: 'listo' } },
+        '2027-03-03': { estado: 'borrador', historias: { set: 'lote/historias', estado: 'listo', hora: '19:00', programar: true } }
+    }));
+    await assert.rejects(api.publicarHistorias('2027-03-01', { ensayo: true, cli, publicador }), /Listo/);
+    const ens = await api.publicarHistorias('2027-03-02', { ensayo: true, cli, publicador });
+    assert.equal(ens.ensayo, true); assert.equal(ens.historias, 3);
+    assert.equal(llamadas[0].mode, 'story'); assert.equal(llamadas[0].caption, ''); assert.equal(llamadas[0].slides[0].name, 'historia-1.jpg');
+    assert.equal(leer()['2027-03-02'].historias.publicado, undefined, 'el ensayo no marca nada');
+    const real = await api.publicarHistorias('2027-03-02', { ensayo: false, cli, publicador });
+    assert.equal(real.publicado, true); assert.equal(leer()['2027-03-02'].historias.estado, 'publicado');
+    await assert.rejects(api.publicarHistorias('2027-03-02', { ensayo: false, cli, publicador }), /ya se publicaron/);
+    // programador: a la hora ensaya y publica una sola vez
+    const antes = llamadas.length;
+    assert.deepEqual(await api.tickProgramador({ ahora: new Date('2027-03-03T18:59:00'), cli, publicador }), []);
+    const h = await api.tickProgramador({ ahora: new Date('2027-03-03T19:00:30'), cli, publicador });
+    assert.equal(h.length, 1); assert.equal(h[0].tipo, 'historias'); assert.equal(h[0].ok, true);
+    assert.equal(llamadas.length - antes, 2); assert.equal(leer()['2027-03-03'].historias.estado, 'publicado'); assert.equal(leer()['2027-03-03'].historias.programar, false);
+    assert.deepEqual(await api.tickProgramador({ ahora: new Date('2027-03-03T19:05:00'), cli, publicador }), []);
+});

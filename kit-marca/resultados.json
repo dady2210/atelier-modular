@@ -1,12 +1,28 @@
 {
-  "actualizado": "2026-12-26T20:19:35.856Z",
+  "actualizado": "2026-12-28T01:38:52.617Z",
   "cuenta": {
     "usuario": "kronstudio.ar",
-    "seguidores": 1120,
-    "siguiendo": 3938,
-    "publicaciones": 1198
+    "seguidores": 1117,
+    "siguiendo": 3947,
+    "publicaciones": 1199
   },
   "posts": [
+    {
+      "id": "17963348712274724",
+      "fecha": "2026-12-27",
+      "hora": "18:41",
+      "tipo": "CAROUSEL_ALBUM",
+      "placas": 6,
+      "titulo": "Soy Andrés, de San Juan, y esto es KRON.",
+      "permalink": "https://www.instagram.com/p/Dhd6ptEEh1R/",
+      "likes": 4,
+      "comentarios": 0,
+      "alcance": 42,
+      "vistas": 109,
+      "guardados": 0,
+      "compartidos": 0,
+      "interacciones": 5
+    },
     {
       "id": "18176740894475922",
       "fecha": "2026-12-26",
@@ -15,13 +31,13 @@
       "placas": 1,
       "titulo": "Un texto. Una revista. En minutos.",
       "permalink": "https://www.instagram.com/reel/DhasiU6OVz-/",
-      "likes": 0,
+      "likes": 2,
       "comentarios": 0,
-      "alcance": 59,
-      "vistas": 73,
+      "alcance": 115,
+      "vistas": 160,
       "guardados": 0,
       "compartidos": 0,
-      "interacciones": 0
+      "interacciones": 2
     },
     {
       "id": "18135039958865466",
@@ -31,13 +47,13 @@
       "placas": 7,
       "titulo": "BlueBird nació como un ensayo de lettering para un estudio de tatuajes imaginari",
       "permalink": "https://www.instagram.com/p/DhZUPOgCZTj/",
-      "likes": 2,
+      "likes": 4,
       "comentarios": 0,
-      "alcance": 102,
-      "vistas": 208,
+      "alcance": 121,
+      "vistas": 262,
       "guardados": 0,
       "compartidos": 0,
-      "interacciones": 2
+      "interacciones": 4
     },
     {
       "id": "18205266070391021",
@@ -50,7 +66,7 @@
       "likes": 0,
       "comentarios": 0,
       "alcance": 87,
-      "vistas": 163,
+      "vistas": 168,
       "guardados": 0,
       "compartidos": 0,
       "interacciones": 0
@@ -65,8 +81,8 @@
       "permalink": "https://www.instagram.com/p/DhHW30nlkUh/",
       "likes": 3,
       "comentarios": 0,
-      "alcance": 83,
-      "vistas": 178,
+      "alcance": 84,
+      "vistas": 181,
       "guardados": 1,
       "compartidos": 0,
       "interacciones": 4
@@ -82,7 +98,7 @@
       "likes": 16,
       "comentarios": 0,
       "alcance": 59,
-      "vistas": 578,
+      "vistas": 579,
       "guardados": 1,
       "compartidos": 0,
       "interacciones": 17
@@ -98,7 +114,7 @@
       "likes": 12,
       "comentarios": 0,
       "alcance": 49,
-      "vistas": 579,
+      "vistas": 580,
       "guardados": 0,
       "compartidos": 0,
       "interacciones": 12
@@ -114,7 +130,7 @@
       "likes": 6,
       "comentarios": 0,
       "alcance": 39,
-      "vistas": 531,
+      "vistas": 533,
       "guardados": 0,
       "compartidos": 0,
       "interacciones": 6
@@ -130,7 +146,7 @@
       "likes": 12,
       "comentarios": 2,
       "alcance": 35,
-      "vistas": 563,
+      "vistas": 564,
       "guardados": 1,
       "compartidos": 0,
       "interacciones": 15
@@ -146,7 +162,7 @@
       "likes": 10,
       "comentarios": 0,
       "alcance": 26,
-      "vistas": 479,
+      "vistas": 480,
       "guardados": 0,
       "compartidos": 0,
       "interacciones": 10
@@ -161,8 +177,8 @@
       "permalink": "https://www.instagram.com/reel/C-GNUApPT6N/",
       "likes": 10,
       "comentarios": 0,
-      "alcance": 24,
-      "vistas": 201,
+      "alcance": 26,
+      "vistas": 203,
       "guardados": 0,
       "compartidos": 0,
       "interacciones": 10
@@ -177,57 +193,41 @@
       "permalink": "https://www.instagram.com/reel/C-GIgEFuaQe/",
       "likes": 12,
       "comentarios": 0,
-      "alcance": 18,
-      "vistas": 187,
+      "alcance": 19,
+      "vistas": 188,
       "guardados": 0,
       "compartidos": 0,
       "interacciones": 12
-    },
-    {
-      "id": "18293597635164576",
-      "fecha": "2024-07-02",
-      "hora": "11:03",
-      "tipo": "CAROUSEL_ALBUM",
-      "placas": 4,
-      "titulo": "Lettering",
-      "permalink": "https://www.instagram.com/p/C87EcK4uY2l/",
-      "likes": 15,
-      "comentarios": 0,
-      "alcance": 17,
-      "vistas": 318,
-      "guardados": 0,
-      "compartidos": 0,
-      "interacciones": 15
     }
   ],
   "audiencia": {
     "horas": [
-      75,
+      96,
       113,
-      167,
-      224,
-      265,
-      294,
-      316,
+      146,
+      187,
+      238,
+      270,
+      302,
+      331,
+      345,
+      350,
       338,
-      354,
-      352,
+      329,
+      329,
+      337,
       338,
-      335,
-      342,
-      348,
-      339,
+      340,
       343,
-      342,
-      353,
-      339,
-      327,
-      273,
-      229,
-      158,
-      125
+      349,
+      336,
+      321,
+      290,
+      232,
+      165,
+      128
     ],
-    "dias": 4,
+    "dias": 5,
     "paises": [
       {
         "pais": "AR",
@@ -252,6 +252,11 @@
       "fecha": "2026-12-26",
       "seguidores": 1120,
       "siguiendo": 3938
+    },
+    {
+      "fecha": "2026-12-28",
+      "seguidores": 1117,
+      "siguiendo": 3947
     }
   ]
 }

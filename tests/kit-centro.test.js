@@ -103,3 +103,20 @@ test('un día puede llevar solo un reel: debe existir y su estado se limpia', ()
     assert.ok(!('extra' in e.reel));
     assert.equal(validarEntrada('2027-01-04', { reel: { id, estado: 'publicado' } }).reel.estado, 'publicado');
 });
+
+test('un día puede llevar historias: el conjunto debe existir y programar exige «Listo», hora y futuro', () => {
+    const fs = require('node:fs'), path = require('node:path');
+    const { validarEntrada } = require('../kit-marca/centro.js');
+    assert.throws(() => validarEntrada('2027-01-18', { historias: { set: '../x' } }), /inválido|existe/);
+    assert.throws(() => validarEntrada('2027-01-18', { historias: { set: 'no-existe/historias' } }), /existe|imágenes/);
+    const SAL = path.join(__dirname, '..', 'salida-atelier');
+    const lote = fs.existsSync(SAL) ? fs.readdirSync(SAL).find(n => fs.existsSync(path.join(SAL, n, 'historias')) && fs.readdirSync(path.join(SAL, n, 'historias')).some(f => /^historia-[0-9]+[.]jpe?g$/i.test(f))) : null;
+    if (!lote) return;
+    const set = lote + '/historias', ahora = new Date('2027-01-01T10:00:00');
+    const e = validarEntrada('2027-01-18', { historias: { set, estado: 'raro', extra: 1 } }, ahora);
+    assert.ok(!('pieza' in e)); assert.equal(e.historias.set, set); assert.equal(e.historias.estado, 'borrador'); assert.ok(!('extra' in e.historias));
+    assert.throws(() => validarEntrada('2027-01-18', { historias: { set, estado: 'borrador', hora: '19:00', programar: true } }, ahora), /Listo/);
+    assert.throws(() => validarEntrada('2027-01-18', { historias: { set, estado: 'listo', programar: true } }, ahora), /hora/);
+    assert.throws(() => validarEntrada('2027-01-18', { historias: { set, estado: 'listo', hora: '19:00', programar: true } }, new Date('2027-01-19T10:00:00')), /pasaron/);
+    assert.equal(validarEntrada('2027-01-18', { historias: { set, estado: 'listo', hora: '19:00', programar: true } }, ahora).historias.programar, true);
+});

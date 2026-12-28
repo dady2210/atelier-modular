@@ -16,7 +16,12 @@
     "nota": "PRESENTACIÓN, paso 2: subir el carrusel de 6 placas y fijarlo (post Nº 1). Después subir las 4 historias (historia-1 a 4) y agregarlas a la destacada «KRON» con su portada. Sin otro post de feed ese día. Ver LEEME-subir.txt.",
     "hora": "18:40",
     "programar": false,
-    "publicado": "https://www.instagram.com/p/Dhd6ptEEh1R/"
+    "publicado": "https://www.instagram.com/p/Dhd6ptEEh1R/",
+    "historias": {
+      "set": "presentacion-andres/historias",
+      "estado": "publicado",
+      "publicado": "publicado"
+    }
   },
   "2026-12-28": {
     "pieza": "visual-2-collage/herramienta-ventana",
@@ -64,5 +69,26 @@
       "estado": "listo",
       "leyenda": "¿Cuántas formas hay de armar una misma hoja? Dale a «Aleatorio» y fijate. Cada módulo busca su lugar y vos elegís la composición que te convence. Los cursores son un efecto de animación; el layout lo genera la herramienta.\nProbala sin registro: el link está en mi bio.\n\nKRON · Letras a mano. Herramientas con IA.\n#diseñográfico #diseñoeditorial #kronstudio #lettering"
     }
+  },
+  "2027-01-18": {
+    "pieza": "faud/carrusel",
+    "estado": "borrador",
+    "leyenda": "Tu carrera, en el celular. Rediseñé SIU Guaraní para que se use bien desde el teléfono:\n→ Cada facultad con su color oficial\n→ El plan de estudios como mapa de correlatividades\n→ Simulador de finales aprobados\n→ Promedio y evolución de tus notas\n\nEs un proyecto independiente y de solo lectura (no es la app oficial de la UNSJ). Podés probarlo en modo demo, con datos ficticios: el link está en mi bio.\n\nKRON · Letras a mano. Herramientas con IA.\n#kronstudio #unsj #sanjuan #estudiantes",
+    "nota": "Lunes de herramienta: SIU Guaraní Móvil (app de Andrés, independiente y no oficial). Carrusel de 7 placas y, unas horas después, el Reel. Las 4 historias (faud/historias) van el mismo día; en la 4 agregá a mano el sticker de enlace con https://guarani-unsj-mobile.onrender.com. Antes: poné el link de la app en la bio.",
+    "reel": {
+      "id": "siu-guarani-movil",
+      "estado": "borrador",
+      "leyenda": "Rediseñé SIU Guaraní para usarlo bien desde el celular. Entrás con tu usuario y la app toma los colores de tu facultad; el plan de estudios se ve como un mapa y simulás qué materias se habilitan si aprobás un final.\n\nEs un proyecto independiente y de solo lectura: no es la app oficial de la UNSJ y los datos de la demo son ficticios. Los cursores que ves son un efecto de animación.\n\nProbalo en modo demo: el link está en mi bio.\n\nKRON · Letras a mano. Herramientas con IA.\n#kronstudio #unsj #sanjuan #estudiantes"
+    },
+    "historias": {
+      "set": "faud/historias",
+      "estado": "borrador"
+    }
+  },
+  "2027-01-20": {
+    "pieza": "faud/post",
+    "estado": "borrador",
+    "leyenda": "Seis facultades, seis paletas. La app toma el color oficial de la facultad de cada estudiante de la UNSJ: FAUD, FCEFN, FI, FFHA, FACSO y EUCS.\n\nProyecto independiente, de solo lectura y no oficial. Probalo en modo demo: el link está en mi bio.\n\nKRON · Letras a mano. Herramientas con IA.\n#kronstudio #unsj #sanjuan #estudiantes",
+    "nota": "Post suelto de SIU Guaraní Móvil: «Seis facultades. Seis paletas.». Cae en miércoles (día de obra): si preferís mantener ese día para obra, movelo a otro hueco."
   }
 }

@@ -1,0 +1,267 @@
+{
+  "titulo": "SIU Guaraní Móvil · UNSJ",
+  "narracion": {
+    "archivo": "kit-marca/sonido/voz-faud-av.mp3",
+    "rate": 1,
+    "grave": 2,
+    "margen": 0.3,
+    "frases": [
+      {
+        "ini": 0.06,
+        "fin": 2
+      },
+      {
+        "ini": 2.36,
+        "fin": 4
+      },
+      {
+        "ini": 4.4,
+        "fin": 7.74
+      },
+      {
+        "ini": 8.16,
+        "fin": 10.16
+      },
+      {
+        "ini": 10.56,
+        "fin": 14.34
+      },
+      {
+        "ini": 14.72,
+        "fin": 17.96
+      },
+      {
+        "ini": 18.28,
+        "fin": 21.4
+      },
+      {
+        "ini": 21.8,
+        "fin": 24.18
+      },
+      {
+        "ini": 24.52,
+        "fin": 27.1
+      }
+    ]
+  },
+  "escenas": [
+    {
+      "tipo": "palabras",
+      "dur": 4.34,
+      "etiqueta": "SIU GUARANÍ MÓVIL · UNSJ",
+      "px": 120,
+      "y": 640,
+      "palabras": "TU CARRERA\n*EN EL*\nCELULAR.",
+      "locuciones": [
+        {
+          "texto": "Rediseñé el SIU Guaraní,",
+          "t": 0.06
+        },
+        {
+          "texto": "para usarlo bien desde el celular.",
+          "t": 2.36
+        }
+      ]
+    },
+    {
+      "tipo": "movil",
+      "subY": 1545,
+      "dur": 3.76,
+      "locucion": "Entrás con tu usuario, y la app toma los colores de tu facultad.",
+      "pasos": [
+        {
+          "t": 0,
+          "imagen": "salida-atelier/faud/capturas/login-demo.jpg",
+          "etiqueta": "MODO DEMO · DATOS FICTICIOS",
+          "color": "#f26a21"
+        },
+        {
+          "t": 0.55,
+          "imagen": "salida-atelier/faud/capturas/inicio-faud.jpg",
+          "color": "#dbb846",
+          "contraste": "#181306",
+          "etiqueta": "FAUD · ARQ. Y DISEÑO"
+        },
+        {
+          "t": 1.05,
+          "imagen": "salida-atelier/faud/capturas/inicio-fcefn.jpg",
+          "color": "#e08e2d",
+          "contraste": "#1b1105",
+          "etiqueta": "FCEFN · EXACTAS",
+          "toque": {
+            "x": 0.36,
+            "y": 0.276
+          }
+        },
+        {
+          "t": 1.55,
+          "imagen": "salida-atelier/faud/capturas/inicio-fi.jpg",
+          "color": "#416f40",
+          "contraste": "#ffffff",
+          "etiqueta": "FI · INGENIERÍA",
+          "toque": {
+            "x": 0.53,
+            "y": 0.276
+          }
+        },
+        {
+          "t": 2.05,
+          "imagen": "salida-atelier/faud/capturas/inicio-ffha.jpg",
+          "color": "#8e2b8a",
+          "contraste": "#ffffff",
+          "etiqueta": "FFHA · FILO Y ARTES",
+          "toque": {
+            "x": 0.69,
+            "y": 0.276
+          }
+        },
+        {
+          "t": 2.55,
+          "imagen": "salida-atelier/faud/capturas/inicio-facso.jpg",
+          "color": "#1e5da0",
+          "contraste": "#ffffff",
+          "etiqueta": "FACSO · SOCIALES",
+          "toque": {
+            "x": 0.86,
+            "y": 0.276
+          }
+        },
+        {
+          "t": 3.05,
+          "imagen": "salida-atelier/faud/capturas/inicio-eucs.jpg",
+          "color": "#8c2230",
+          "contraste": "#ffffff",
+          "etiqueta": "EUCS · SALUD"
+        }
+      ]
+    },
+    {
+      "tipo": "movil",
+      "subY": 1545,
+      "dur": 2.4,
+      "locucion": "El plan de estudios se ve como un mapa.",
+      "pasos": [
+        {
+          "t": 0,
+          "imagen": "salida-atelier/faud/capturas/plan-lista.jpg",
+          "etiqueta": "PLAN DE ESTUDIOS",
+          "color": "#dbb846",
+          "contraste": "#181306"
+        },
+        {
+          "t": 1.1,
+          "imagen": "salida-atelier/faud/capturas/mapa-1.jpg",
+          "etiqueta": "MAPA VISUAL",
+          "toque": {
+            "x": 0.75,
+            "y": 0.34
+          },
+          "color": "#dbb846",
+          "contraste": "#181306"
+        }
+      ]
+    },
+    {
+      "tipo": "movil",
+      "subY": 1545,
+      "dur": 4.16,
+      "locucion": "Tocás una materia, y ves exactamente qué necesitás para cursarla.",
+      "pasos": [
+        {
+          "t": 0,
+          "imagen": "salida-atelier/faud/capturas/mapa-1.jpg",
+          "etiqueta": "MAPA VISUAL",
+          "color": "#dbb846",
+          "contraste": "#181306"
+        },
+        {
+          "t": 1.3,
+          "imagen": "salida-atelier/faud/capturas/mapa-foco-faud-top.jpg",
+          "etiqueta": "TOCÁS UNA MATERIA",
+          "toque": {
+            "x": 0.72,
+            "y": 0.88
+          },
+          "color": "#dbb846",
+          "contraste": "#181306"
+        },
+        {
+          "t": 2.9,
+          "imagen": "salida-atelier/faud/capturas/mapa-foco-faud.jpg",
+          "etiqueta": "QUÉ TE FALTA",
+          "color": "#dbb846",
+          "contraste": "#181306"
+        }
+      ]
+    },
+    {
+      "tipo": "movil",
+      "subY": 1545,
+      "dur": 3.56,
+      "locucion": "Podés simular un final aprobado, y ver qué materias se habilitan.",
+      "pasos": [
+        {
+          "t": 0,
+          "imagen": "salida-atelier/faud/capturas/plan-lista.jpg",
+          "etiqueta": "SIMULADOR",
+          "color": "#dbb846",
+          "contraste": "#181306"
+        },
+        {
+          "t": 1,
+          "imagen": "salida-atelier/faud/capturas/plan-simular.jpg",
+          "etiqueta": "SE HABILITAN +1",
+          "toque": {
+            "x": 0.84,
+            "y": 0.265
+          },
+          "color": "#dbb846",
+          "contraste": "#181306"
+        }
+      ]
+    },
+    {
+      "tipo": "movil",
+      "subY": 1545,
+      "dur": 3.52,
+      "locucion": "Y tu historia académica, con promedios y su evolución.",
+      "pasos": [
+        {
+          "t": 0,
+          "imagen": "salida-atelier/faud/capturas/historia-0.png",
+          "etiqueta": "HISTORIA ACADÉMICA",
+          "color": "#dbb846",
+          "contraste": "#181306"
+        },
+        {
+          "t": 1.3,
+          "imagen": "salida-atelier/faud/capturas/historia-sim-1.jpg",
+          "etiqueta": "TU EVOLUCIÓN",
+          "toque": {
+            "x": 0.5,
+            "y": 0.405
+          },
+          "color": "#dbb846",
+          "contraste": "#181306"
+        }
+      ]
+    },
+    {
+      "tipo": "palabras",
+      "dur": 2.72,
+      "etiqueta": "AVISO",
+      "px": 104,
+      "y": 640,
+      "palabras": "PROYECTO\n*INDEPENDIENTE.*\nSOLO LECTURA.",
+      "locucion": "Proyecto independiente y de solo lectura."
+    },
+    {
+      "tipo": "cierre",
+      "dur": 4.4,
+      "locucion": "Probalo en modo demo: el link está en mi bio.",
+      "titulo": "PROBALO EN\nMODO DEMO.\nLINK EN LA BIO.",
+      "cuenta": "@KRONSTUDIO.AR",
+      "cta": "NO OFICIAL · DATOS FICTICIOS"
+    }
+  ]
+}
